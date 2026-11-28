@@ -86,6 +86,10 @@ export function drillDownUrl(filter: FinanceFilter, report: FinanceFilter) {
   return financeUrl({ kind: 'cash-ledger', filter, page: 0, size: 20, reportSearch: String(financeParams(report)) });
 }
 
+export function cashLedgerEntryUrl(entryId: string) {
+  return `${ledgerPath}?entryId=${encodeURIComponent(entryId)}`;
+}
+
 export function returnToFinance(route: FinanceRoute) {
   if (route.expenseBreakdownSearch !== undefined) {
     return expenseBreakdownUrl(parseExpenseBreakdownRoute(expenseBreakdownPath, route.expenseBreakdownSearch)!);

@@ -33,6 +33,7 @@ import type { DraftReview } from '../../services/invoiceDraftApi';
 import type { NavigationGuardRegistration } from '../../hooks/useServiceCatalog';
 import './invoiceDraft.css';
 import { CashPayment, type CashResult } from './CashPayment';
+import { cashLedgerEntryUrl } from '../../utils/financeNavigation';
 import {
   DraftInvoicePreview, InvoiceBatchExport, IssuedInvoiceExport, invoiceBatchExportLimit,
   type InvoiceExportSelection,
@@ -182,6 +183,13 @@ function CashSuccessToast({ result }: { result: CashResult }) {
   );
 }
 
+function navigateToCashLedger(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  window.history.pushState(null, '', event.currentTarget.href);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
 function CashFeedback({ result }: { result?: CashResult }) {
   return (
     <>
@@ -196,32 +204,42 @@ function CashFeedback({ result }: { result?: CashResult }) {
           <p>
             Đã ghi nhận thanh toán tiền mặt. {statuses[result.paymentStatus]}.
             {result.paymentStatus === 'PARTIALLY_PAID' && <> Còn phải trả {money(result.remaining)}.</>}
+            {` Mã khoản thu sổ quỹ: ${result.cashEntryId}${result.fundName ? ` (${result.fundName})` : ''}.`}
           </p>
-          {result.paymentStatus === 'PAID' && (
-            <>
-              <button className="pc-button" type="button" onClick={() => window.print()}>
-                In/Xuất phiếu thu
-              </button>
-              {createPortal(
-                <article className="cash-payment-receipt" aria-label="Phiếu thu">
-                  <h1>Phiếu thu tiền mặt</h1>
-                  <dl>
-                    <dt>Mã khoản thu</dt>
-                    <dd>{result.cashEntryId}</dd>
-                    <dt>Hóa đơn</dt>
-                    <dd>{result.invoiceNumber}</dd>
-                    <dt>Số tiền thực nhận</dt>
-                    <dd>{money(result.amount)}</dd>
-                    <dt>Thời gian thanh toán</dt>
-                    <dd>{timestamp(result.paidAt)}</dd>
-                    <dt>Nguồn tiền mặt</dt>
-                    <dd>{result.fundName}</dd>
-                  </dl>
-                </article>,
-                document.body,
-              )}
-            </>
-          )}
+          <div className="invoice-actions">
+            <a
+              className="pc-button"
+              href={cashLedgerEntryUrl(result.cashEntryId)}
+              onClick={navigateToCashLedger}
+            >
+              Xem trong sổ thu chi
+            </a>
+            {result.paymentStatus === 'PAID' && (
+              <>
+                <button className="pc-button" type="button" onClick={() => window.print()}>
+                  In/Xuất phiếu thu
+                </button>
+                {createPortal(
+                  <article className="cash-payment-receipt" aria-label="Phiếu thu">
+                    <h1>Phiếu thu tiền mặt</h1>
+                    <dl>
+                      <dt>Mã khoản thu</dt>
+                      <dd>{result.cashEntryId}</dd>
+                      <dt>Hóa đơn</dt>
+                      <dd>{result.invoiceNumber}</dd>
+                      <dt>Số tiền thực nhận</dt>
+                      <dd>{money(result.amount)}</dd>
+                      <dt>Thời gian thanh toán</dt>
+                      <dd>{timestamp(result.paidAt)}</dd>
+                      <dt>Nguồn tiền mặt</dt>
+                      <dd>{result.fundName}</dd>
+                    </dl>
+                  </article>,
+                  document.body,
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
     </>
@@ -1174,7 +1192,19 @@ function InvoiceDetail({
                                 <span className="uc52-cancel-reason">Lý do hủy: {payment.cancel_reason}</span>
                               )}
                             </td>
-                            <td>{payment.receipt_id || '—'}</td>
+                            <td>
+                              {payment.receipt_id ? (
+                                <a
+                                  href={cashLedgerEntryUrl(payment.receipt_id)}
+                                  onClick={navigateToCashLedger}
+                                  title="Xem bút toán thu trong sổ thu chi"
+                                >
+                                  {payment.receipt_id}
+                                </a>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
                             <td>{payment.note || '—'}</td>
                           </tr>
                         ))}
