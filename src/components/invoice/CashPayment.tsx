@@ -113,7 +113,7 @@ export function CashPayment({ endpoint, opener, onClose, onRefresh, onSuccess }:
     } catch (cause) {
       if (!(cause instanceof AuthApiError) || (cause.status >= 200 && cause.status < 300) || (cause.status >= 500 && cause.code !== 'CASH_PAYMENT_PERSISTENCE_FAILURE')) {
         setUncertain(true);
-        setError('Chưa xác định được kết quả ghi nhận. Hãy thử lại cùng yêu cầu.');
+        setError('Chưa xác định được kết quả ghi nhận vào sổ quỹ. Công nợ hóa đơn chưa thay đổi; hãy thử lại cùng yêu cầu.');
       } else {
         setUncertain(false);
         attempt.current = null;
@@ -131,7 +131,7 @@ export function CashPayment({ endpoint, opener, onClose, onRefresh, onSuccess }:
           } finally { setLoading(false); }
         } else if (cause.code === 'CASH_PAYMENT_SOURCE_INACTIVE') {
           setFund('');
-          invalid('fund', cause.message);
+          invalid('fund', `${cause.message} Giao dịch đã được hoàn tác; vui lòng chọn nguồn tiền đang hoạt động khác.`);
           try {
             setFunds(await invoiceRequest<Fund[]>(fundsPath, request.current?.signal));
           } catch (refreshError) {

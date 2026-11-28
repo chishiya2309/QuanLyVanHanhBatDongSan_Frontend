@@ -167,7 +167,7 @@ export const CashLedgerDetailDrawer: React.FC<Props> = ({
                 </dd>
 
                 <dt>Danh mục</dt>
-                <dd>{detail.categoryName ?? detail.categoryCode ?? 'Chưa phân loại'}</dd>
+                <dd>{detail.categoryName ?? detail.categoryCode ?? (detail.origin === 'INVOICE_PAYMENT' ? 'Doanh thu kinh doanh' : 'Chưa phân loại')}</dd>
 
                 <dt>Nguồn tiền</dt>
                 <dd>
@@ -176,7 +176,7 @@ export const CashLedgerDetailDrawer: React.FC<Props> = ({
                 </dd>
 
                 <dt>Phạm vi áp dụng</dt>
-                <dd>{detail.scopeLabel}</dd>
+                <dd>{detail.scopeLabel || (detail.origin === 'INVOICE_PAYMENT' ? 'Chi phí chung (không gắn phòng)' : '—')}</dd>
 
                 <dt>Tính vào lợi nhuận</dt>
                 <dd>{detail.affectsProfit ? 'Có tính vào lợi nhuận' : 'Không tính vào lợi nhuận'}</dd>
