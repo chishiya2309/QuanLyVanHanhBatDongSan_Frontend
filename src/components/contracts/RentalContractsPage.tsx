@@ -18,6 +18,7 @@ import { TerminateRentalContractModal } from './TerminateRentalContractModal';
 import { MoveInHandoverModal } from './MoveInHandoverModal';
 import { MoveOutHandoverModal } from './MoveOutHandoverModal';
 import { RentalContractDetailDrawer } from './RentalContractDetailDrawer';
+import { DepositCashDrawer } from './DepositCashDrawer';
 import { DocumentExportModal } from './DocumentExportModal';
 import type { HandoverReport } from '../../types/handover';
 import './contracts.css';
@@ -114,6 +115,14 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [contractToExport, setContractToExport] = useState<{ id: string } | null>(null);
+
+  const [depositCashTarget, setDepositCashTarget] = useState<{
+    contract: RentalContract;
+    mode: 'RENTAL_RECEIPT' | 'SETTLEMENT_REFUND';
+    targetId: string;
+    defaultAmount?: number;
+    maxAmount?: number;
+  } | null>(null);
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1277,7 +1286,31 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           setContractToExport(contract);
           setExportModalOpen(true);
         }}
+        onRecordDepositCash={(contract, mode, settlementId, refundDue) => {
+          setDepositCashTarget({
+            contract,
+            mode,
+            targetId: mode === 'SETTLEMENT_REFUND' && settlementId ? settlementId : contract.id,
+            defaultAmount: mode === 'SETTLEMENT_REFUND' ? refundDue : contract.depositRequired,
+            maxAmount: mode === 'SETTLEMENT_REFUND' ? refundDue : contract.depositRequired,
+          });
+        }}
         contract={detailContract}
+      />
+
+      <DepositCashDrawer
+        isOpen={Boolean(depositCashTarget)}
+        mode={depositCashTarget?.mode ?? 'RENTAL_RECEIPT'}
+        targetId={depositCashTarget?.targetId ?? null}
+        contractNumber={depositCashTarget?.contract.contractNumber ?? ''}
+        roomLabel={depositCashTarget?.contract.currentRoomCode || undefined}
+        defaultAmount={depositCashTarget?.defaultAmount}
+        maxAmount={depositCashTarget?.maxAmount}
+        onClose={() => setDepositCashTarget(null)}
+        onSuccess={() => {
+          setSuccessMessage('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi (UC59).');
+          void loadContracts();
+        }}
       />
 
       {/* Modal Gia hạn hợp đồng thuê (UC29) */}

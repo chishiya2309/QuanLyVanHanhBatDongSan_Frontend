@@ -8,7 +8,17 @@ import type {
   CashLedgerFilterState,
   CashLedgerPageData,
   CashLedgerSummary,
+  CashVoucherBlobResult,
+  CashVoucherExportOptions,
+  CashVoucherExportRequest,
+  CashVoucherExportResult,
+  CashVoucherFormat,
+  CashVoucherPreviewResponse,
+  CashVoucherTemplateOption,
+  CashVoucherTemplateType,
   CreateManualCashPayload,
+  DepositLedgerConfirmation,
+  DepositPaymentPayload,
   ManualCashCategoryOption,
   ManualCashConfirmation,
   ManualCashFundingSourceOption,
@@ -419,4 +429,277 @@ export async function createManualCashEntry(
   const parsed = asRecord(parse(await response.text()));
   if (asCount(parsed.status) !== 200) invalid();
   return decodeManualCashConfirmation(parsed.data);
+}
+
+async function postDepositCash(
+  path: string,
+  idempotencyKey: string,
+  payload: Omit<DepositPaymentPayload, 'idempotencyKey'>,
+  fallbackError: string,
+  signal?: AbortSignal,
+): Promise<DepositLedgerConfirmation> {
+  const response = await authenticatedFetch(`${BASE_URL}${path}`, {
+    method: 'POST',
+    signal,
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response, fallbackError);
+  }
+  const parsed = asRecord(parse(await response.text()));
+  if (asCount(parsed.status) !== 200) invalid();
+  const data = asRecord(parsed.data);
+  return { entryId: asText(data.entryId) };
+}
+
+export function receiveDepositCash(
+  depositId: string,
+  idempotencyKey: string,
+  payload: Omit<DepositPaymentPayload, 'idempotencyKey'>,
+  signal?: AbortSignal,
+): Promise<DepositLedgerConfirmation> {
+  return postDepositCash(
+    `/cash-ledger/deposits/${encodeURIComponent(depositId)}/receipts`,
+    idempotencyKey,
+    payload,
+    'Không thể hạch toán thu tiền cọc.',
+    signal,
+  );
+}
+
+export function receiveRentalDepositCash(
+  rentalContractId: string,
+  idempotencyKey: string,
+  payload: Omit<DepositPaymentPayload, 'idempotencyKey'>,
+  signal?: AbortSignal,
+): Promise<DepositLedgerConfirmation> {
+  return postDepositCash(
+    `/cash-ledger/rental-contracts/${encodeURIComponent(rentalContractId)}/receipts`,
+    idempotencyKey,
+    payload,
+    'Không thể hạch toán thu tiền cọc hợp đồng thuê.',
+    signal,
+  );
+}
+
+export function refundSettlementDepositCash(
+  settlementId: string,
+  idempotencyKey: string,
+  payload: Omit<DepositPaymentPayload, 'idempotencyKey'>,
+  signal?: AbortSignal,
+): Promise<DepositLedgerConfirmation> {
+  return postDepositCash(
+    `/cash-ledger/settlements/${encodeURIComponent(settlementId)}/refunds`,
+    idempotencyKey,
+    payload,
+    'Không thể hạch toán hoàn trả tiền cọc thanh lý.',
+    signal,
+  );
+}
+
+export function refundCancelledDepositCash(
+  depositId: string,
+  idempotencyKey: string,
+  payload: Omit<DepositPaymentPayload, 'idempotencyKey'>,
+  signal?: AbortSignal,
+): Promise<DepositLedgerConfirmation> {
+  return postDepositCash(
+    `/cash-ledger/deposits/${encodeURIComponent(depositId)}/refunds`,
+    idempotencyKey,
+    payload,
+    'Không thể hạch toán hoàn trả tiền cọc hủy hợp đồng.',
+    signal,
+  );
+}
+
+function decodeVoucherTemplateType(value: unknown): CashVoucherTemplateType {
+  return value === 'RECEIPT' ? 'RECEIPT' : 'DISBURSEMENT';
+}
+
+function decodeVoucherFormat(value: unknown): CashVoucherFormat {
+  return value === 'DOCX' ? 'DOCX' : 'PDF';
+}
+
+function decodeVoucherTemplateOption(raw: unknown): CashVoucherTemplateOption {
+  const r = asRecord(raw);
+  return {
+    templateId: asText(r.templateId),
+    templateVersionId: asText(r.templateVersionId),
+    templateName: asText(r.templateName),
+    versionNo: asCount(r.versionNo),
+    isDefault: asBool(r.isDefault),
+  };
+}
+
+export async function fetchCashVoucherExportOptions(
+  entryId: string,
+  signal?: AbortSignal,
+): Promise<CashVoucherExportOptions> {
+  const response = await authenticatedFetch(
+    `${BASE_URL}/cash-ledger/${encodeURIComponent(entryId)}/export-options`,
+    {
+      method: 'GET',
+      signal,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    },
+  );
+  if (!response.ok) {
+    throw await parseErrorResponse(response, 'Không thể tải danh sách mẫu biểu chứng từ.');
+  }
+  const parsed = asRecord(parse(await response.text()));
+  if (asCount(parsed.status) !== 200) invalid();
+  const data = asRecord(parsed.data);
+  return {
+    entryId: asText(data.entryId),
+    direction: decodeDirection(data.direction),
+    templateType: decodeVoucherTemplateType(data.templateType),
+    defaultTemplateVersionId: asOptionalText(data.defaultTemplateVersionId),
+    templates: asList(data.templates, decodeVoucherTemplateOption),
+    supportedFormats: Array.isArray(data.supportedFormats)
+      ? data.supportedFormats.map(decodeVoucherFormat)
+      : ['PDF', 'DOCX'],
+  };
+}
+
+export async function previewCashVoucher(
+  entryId: string,
+  payload?: CashVoucherExportRequest,
+  signal?: AbortSignal,
+): Promise<CashVoucherPreviewResponse> {
+  const response = await authenticatedFetch(
+    `${BASE_URL}/cash-ledger/${encodeURIComponent(entryId)}/preview`,
+    {
+      method: 'POST',
+      signal,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload ?? {}),
+    },
+  );
+  if (!response.ok) {
+    throw await parseErrorResponse(response, 'Không thể tạo bản xem trước chứng từ.');
+  }
+  const parsed = asRecord(parse(await response.text()));
+  if (asCount(parsed.status) !== 200) invalid();
+  const data = asRecord(parsed.data);
+  return {
+    previewToken: asText(data.previewToken),
+    previewUrl: asText(data.previewUrl),
+    templateName: asOptionalText(data.templateName),
+    versionNo: data.versionNo != null ? asCount(data.versionNo) : undefined,
+    expiresAt: asOptionalText(data.expiresAt),
+  };
+}
+
+export async function exportCashVoucher(
+  entryId: string,
+  payload?: CashVoucherExportRequest,
+  signal?: AbortSignal,
+): Promise<CashVoucherExportResult> {
+  const response = await authenticatedFetch(
+    `${BASE_URL}/cash-ledger/${encodeURIComponent(entryId)}/export`,
+    {
+      method: 'POST',
+      signal,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload ?? {}),
+    },
+  );
+  if (!response.ok) {
+    throw await parseErrorResponse(response, 'Không thể xuất chứng từ thu chi.');
+  }
+  const parsed = asRecord(parse(await response.text()));
+  if (asCount(parsed.status) !== 200) invalid();
+  const data = asRecord(parsed.data);
+  return {
+    exportedDocumentId: asText(data.exportedDocumentId),
+    entryId: asText(data.entryId),
+    templateType: decodeVoucherTemplateType(data.templateType),
+    templateVersionId: asText(data.templateVersionId),
+    fileName: asText(data.fileName),
+    format: decodeVoucherFormat(data.format),
+    fileSize: asCount(data.fileSize),
+    downloadUrl: asText(data.downloadUrl),
+    reusedFromCache: asBool(data.reusedFromCache),
+    generatedAt: asText(data.generatedAt),
+  };
+}
+
+function resolveApiEndpoint(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  const apiOrigin = BASE_URL.replace(/\/api\/v1$/, '');
+  if (pathOrUrl.startsWith('/api/')) return `${apiOrigin}${pathOrUrl}`;
+  if (pathOrUrl.startsWith('/')) return `${BASE_URL}${pathOrUrl}`;
+  return `${BASE_URL}/${pathOrUrl}`;
+}
+
+export async function fetchCashVoucherBlob(
+  downloadUrlOrId: string,
+  inline: boolean,
+  signal?: AbortSignal,
+): Promise<CashVoucherBlobResult> {
+  const isRawId = !downloadUrlOrId.includes('/');
+  const basePath = isRawId
+    ? `/cash-ledger/vouchers/${encodeURIComponent(downloadUrlOrId)}/download`
+    : downloadUrlOrId;
+  const separator = basePath.includes('?') ? '&' : '?';
+  const url = `${resolveApiEndpoint(basePath)}${separator}inline=${inline}`;
+
+  const response = await authenticatedFetch(url, {
+    method: 'GET',
+    signal,
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response, 'Không thể tải tệp chứng từ đã xuất.');
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
+  const fileName = utf8Match
+    ? decodeURIComponent(utf8Match[1])
+    : plainMatch?.[1] ?? 'chung-tu.pdf';
+  const contentType = response.headers.get('content-type') || blob.type || 'application/pdf';
+  return {
+    objectUrl: URL.createObjectURL(blob),
+    fileName,
+    contentType,
+  };
+}
+
+export async function fetchCashVoucherPreviewBlob(
+  previewUrl: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const response = await authenticatedFetch(resolveApiEndpoint(previewUrl), {
+    method: 'GET',
+    signal,
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response, 'Không thể tải bản xem trước PDF.');
+  }
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 }

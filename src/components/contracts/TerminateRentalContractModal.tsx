@@ -4,6 +4,8 @@ import {
   rentalContractApi,
   RentalContractApiError,
 } from '../../services/rentalContractApi';
+import { useDepositCashForm } from '../../hooks/useDepositCashForm';
+import { DepositCashFields } from './DepositCashFields';
 import './contracts.css';
 
 interface TerminateRentalContractModalProps {
@@ -54,6 +56,7 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [recordRefundNow, setRecordRefundNow] = useState(false);
 
   // Lấy lượt ở hiện tại
   const currentTenancy = useMemo(() => {
@@ -101,6 +104,13 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
     }
   }, [isOpen, contract, minEndedDate, initialDeductionReason]);
 
+  const cashForm = useDepositCashForm({
+    active: isOpen && recordRefundNow && refundDue > 0,
+    mode: 'SETTLEMENT_REFUND',
+    defaultAmount: refundDue > 0 ? refundDue : undefined,
+    maxAmount: refundDue > 0 ? refundDue : undefined,
+  });
+
   if (!isOpen || !contract) return null;
 
   const validate = (): boolean => {
@@ -141,6 +151,11 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
     e.preventDefault();
     if (!validate()) return;
 
+    const refundPayment = recordRefundNow && refundDue > 0 ? cashForm.buildPayload() : undefined;
+    if (recordRefundNow && refundDue > 0 && !refundPayment) {
+      return;
+    }
+
     setSubmitting(true);
     setErrorMessage(null);
 
@@ -150,6 +165,7 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
       deductionAmount: deduction,
       deductionReason: deduction > 0 ? deductionReason.trim() : undefined,
       reason: reason.trim(),
+      ...(refundPayment ? { refundPayment } : {}),
     };
 
     try {
@@ -609,6 +625,34 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
               <strong>ĐÃ THANH LÝ (TERMINATED)</strong>, phòng sẽ tự động chuyển về trạng thái{' '}
               <strong>TRỐNG (VACANT)</strong> và không thể hoàn tác.
             </div>
+
+            {refundDue > 0 && (
+              <div className="uc59-toggle-box">
+                <label className="uc59-toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={recordRefundNow}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setRecordRefundNow(checked);
+                      if (checked) {
+                        cashForm.setAmountInput(String(Math.round(refundDue)));
+                      }
+                    }}
+                    disabled={submitting}
+                  />
+                  Ghi nhận hoàn trả tiền cọc ngay vào Sổ thu chi (UC59)
+                </label>
+                {recordRefundNow && (
+                  <DepositCashFields
+                    form={cashForm}
+                    isRefund
+                    showDeductionHint={deduction > 0}
+                    disabled={submitting}
+                  />
+                )}
+              </div>
+            )}
           </div>
 
           {/* Modal Footer */}

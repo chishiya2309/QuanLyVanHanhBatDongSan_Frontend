@@ -191,6 +191,10 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
               </div>
             )}
 
+            <div className="uc59-inherit-banner" role="note">
+              Chuyển đổi từ hợp đồng đặt cọc: Khoản tiền cọc đã thu sẽ được kế thừa sang hợp đồng thuê mới và không tạo thêm giao dịch thu mới trong Sổ thu chi.
+            </div>
+
             {/* Readonly Summary Info Card */}
             <div className="contract-conversion-summary">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
