@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import type { DepositContract } from '../../types/depositContract';
 import { cancelDepositContract, DepositContractApiError } from '../../services/depositContractApi';
+import { useDepositCashForm } from '../../hooks/useDepositCashForm';
+import { DepositCashFields } from './DepositCashFields';
 
 interface CancelDepositModalProps {
   isOpen: boolean;
@@ -18,18 +20,29 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
   onSessionExpired,
 }) => {
   const [reason, setReason] = useState('');
+  const [recordRefundNow, setRecordRefundNow] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const cashForm = useDepositCashForm({
+    active: isOpen && recordRefundNow,
+    mode: 'CANCELLED_DEPOSIT_REFUND',
+    defaultAmount: contract?.amountRequired,
+    maxAmount: contract?.amountRequired,
+  });
+
   useEffect(() => {
     if (isOpen) {
       setReason('');
+      setRecordRefundNow(false);
       setValidationError(null);
       setGeneralError(null);
       setSubmitting(false);
+      cashForm.reset(contract?.amountRequired);
     }
-  }, [isOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, contract?.amountRequired]);
 
   if (!isOpen || !contract) return null;
 
@@ -46,9 +59,14 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
       return;
     }
 
+    const refundPayment = recordRefundNow ? cashForm.buildPayload() : undefined;
+    if (recordRefundNow && !refundPayment) {
+      return;
+    }
+
     try {
       setSubmitting(true);
-      const updated = await cancelDepositContract(contract.id, trimmedReason);
+      const updated = await cancelDepositContract(contract.id, trimmedReason, refundPayment ?? undefined);
       onSuccess(updated);
       onClose();
     } catch (err: unknown) {
@@ -173,6 +191,19 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
                   {validationError}
                 </div>
               )}
+            </div>
+
+            <div className="uc59-toggle-box">
+              <label className="uc59-toggle-label">
+                <input
+                  type="checkbox"
+                  checked={recordRefundNow}
+                  onChange={(e) => setRecordRefundNow(e.target.checked)}
+                  disabled={submitting}
+                />
+                Ghi nhận hoàn trả tiền cọc ngay vào Sổ thu chi (UC59)
+              </label>
+              {recordRefundNow && <DepositCashFields form={cashForm} isRefund disabled={submitting} />}
             </div>
           </div>
 
