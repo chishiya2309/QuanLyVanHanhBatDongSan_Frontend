@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { invoicePath, invoiceRequest, type InvoiceRole } from '../../services/invoiceApi';
-import { getIssuanceStatus } from '../../services/invoiceIssuanceApi';
+import { getIssuanceStatus, sendInvoiceNotification } from '../../services/invoiceIssuanceApi';
 import {
   fetchInvoiceDetail,
   fetchInvoiceList,
@@ -752,6 +752,8 @@ function InvoiceDetail({
     () => role === 'host' && new URLSearchParams(search).get('action') === 'issue',
   );
   const [notificationLoading, setNotificationLoading] = useState(false);
+  const [sendingNotification, setSendingNotification] = useState(false);
+  const [notificationFeedback, setNotificationFeedback] = useState('');
   const [notificationError, setNotificationError] = useState('');
   const [copyFeedback, setCopyFeedback] = useState('');
   const [error, setError] = useState('');
@@ -819,6 +821,36 @@ function InvoiceDetail({
       setNotificationError(message(e));
     } finally {
       setNotificationLoading(false);
+    }
+  }
+
+  async function triggerSendNotification() {
+    if (sendingNotification) return;
+    setSendingNotification(true);
+    setNotificationError('');
+    setNotificationFeedback('');
+    try {
+      const dispatched = await sendInvoiceNotification(id);
+      const channelsText = dispatched.channelsQueued.length
+        ? ` (${dispatched.channelsQueued.map(ch => (ch === 'IN_APP' ? 'Trong ứng dụng' : ch === 'EMAIL' ? 'Email' : ch)).join(', ')})`
+        : '';
+      setNotificationFeedback(`Đã đưa thông báo hóa đơn vào hàng đợi chuyển phát${channelsText}.`);
+      try {
+        setIssuanceResult(await getIssuanceStatus(id));
+      } catch {
+        // Keep dispatch feedback even if status refresh fails
+      }
+    } catch (e) {
+      const errText = message(e);
+      if (errText === 'NOTIFICATION_NO_CONTACT_DESTINATION') {
+        setNotificationError('Khách thuê chưa có tài khoản ứng dụng và chưa có Email hợp lệ để gửi thông báo.');
+      } else if (errText === 'INVOICE_NOT_ISSUED_CANNOT_NOTIFY') {
+        setNotificationError('Chỉ có thể gửi thông báo cho hóa đơn đã phát hành.');
+      } else {
+        setNotificationError(errText);
+      }
+    } finally {
+      setSendingNotification(false);
     }
   }
 
@@ -1046,12 +1078,29 @@ function InvoiceDetail({
                 )}
               </div>
               {issuanceResult && <p>{issuanceResult.message}</p>}
+              {notificationFeedback && (
+                <p role="status" className="uc50-helper">
+                  {notificationFeedback}
+                </p>
+              )}
               {notificationError && (
                 <p role="alert" className="uc50-helper uc50-helper--error">
                   {notificationError}
                 </p>
               )}
               <div className="uc50-actions">
+                <button
+                  type="button"
+                  className="pc-button"
+                  disabled={sendingNotification}
+                  onClick={() => void triggerSendNotification()}
+                >
+                  {sendingNotification
+                    ? 'Đang gửi thông báo…'
+                    : issuanceResult?.notificationStatus === 'SUCCEEDED'
+                      ? 'Gửi lại thông báo hóa đơn'
+                      : 'Gửi thông báo hóa đơn'}
+                </button>
                 <button
                   type="button"
                   className="uc50-btn"
