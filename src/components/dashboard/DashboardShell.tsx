@@ -24,6 +24,7 @@ interface DashboardShellProps {
   showProvisionalCharges?: boolean; provisionalChargesActive?: boolean; provisionalChargesPath?: string; onNavigateProvisionalCharges?: () => void;
   invoiceLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   billingScheduleLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
+  notificationHistoryLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   onNavigatePath?: (path: string) => void;
   showPeriodUsages?: boolean; periodUsagesActive?: boolean; onNavigatePeriodUsages?: () => void;
   showMeterReadings?: boolean; meterReadingsActive?: boolean; onNavigateMeterReadings?: () => void;
@@ -81,6 +82,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   showProvisionalCharges = false, provisionalChargesActive = false, provisionalChargesPath = '/provisional-charges', onNavigateProvisionalCharges,
   invoiceLink,
   billingScheduleLink,
+  notificationHistoryLink,
   onNavigatePath,
   showPeriodUsages = false, periodUsagesActive = false, onNavigatePeriodUsages,
   showMeterReadings = false, meterReadingsActive = false, onNavigateMeterReadings,
@@ -333,6 +335,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           onNavigateRentalProfile={mobileNavigate(onNavigateRentalProfile)}
           showProvisionalCharges={showProvisionalCharges}
           invoiceLink={invoiceLink ? { ...invoiceLink, onNavigate: mobileNavigate(invoiceLink.onNavigate) } : undefined}
+          notificationHistoryLink={notificationHistoryLink ? { ...notificationHistoryLink, onNavigate: mobileNavigate(notificationHistoryLink.onNavigate) } : undefined}
           billingScheduleLink={billingScheduleLink ? { ...billingScheduleLink, onNavigate: mobileNavigate(billingScheduleLink.onNavigate) } : undefined}
           provisionalChargesActive={provisionalChargesActive}
           onNavigateProvisionalCharges={mobileNavigate(onNavigateProvisionalCharges)}
