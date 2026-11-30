@@ -43,6 +43,26 @@ export function previewBatchIssuance(invoiceIds: string[], signal?: AbortSignal)
   );
 }
 
+export interface InvoiceNotificationDispatchResponse {
+  outboxId: string;
+  invoiceId: string;
+  channelsQueued: string[];
+  status: string;
+}
+
+export function sendInvoiceNotification(
+  invoiceId: string,
+  signal?: AbortSignal,
+): Promise<InvoiceNotificationDispatchResponse> {
+  return invoiceRequest<InvoiceNotificationDispatchResponse>(
+    `/invoices/${encodeURIComponent(invoiceId)}/send-notification`,
+    signal,
+    undefined,
+    undefined,
+    'POST',
+  );
+}
+
 export function issueInvoiceBatch(
   payload: BatchIssueRequestPayload,
   idempotencyKey: string,

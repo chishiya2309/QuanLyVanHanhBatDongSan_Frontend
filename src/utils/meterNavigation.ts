@@ -44,4 +44,11 @@ export function meterUrl(route: MeterRoute): string {
   return '/meter-readings' + (route.readingId ? '/' + route.readingId : '') + (params.size ? '?' + params : '');
 }
 export const meterScope = (route: MeterRoute): MeterScope => ({ periodIds: route.periodIds, buildingId: route.buildingId || undefined, roomIds: route.roomIds.length ? route.roomIds : undefined });
-export const meterContextKey = (route: MeterRoute) => JSON.stringify([route.fromDate, route.toDate, route.buildingId, [...route.roomIds].sort(), [...route.periodIds].sort(), route.readingId]);
+export const meterContextKey = (route: MeterRoute) => JSON.stringify([
+  route.fromDate,
+  route.toDate,
+  route.buildingId,
+  [...route.roomIds].sort((a, b) => a.localeCompare(b)),
+  [...route.periodIds].sort((a, b) => a.localeCompare(b)),
+  route.readingId
+]);
