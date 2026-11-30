@@ -653,8 +653,6 @@
   color: var(--color-accent-primary);
   font-weight: 600;
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-3xs);
   margin-left: var(--space-2xs);
 }

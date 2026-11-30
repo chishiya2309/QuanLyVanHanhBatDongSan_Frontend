@@ -7,6 +7,7 @@ interface Props {
   loading: boolean;
   selectedEntryId: string | null;
   onSelectEntry: (entryId: string) => void;
+  onExportVoucher?: (entry: CashLedgerEntryItem) => void;
   onPageChange: (nextPage: number) => void;
   onSizeChange: (nextSize: number) => void;
   onResetFilters: () => void;
@@ -34,6 +35,7 @@ export const CashLedgerTable: React.FC<Props> = ({
   loading,
   selectedEntryId,
   onSelectEntry,
+  onExportVoucher,
   onPageChange,
   onSizeChange,
   onResetFilters,
@@ -130,13 +132,39 @@ export const CashLedgerTable: React.FC<Props> = ({
                     )}
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="cl-row-btn"
-                      onClick={() => onSelectEntry(item.id)}
-                    >
-                      Xem chi tiết
-                    </button>
+                    <div className="cl-row-actions">
+                      <button
+                        type="button"
+                        className="cl-row-btn"
+                        onClick={() => onSelectEntry(item.id)}
+                      >
+                        Xem chi tiết
+                      </button>
+                      {onExportVoucher && (() => {
+                        const isCancelledOrAdjusted =
+                          item.isReversal ||
+                          item.isReversed ||
+                          item.origin === 'REVERSAL' ||
+                          item.correctionKind === 'REVERSAL' ||
+                          item.adjustments.length > 0;
+                        const label = isIn ? 'Xuất phiếu thu' : 'Xuất phiếu chi';
+                        return (
+                          <button
+                            type="button"
+                            className="cl-row-btn"
+                            disabled={isCancelledOrAdjusted}
+                            title={
+                              isCancelledOrAdjusted
+                                ? 'Giao dịch đã bị hủy/điều chỉnh, không thể xuất phiếu'
+                                : label
+                            }
+                            onClick={() => onExportVoucher(item)}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })()}
+                    </div>
                   </td>
                 </tr>
               );

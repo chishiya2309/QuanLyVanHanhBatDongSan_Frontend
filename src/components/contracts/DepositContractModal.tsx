@@ -14,6 +14,8 @@ import {
   quickCreateCustomer,
   DepositContractApiError,
 } from '../../services/depositContractApi';
+import { useDepositCashForm } from '../../hooks/useDepositCashForm';
+import { DepositCashFields } from './DepositCashFields';
 
 interface DepositContractModalProps {
   isOpen: boolean;
@@ -46,6 +48,14 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [recordDepositNow, setRecordDepositNow] = useState(false);
+
+  const cashForm = useDepositCashForm({
+    active: isOpen && !isEditing && recordDepositNow,
+    mode: 'DEPOSIT_RECEIPT',
+    defaultAmount: typeof amountRequired === 'number' ? amountRequired : undefined,
+    maxAmount: typeof amountRequired === 'number' ? amountRequired : undefined,
+  });
 
   // Quick Customer Create State
   const [showQuickCustomer, setShowQuickCustomer] = useState(false);
@@ -60,6 +70,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
   useEffect(() => {
     if (!isOpen) {
       setErrorMessage(null);
+      setRecordDepositNow(false);
+      cashForm.reset();
       setIsChangingRoom(false);
       setShowQuickCustomer(false);
       setQuickFullName('');
@@ -193,6 +205,10 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         const updated = await updateDepositContract(contractToEdit.id, updateInput);
         onSuccess(updated);
       } else {
+        const depositPayment = recordDepositNow ? cashForm.buildPayload() : undefined;
+        if (recordDepositNow && !depositPayment) {
+          return;
+        }
         const createInput: CreateDepositContractInput = {
           customerId,
           roomId,
@@ -200,6 +216,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
           amountRequired,
           moveInDate,
           note: note.trim() || undefined,
+          ...(depositPayment ? { depositPayment } : {}),
         };
         const created = await createDepositContract(createInput);
         onSuccess(created);
@@ -453,6 +470,27 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
+
+            {!isEditing && (
+              <div className="uc59-toggle-box">
+                <label className="uc59-toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={recordDepositNow}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setRecordDepositNow(checked);
+                      if (checked && typeof amountRequired === 'number' && amountRequired > 0) {
+                        cashForm.setAmountInput(String(Math.round(amountRequired)));
+                      }
+                    }}
+                    disabled={submitting}
+                  />
+                  Ghi nhận thu tiền cọc ngay vào Sổ thu chi (UC59)
+                </label>
+                {recordDepositNow && <DepositCashFields form={cashForm} isRefund={false} disabled={submitting} />}
+              </div>
+            )}
           </div>
 
           <div className="contract-modal-footer">

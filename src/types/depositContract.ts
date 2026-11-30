@@ -1,3 +1,5 @@
+import type { DepositPaymentPayload } from './cashLedger';
+
 export type DepositStatus = 'DRAFT' | 'RESERVED' | 'CONVERTED' | 'CANCELLED';
 
 export interface ContractParties {
@@ -35,6 +37,7 @@ export interface DepositContract {
 
 export interface CancelDepositContractInput {
   reason: string;
+  refundPayment?: DepositPaymentPayload;
 }
 
 export interface AvailableRoomForDeposit {
@@ -73,6 +76,7 @@ export interface CreateDepositContractInput {
   amountRequired: number;
   moveInDate: string;
   note?: string;
+  depositPayment?: DepositPaymentPayload;
 }
 
 export interface UpdateDepositContractInput {
