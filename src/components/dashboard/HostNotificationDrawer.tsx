@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { invoicePath } from '../../services/invoiceApi';
 import type { HostNotificationItem } from '../../types/autoDraftBilling';
+import { CreateManualNotificationModal } from '../notifications/CreateManualNotificationModal';
 import '../invoice/autoDraftBilling.css';
 
 interface HostNotificationDrawerProps {
@@ -40,6 +41,7 @@ export const HostNotificationDrawer: React.FC<HostNotificationDrawerProps> = ({
   onNavigate,
 }) => {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const [manualModalOpen, setManualModalOpen] = useState(false);
 
   const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (
@@ -92,6 +94,13 @@ export const HostNotificationDrawer: React.FC<HostNotificationDrawerProps> = ({
             </p>
           </div>
           <div className="uc55-drawer-header-actions">
+            <button
+              type="button"
+              className="uc55-btn uc55-btn--primary"
+              onClick={() => setManualModalOpen(true)}
+            >
+              Tạo thông báo mới
+            </button>
             <button
               type="button"
               className="uc55-btn uc55-btn--ghost"
@@ -226,6 +235,11 @@ export const HostNotificationDrawer: React.FC<HostNotificationDrawerProps> = ({
           )}
         </div>
       </aside>
+      <CreateManualNotificationModal
+        open={manualModalOpen}
+        onClose={() => setManualModalOpen(false)}
+        onSent={() => onRefresh()}
+      />
     </div>
   );
 };
