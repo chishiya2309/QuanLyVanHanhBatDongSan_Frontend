@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useCashLedger } from '../../hooks/useCashLedger';
+import { useCashVoucherExport } from '../../hooks/useCashVoucherExport';
 import { returnToFinance, type FinanceRoute } from '../../utils/financeNavigation';
 import { CashLedgerDetailDrawer } from './CashLedgerDetailDrawer';
 import { CashLedgerFilters } from './CashLedgerFilters';
 import { CashLedgerSummaryCards } from './CashLedgerSummaryCards';
 import { CashLedgerTable } from './CashLedgerTable';
 import { CashLedgerToast, type ToastNotification } from './CashLedgerToast';
+import { CashVoucherExportModal } from './CashVoucherExportModal';
 import { ManualCashDrawer } from './ManualCashDrawer';
 import './cashLedger.css';
 
@@ -47,6 +49,19 @@ export const CashLedgerPage: React.FC<Props> = ({
 
   const [manualOpen, setManualOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotification | null>(null);
+  const voucherExport = useCashVoucherExport(onSessionExpired, (result) => {
+    setToast({
+      id: result.exportedDocumentId,
+      tone: 'success',
+      title:
+        result.templateType === 'RECEIPT'
+          ? 'Xuất phiếu thu thành công.'
+          : 'Xuất phiếu chi thành công.',
+      detail: result.reusedFromCache
+        ? `Đã tải lại bản xuất hợp lệ (${result.fileName}).`
+        : `Tệp ${result.fileName} đã sẵn sàng tải xuống hoặc in.`,
+    });
+  });
 
   const hasDrillDownBack = Boolean(route.reportSearch || route.profitLossSearch || route.expenseBreakdownSearch);
 
@@ -117,6 +132,15 @@ export const CashLedgerPage: React.FC<Props> = ({
         loading={loading}
         selectedEntryId={selectedEntryId}
         onSelectEntry={openDetail}
+        onExportVoucher={(entry) =>
+          void voucherExport.open({
+            id: entry.id,
+            direction: entry.direction,
+            voucherCode: entry.voucherCode,
+            origin: entry.origin,
+            transferId: entry.transferId,
+          })
+        }
         onPageChange={setPage}
         onSizeChange={(nextSize) => {
           setSize(nextSize);
@@ -133,6 +157,41 @@ export const CashLedgerPage: React.FC<Props> = ({
         onClose={closeDetail}
         onSelectRelatedEntry={openDetail}
         onOpenInvoice={onOpenInvoice}
+        onExportVoucher={(entry) =>
+          void voucherExport.open({
+            id: entry.id,
+            direction: entry.direction,
+            voucherCode: entry.voucherCode,
+            origin: entry.origin,
+            transferId: entry.transferId,
+            fromSourceName: entry.fromSourceName,
+            toSourceName: entry.toSourceName,
+          })
+        }
+      />
+
+      <CashVoucherExportModal
+        open={voucherExport.target !== null}
+        target={voucherExport.target}
+        options={voucherExport.options}
+        expectedTemplateType={voucherExport.expectedTemplateType}
+        selectedVersionId={voucherExport.selectedVersionId}
+        selectedFormat={voucherExport.selectedFormat}
+        loadingOptions={voucherExport.loadingOptions}
+        previewBusy={voucherExport.previewBusy}
+        exportBusy={voucherExport.exportBusy}
+        missingTemplate={voucherExport.missingTemplate}
+        error={voucherExport.error}
+        previewObjectUrl={voucherExport.previewObjectUrl}
+        exportedResult={voucherExport.exportedResult}
+        exportedPdfObjectUrl={voucherExport.exportedPdfObjectUrl}
+        onChangeVersionId={voucherExport.setSelectedVersionId}
+        onChangeFormat={voucherExport.setSelectedFormat}
+        onPreview={() => void voucherExport.preview()}
+        onExportOfficial={() => void voucherExport.exportOfficial()}
+        onDownload={() => void voucherExport.download()}
+        onClose={voucherExport.close}
+        onNavigate={onNavigate}
       />
 
       <ManualCashDrawer

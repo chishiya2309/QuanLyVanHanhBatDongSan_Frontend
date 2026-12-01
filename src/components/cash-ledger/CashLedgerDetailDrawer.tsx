@@ -11,6 +11,7 @@ interface Props {
   onClose: () => void;
   onSelectRelatedEntry: (entryId: string) => void;
   onOpenInvoice?: (invoiceId: string) => void;
+  onExportVoucher?: (detail: CashLedgerDetail) => void;
 }
 
 const ORIGIN_LABELS: Record<string, string> = {
@@ -30,6 +31,7 @@ export const CashLedgerDetailDrawer: React.FC<Props> = ({
   onClose,
   onSelectRelatedEntry,
   onOpenInvoice,
+  onExportVoucher,
 }) => {
   const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
   const [lightboxImage, setLightboxImage] = useState<{ url: string; name: string } | null>(null);
@@ -219,6 +221,27 @@ export const CashLedgerDetailDrawer: React.FC<Props> = ({
               </dl>
 
               <div className="cl-detail-actions">
+                {onExportVoucher && (() => {
+                  const isCancelledOrAdjusted =
+                    detail.isReversal || detail.isReversed || detail.origin === 'REVERSAL';
+                  const label = detail.direction === 'IN' ? 'Xuất phiếu thu' : 'Xuất phiếu chi';
+                  return (
+                    <button
+                      type="button"
+                      className="cl-btn cl-btn-primary"
+                      disabled={isCancelledOrAdjusted}
+                      title={
+                        isCancelledOrAdjusted
+                          ? 'Giao dịch đã bị hủy/điều chỉnh, không thể xuất phiếu'
+                          : label
+                      }
+                      onClick={() => onExportVoucher(detail)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })()}
+
                 {detail.invoiceId && onOpenInvoice && (
                   <button
                     type="button"

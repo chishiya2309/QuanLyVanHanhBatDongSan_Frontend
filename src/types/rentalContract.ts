@@ -1,3 +1,4 @@
+import type { DepositPaymentPayload } from './cashLedger';
 import type { ContractParties } from './depositContract';
 
 export type RentalStatus = 'DRAFT' | 'ACTIVE' | 'TERMINATED';
@@ -28,6 +29,7 @@ export interface TerminateRentalContractInput {
   deductionAmount?: number;
   deductionReason?: string;
   reason: string;
+  refundPayment?: DepositPaymentPayload;
 }
 
 export interface RoomTenancy {
@@ -100,6 +102,7 @@ export interface CreateRentalContractInput {
   depositRequired: number;
   cycleMonths: number;
   billingAnchor?: number;
+  depositPayment?: DepositPaymentPayload;
 }
 
 export interface UpdateActiveRentalContractInput {

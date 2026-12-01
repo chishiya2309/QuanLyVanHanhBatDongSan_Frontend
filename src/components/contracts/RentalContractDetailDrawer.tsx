@@ -14,6 +14,12 @@ interface RentalContractDetailDrawerProps {
   onHandover?: (contract: RentalContract) => void;
   onMoveOutHandover?: (contract: RentalContract) => void;
   onExport?: (contract: RentalContract) => void;
+  onRecordDepositCash?: (
+    contract: RentalContract,
+    mode: 'RENTAL_RECEIPT' | 'SETTLEMENT_REFUND',
+    settlementId?: string,
+    refundDue?: number,
+  ) => void;
 }
 
 const renderStatusBadge = (status: RentalStatus) => {
@@ -40,6 +46,7 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
   onHandover,
   onMoveOutHandover,
   onExport,
+  onRecordDepositCash,
 }) => {
   const [terminationRecord, setTerminationRecord] = useState<TerminationRecord | null>(null);
   const [loadingTermination, setLoadingTermination] = useState(false);
@@ -521,6 +528,41 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
               + Gia hạn hợp đồng
             </button>
           )}
+
+          {contract.status === 'ACTIVE' && contract.depositRequired > 0 && onRecordDepositCash && (
+            <button
+              type="button"
+              className="contract-action-btn"
+              onClick={() => {
+                onClose();
+                onRecordDepositCash(contract, 'RENTAL_RECEIPT');
+              }}
+            >
+              Thu tiền cọc
+            </button>
+          )}
+
+          {contract.status === 'TERMINATED' &&
+            terminationRecord &&
+            terminationRecord.refundDue > 0 &&
+            terminationRecord.status !== 'SETTLED' &&
+            onRecordDepositCash && (
+              <button
+                type="button"
+                className="contract-action-btn"
+                onClick={() => {
+                  onClose();
+                  onRecordDepositCash(
+                    contract,
+                    'SETTLEMENT_REFUND',
+                    terminationRecord.id,
+                    terminationRecord.refundDue,
+                  );
+                }}
+              >
+                Hoàn tiền cọc
+              </button>
+            )}
 
           {contract.status === 'ACTIVE' && onTerminate && (
             <button
