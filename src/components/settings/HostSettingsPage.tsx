@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { HostBrandSettingsTab } from './HostBrandSettingsTab';
 import { HostContractSettingsTab } from './HostContractSettingsTab';
+import { HostBillingSettingsTab } from './HostBillingSettingsTab';
 import './hostSettings.css';
 
 type SettingsTabId = 'brand' | 'contract' | 'billing' | 'notifications';
@@ -8,7 +9,7 @@ type SettingsTabId = 'brand' | 'contract' | 'billing' | 'notifications';
 const TABS: { id: SettingsTabId; label: string; ready: boolean }[] = [
   { id: 'brand', label: 'Thông tin hiển thị / Thương hiệu', ready: true },
   { id: 'contract', label: 'Hợp đồng & Nhắc nhở', ready: true },
-  { id: 'billing', label: 'Hóa đơn & Dòng tiền', ready: false },
+  { id: 'billing', label: 'Hóa đơn & Dòng tiền', ready: true },
   { id: 'notifications', label: 'Thông báo & Email', ready: false },
 ];
 
@@ -44,6 +45,8 @@ export const HostSettingsPage: React.FC = () => {
           <HostBrandSettingsTab />
         ) : activeTab === 'contract' ? (
           <HostContractSettingsTab />
+        ) : activeTab === 'billing' ? (
+          <HostBillingSettingsTab />
         ) : (
           <div className="hs-card">
             <p className="hs-muted">Mục cấu hình này sẽ được kích hoạt ở các bước tiếp theo.</p>
