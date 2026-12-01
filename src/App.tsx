@@ -76,10 +76,12 @@ import { InvoicePage } from './components/invoice/InvoicePage';
 import { BillingSchedulePage } from './components/invoice/BillingSchedulePage';
 import { NotificationHistoryPage } from './components/notifications/NotificationHistoryPage';
 import { HostSettingsPage } from './components/settings/HostSettingsPage';
+import { PlatformSettingsForbidden, PlatformSettingsPage } from './components/admin/PlatformSettingsPage';
 import { invoicePath, isInvoicePath } from './services/invoiceApi';
 import { billingSchedulePath, isBillingSchedulePath } from './utils/billingScheduleNavigation';
 import { isNotificationHistoryPath, NOTIFICATION_HISTORY_PATH } from './services/notificationHistoryApi';
 import { HOST_SETTINGS_PATH, isHostSettingsPath } from './services/hostBrandSettingsApi';
+import { isPlatformSettingsPath, PLATFORM_SETTINGS_PATH } from './services/platformSettingsApi';
 import type { ProvisionalRoute } from './types/provisionalCharge';
 import { provisionalMessages } from './types/provisionalCharge';
 import { parseProvisionalRoute, provisionalPath, provisionalUrl } from './utils/provisionalChargeNavigation';
@@ -109,6 +111,7 @@ function isProtectedPath(pathname: string, search: string): boolean {
     || isBillingSchedulePath(pathname)
     || isNotificationHistoryPath(pathname)
     || isHostSettingsPath(pathname)
+    || isPlatformSettingsPath(pathname)
     || isAutoDraftJobsPath(pathname)
     || isRentalProfilePath(pathname)
     || parseFundingRoute(pathname, search)
@@ -353,6 +356,12 @@ function AuthenticatedDashboard({
           active: isHostSettingsPath(window.location.pathname),
           onNavigate: () => onNavigatePath(HOST_SETTINGS_PATH),
         } : undefined}
+        platformSettingsLink={user.role === 'ADMIN' ? {
+          path: PLATFORM_SETTINGS_PATH,
+          label: 'Cấu hình nền tảng',
+          active: isPlatformSettingsPath(window.location.pathname),
+          onNavigate: () => onNavigatePath(PLATFORM_SETTINGS_PATH),
+        } : undefined}
         onNavigatePath={onNavigatePath}
         showProvisionalCharges={user.role === 'HOST' || user.role === 'CUSTOMER'}
         provisionalChargesActive={provisionalRoute !== null}
@@ -368,6 +377,8 @@ function AuthenticatedDashboard({
       >
         {isAutoDraftJobsPath(window.location.pathname) ? (
           user.role === 'ADMIN' ? <AutoDraftJobsPage /> : <AutoDraftJobsForbidden onOverview={onOverview} />
+        ) : isPlatformSettingsPath(window.location.pathname) ? (
+          user.role === 'ADMIN' ? <PlatformSettingsPage /> : <PlatformSettingsForbidden onOverview={onOverview} />
         ) : isHostSettingsPath(window.location.pathname) ? (
           user.role === 'HOST' ? (
             <HostSettingsPage />

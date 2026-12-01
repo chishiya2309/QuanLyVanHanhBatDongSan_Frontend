@@ -14,6 +14,7 @@ interface SidebarProps {
   showServices?: boolean; servicesActive?: boolean; onNavigateServices?: () => void; mobileOpen?: boolean; markCurrent?: boolean;
   showHostAccounts?: boolean; hostAccountsActive?: boolean;
   showAutoDraftJobs?: boolean; autoDraftJobsActive?: boolean; onNavigateAutoDraftJobs?: () => void;
+  platformSettingsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   showAssets?: boolean; assetsActive?: boolean; onNavigateAssets?: () => void;
   showProperties?: boolean; propertiesActive?: boolean; onNavigateProperties?: () => void;
   expenseBreakdownActive?: boolean; onNavigateExpenseBreakdown?: () => void;
@@ -46,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   showAutoDraftJobs = false,
   autoDraftJobsActive = false,
   onNavigateAutoDraftJobs,
+  platformSettingsLink,
   showAssets = false,
   assetsActive = false,
   showProperties = false,
@@ -81,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigateOverview,
   onNavigateHostAccounts,
 }) => {
-  const isOverviewActive = !autoDraftJobsActive && !billingScheduleLink?.active && !notificationHistoryLink?.active && !hostSettingsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !meterReadingsActive && !periodUsagesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !cashLedgerActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive;
+  const isOverviewActive = !autoDraftJobsActive && !platformSettingsLink?.active && !billingScheduleLink?.active && !notificationHistoryLink?.active && !hostSettingsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !meterReadingsActive && !periodUsagesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !cashLedgerActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive;
   return (
     <aside id="rentops-navigation" className={`dash-sidebar${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Thanh điều hướng chính">
       <div className="dash-nav-group">
@@ -358,6 +360,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button type="button" className={`dash-nav-item${autoDraftJobsActive ? ' is-active' : ''}`} aria-current={autoDraftJobsActive && markCurrent ? 'page' : undefined} onClick={onNavigateAutoDraftJobs}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
             <span>Tiến trình hóa đơn tự động</span>
+          </button>
+        )}
+        {platformSettingsLink && (
+          <button
+            type="button"
+            className={`dash-nav-item${platformSettingsLink.active ? ' is-active' : ''}`}
+            aria-current={platformSettingsLink.active && markCurrent ? 'page' : undefined}
+            onClick={platformSettingsLink.onNavigate}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"></path>
+            </svg>
+            <span>{platformSettingsLink.label}</span>
           </button>
         )}
       </div>
