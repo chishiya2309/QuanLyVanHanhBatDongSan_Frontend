@@ -75,9 +75,11 @@ import { ProvisionalChargesPage } from './components/provisional/ProvisionalChar
 import { InvoicePage } from './components/invoice/InvoicePage';
 import { BillingSchedulePage } from './components/invoice/BillingSchedulePage';
 import { NotificationHistoryPage } from './components/notifications/NotificationHistoryPage';
+import { HostSettingsPage } from './components/settings/HostSettingsPage';
 import { invoicePath, isInvoicePath } from './services/invoiceApi';
 import { billingSchedulePath, isBillingSchedulePath } from './utils/billingScheduleNavigation';
 import { isNotificationHistoryPath, NOTIFICATION_HISTORY_PATH } from './services/notificationHistoryApi';
+import { HOST_SETTINGS_PATH, isHostSettingsPath } from './services/hostBrandSettingsApi';
 import type { ProvisionalRoute } from './types/provisionalCharge';
 import { provisionalMessages } from './types/provisionalCharge';
 import { parseProvisionalRoute, provisionalPath, provisionalUrl } from './utils/provisionalChargeNavigation';
@@ -106,6 +108,7 @@ function isProtectedPath(pathname: string, search: string): boolean {
     isInvoicePath(pathname)
     || isBillingSchedulePath(pathname)
     || isNotificationHistoryPath(pathname)
+    || isHostSettingsPath(pathname)
     || isAutoDraftJobsPath(pathname)
     || isRentalProfilePath(pathname)
     || parseFundingRoute(pathname, search)
@@ -344,6 +347,12 @@ function AuthenticatedDashboard({
           active: isNotificationHistoryPath(window.location.pathname),
           onNavigate: () => onNavigatePath(NOTIFICATION_HISTORY_PATH),
         } : undefined}
+        hostSettingsLink={user.role === 'HOST' ? {
+          path: HOST_SETTINGS_PATH,
+          label: 'Cấu hình hệ thống',
+          active: isHostSettingsPath(window.location.pathname),
+          onNavigate: () => onNavigatePath(HOST_SETTINGS_PATH),
+        } : undefined}
         onNavigatePath={onNavigatePath}
         showProvisionalCharges={user.role === 'HOST' || user.role === 'CUSTOMER'}
         provisionalChargesActive={provisionalRoute !== null}
@@ -359,6 +368,12 @@ function AuthenticatedDashboard({
       >
         {isAutoDraftJobsPath(window.location.pathname) ? (
           user.role === 'ADMIN' ? <AutoDraftJobsPage /> : <AutoDraftJobsForbidden onOverview={onOverview} />
+        ) : isHostSettingsPath(window.location.pathname) ? (
+          user.role === 'HOST' ? (
+            <HostSettingsPage />
+          ) : (
+            <section className="pc-page"><p role="alert">Bạn không có quyền truy cập cấu hình hệ thống.</p></section>
+          )
         ) : isNotificationHistoryPath(window.location.pathname) ? (
           user.role === 'HOST' ? (
             <NotificationHistoryPage />
