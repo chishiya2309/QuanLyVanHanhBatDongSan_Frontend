@@ -74,15 +74,15 @@ export const Topbar: React.FC<TopbarProps> = ({
       </div>
 
       <div className="dash-topbar-right">
-        {/* Notification Bell (Host only for UC55 internal inbox) */}
-        {showNotifications && user.role === 'HOST' && (
+        {/* Notification Bell (Host & Customer - UC68 Personal Inbox) */}
+        {showNotifications && (user.role === 'HOST' || user.role === 'CUSTOMER') && (
           <button
             type="button"
             className="notification-btn"
-            aria-label={`Hòm thư lập hóa đơn tự động, ${unreadNotificationsCount} thông báo chưa đọc`}
+            aria-label={`Hộp thư thông báo, ${unreadNotificationsCount} thông báo chưa đọc`}
             aria-haspopup="dialog"
             aria-expanded={notificationsOpen}
-            title="Thông báo lập hóa đơn tự động"
+            title="Hộp thư thông báo"
             onClick={onOpenNotifications}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
