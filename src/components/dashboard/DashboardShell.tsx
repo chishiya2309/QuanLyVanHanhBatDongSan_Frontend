@@ -10,6 +10,8 @@ import {
 import { Topbar } from './Topbar';
 import { Sidebar } from './Sidebar';
 import { HostNotificationDrawer } from './HostNotificationDrawer';
+import { NotificationInboxDrawer } from '../notifications/NotificationInboxDrawer';
+import { fetchUnreadNotificationCount } from '../../services/notificationInboxApi';
 import { useHostNotifications } from '../../hooks/useAutoDraftBilling';
 import { QuickActionBar } from './QuickActionBar';
 import { MetricSection } from './MetricSection';
@@ -145,7 +147,20 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const mobileNavigate = (action?: () => void) => () => { setMobileOpen(false); action?.(); };
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
   const hostNotifications = useHostNotifications(user.role === 'HOST');
+
+  useEffect(() => {
+    if (user.role !== 'HOST' && user.role !== 'CUSTOMER') return;
+    const ac = new AbortController();
+    fetchUnreadNotificationCount(ac.signal)
+      .then(res => {
+        if (!ac.signal.aborted) setInboxUnreadCount(res.unreadCount);
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [user.role]);
 
   useEffect(() => {
     const openDrawer = () => {
@@ -272,12 +287,21 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         onLogout={onLogout}
         onOpenProfile={onOpenProfile}
         showPropertySwitcher={!isCustomView}
-        showNotifications={user.role === 'HOST'}
-        unreadNotificationsCount={hostNotifications.unreadCount}
-        notificationsOpen={notificationsOpen}
-        onOpenNotifications={() => setNotificationsOpen(true)}
+        showNotifications={user.role === 'HOST' || user.role === 'CUSTOMER'}
+        unreadNotificationsCount={inboxUnreadCount}
+        notificationsOpen={inboxOpen}
+        onOpenNotifications={() => setInboxOpen(true)}
         onNavigateOverview={onNavigateOverview}
       />
+      {(user.role === 'HOST' || user.role === 'CUSTOMER') && (
+        <NotificationInboxDrawer
+          open={inboxOpen}
+          userRole={user.role}
+          onClose={() => setInboxOpen(false)}
+          onUnreadCountChange={setInboxUnreadCount}
+          onNavigate={onNavigatePath}
+        />
+      )}
       {user.role === 'HOST' && (
         <HostNotificationDrawer
           open={notificationsOpen}
