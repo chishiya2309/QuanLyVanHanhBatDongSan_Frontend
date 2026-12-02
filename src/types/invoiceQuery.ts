@@ -44,6 +44,9 @@ export type InvoiceListItem = DraftContext & Partial<DraftReview> & {
   is_overdue: boolean;
   overdue_days?: number;
   pending_transfer_notice?: string | null;
+  display_status?: string | null;
+  pending_proof_notice?: string | null;
+  pending_proof_amount?: string | null;
 };
 
 export type InvoicePageResponse = {
