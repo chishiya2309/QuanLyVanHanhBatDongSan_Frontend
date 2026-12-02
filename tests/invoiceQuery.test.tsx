@@ -138,7 +138,7 @@ describe('UC52 InvoiceQuery Frontend', () => {
     expect(screen.getByText('Hợp đồng đã kết thúc')).toBeTruthy();
   });
 
-  it('renders 3-block detail with VOIDED cancel_reason, pendingTransfers, VietQR READY and PDF print', async () => {
+  it('renders 3-block detail with VOIDED cancel_reason, pendingTransfers, VietQR entry and PDF print', async () => {
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
     const detail: InvoiceDetailResponse = {
       missingSnapshot: false,
@@ -225,7 +225,7 @@ describe('UC52 InvoiceQuery Frontend', () => {
     expect(screen.getByText('Lý do hủy: Nhập nhầm số tiền')).toBeTruthy();
     expect(screen.getByText('Giao dịch chuyển khoản chờ đối soát')).toBeTruthy();
     expect(screen.getByText('Chờ chủ nhà đối soát')).toBeTruthy();
-    expect(screen.getByAltText('VietQR chuyển khoản cho hóa đơn')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thanh toán chuyển khoản (VietQR)' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'In / Xuất hóa đơn PDF' }));
     expect(printSpy).toHaveBeenCalledTimes(1);

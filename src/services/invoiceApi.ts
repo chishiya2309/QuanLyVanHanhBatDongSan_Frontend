@@ -14,7 +14,7 @@ const decimals = new Set([
   'subtotalBeforeDiscounts', 'surchargeTotal', 'discountTotal',
   'totalEligibleAmount', 'totalExpectedRemaining', 'totalIssuedAmount',
   'totalReceivable', 'totalPaid', 'totalRemaining',
-  'amount', 'quantity', 'unitPrice', 'subtotal', 'totalDelta',
+  'amount', 'pending_proof_amount', 'pendingProofAmount', 'quantity', 'unitPrice', 'subtotal', 'totalDelta',
   'startIndex', 'endIndex', 'consumption', 'manualAmount', 'prorateFactor', 'start_index', 'end_index',
 ]);
 
@@ -25,12 +25,29 @@ export async function invoiceRequest<T>(path: string, signal?: AbortSignal, body
   if (method !== 'GET') {
     const csrf = await getCsrfToken();
     headers.set(csrf.headerName, csrf.token);
-    if (body) headers.set('Content-Type', 'application/json');
+    if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json');
   }
   const response = await authenticatedFetch(base + path, {
     method, headers, signal, cache: 'no-store',
-    body: body ? stringify(body) : undefined,
+    body: body instanceof FormData ? body : body ? stringify(body) : undefined,
   }, { shouldSend: current });
+  return readInvoiceResponse<T>(response, current);
+}
+
+export async function publicInvoiceRequest<T>(path: string, signal?: AbortSignal, body?: FormData): Promise<T> {
+  const response = await fetch(base + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+    body,
+    cache: 'no-store',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  });
+  return readInvoiceResponse<T>(response, () => !signal?.aborted);
+}
+
+async function readInvoiceResponse<T>(response: Response, current: () => boolean): Promise<T> {
   const envelope = await response.text().then(text => parse(text, (key, value) => {
     if (!isLosslessNumber(value)) return value;
     return decimals.has(key) ? value.toString() : Number(value.toString());

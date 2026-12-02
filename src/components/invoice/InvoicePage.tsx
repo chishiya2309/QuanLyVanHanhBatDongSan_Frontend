@@ -33,6 +33,7 @@ import type { DraftReview } from '../../services/invoiceDraftApi';
 import type { NavigationGuardRegistration } from '../../hooks/useServiceCatalog';
 import './invoiceDraft.css';
 import { CashPayment, type CashResult } from './CashPayment';
+import VietQrPayment from './VietQrPayment';
 import { cashLedgerEntryUrl } from '../../utils/financeNavigation';
 import {
   DraftInvoicePreview, InvoiceBatchExport, IssuedInvoiceExport, invoiceBatchExportLimit,
@@ -977,7 +978,9 @@ function InvoiceDetail({
               {invoice.room_code}, {invoice.building_name}, kỳ {date(invoice.from_date)} đến {date(invoice.to_date)}
             </p>
             <div className="invoice-actions">
-              <span>{status(invoice)}</span>
+              <span>{invoice.display_status === 'PENDING_CONFIRMATION'
+                ? invoice.pending_proof_notice || 'Đang chờ chủ trọ xác nhận'
+                : status(invoice)}</span>
               {overdue && <strong className="uc52-tag uc52-tag--overdue">{overdue}</strong>}
               {rentalLabel && <span className="uc52-tag uc52-tag--muted">{rentalLabel}</span>}
             </div>
@@ -1293,11 +1296,34 @@ function InvoiceDetail({
                 )}
               </section>
 
-              <TransferPanel
-                key={detail.transfer.status + ':' + (detail.transfer.amount ?? '')}
-                transfer={detail.transfer}
-                number={invoice.number || invoice.id}
-              />
+              {role === 'customer' ? (
+                <VietQrPayment
+                  key={id}
+                  entry={{ invoiceId: id }}
+                  invoiceNumber={invoice.number || invoice.id}
+                  transferable={invoice.lifecycle === 'ISSUED' && !['PAID', 'VOIDED', 'CANCELLED', 'CANCELED'].includes(invoice.payment_status ?? '')}
+                  remaining={invoice.remaining}
+                  transfer={detail.transfer}
+                  pending={invoice.display_status === 'PENDING_CONFIRMATION'}
+                  pendingAmount={invoice.pending_proof_amount}
+                  onSubmitted={amount => {
+                    setDetail(current => current && {
+                      ...current,
+                      invoice: {
+                        ...current.invoice, display_status: 'PENDING_CONFIRMATION', pending_proof_amount: amount,
+                      },
+                    });
+                    refresh();
+                  }}
+                  onRefresh={refresh}
+                />
+              ) : (
+                <TransferPanel
+                  key={detail.transfer.status + ':' + (detail.transfer.amount ?? '')}
+                  transfer={detail.transfer}
+                  number={invoice.number || invoice.id}
+                />
+              )}
             </>
           )}
         </>
