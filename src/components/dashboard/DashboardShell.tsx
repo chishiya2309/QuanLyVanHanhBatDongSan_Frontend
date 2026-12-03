@@ -27,6 +27,8 @@ interface DashboardShellProps {
   invoiceLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   billingScheduleLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   notificationHistoryLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
+  hostSettingsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
+  platformSettingsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   onNavigatePath?: (path: string) => void;
   showPeriodUsages?: boolean; periodUsagesActive?: boolean; onNavigatePeriodUsages?: () => void;
   showMeterReadings?: boolean; meterReadingsActive?: boolean; onNavigateMeterReadings?: () => void;
@@ -85,6 +87,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   invoiceLink,
   billingScheduleLink,
   notificationHistoryLink,
+  hostSettingsLink,
+  platformSettingsLink,
   onNavigatePath,
   showPeriodUsages = false, periodUsagesActive = false, onNavigatePeriodUsages,
   showMeterReadings = false, meterReadingsActive = false, onNavigateMeterReadings,
@@ -158,7 +162,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       .then(res => {
         if (!ac.signal.aborted) setInboxUnreadCount(res.unreadCount);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => ac.abort();
   }, [user.role]);
 
@@ -334,8 +338,10 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           ...(billingScheduleLink ? [{ ...billingScheduleLink, action: billingScheduleLink.onNavigate, show: true }] : []),
           { label: 'Danh mục dịch vụ', path: '/services', active: servicesActive, action: onNavigateServices, show: showServices },
           { label: 'Cơ sở & Tòa nhà', path: '/properties', active: propertiesActive, action: onNavigateProperties, show: propertiesActive },
-          { label: 'Cơ cấu chi phí', path: '/reports/expense-breakdown', active: expenseBreakdownActive,
-            action: onNavigateExpenseBreakdown, show: expenseBreakdownActive },
+          {
+            label: 'Cơ cấu chi phí', path: '/reports/expense-breakdown', active: expenseBreakdownActive,
+            action: onNavigateExpenseBreakdown, show: expenseBreakdownActive
+          },
           { label: 'Doanh thu & Lời lỗ', path: '/reports/profit-loss', active: profitLossActive, action: onNavigateProfitLoss, show: profitLossActive },
           { label: 'Sổ thu chi', path: '/cash-ledger', active: cashLedgerActive, action: onNavigateCashLedger, show: cashLedgerActive },
           { label: 'Thu chi & Dòng tiền', path: '/reports/finance', active: financeActive, action: onNavigateFinance, show: financeActive },
@@ -360,6 +366,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           showProvisionalCharges={showProvisionalCharges}
           invoiceLink={invoiceLink ? { ...invoiceLink, onNavigate: mobileNavigate(invoiceLink.onNavigate) } : undefined}
           notificationHistoryLink={notificationHistoryLink ? { ...notificationHistoryLink, onNavigate: mobileNavigate(notificationHistoryLink.onNavigate) } : undefined}
+          hostSettingsLink={hostSettingsLink ? { ...hostSettingsLink, onNavigate: mobileNavigate(hostSettingsLink.onNavigate) } : undefined}
+          platformSettingsLink={platformSettingsLink ? { ...platformSettingsLink, onNavigate: mobileNavigate(platformSettingsLink.onNavigate) } : undefined}
           billingScheduleLink={billingScheduleLink ? { ...billingScheduleLink, onNavigate: mobileNavigate(billingScheduleLink.onNavigate) } : undefined}
           provisionalChargesActive={provisionalChargesActive}
           onNavigateProvisionalCharges={mobileNavigate(onNavigateProvisionalCharges)}
