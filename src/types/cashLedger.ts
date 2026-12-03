@@ -194,3 +194,77 @@ export interface ManualCashConfirmation {
   attachmentCount: number;
   reversalHint: string;
 }
+
+export type DepositLedgerMethod = 'CASH' | 'BANK_TRANSFER' | 'PAYOS' | 'OTHER';
+
+export type DepositLedgerMode =
+  | 'DEPOSIT_RECEIPT'
+  | 'RENTAL_RECEIPT'
+  | 'SETTLEMENT_REFUND'
+  | 'CANCELLED_DEPOSIT_REFUND';
+
+export interface DepositPaymentPayload {
+  sourceId: string;
+  amount: number;
+  method: DepositLedgerMethod;
+  occurredAt: string;
+  note?: string;
+  idempotencyKey?: string;
+}
+
+export interface DepositLedgerConfirmation {
+  entryId: string;
+}
+
+export type CashVoucherFormat = 'PDF' | 'DOCX';
+
+export type CashVoucherTemplateType = 'RECEIPT' | 'DISBURSEMENT';
+
+export interface CashVoucherTemplateOption {
+  templateId: string;
+  templateVersionId: string;
+  templateName: string;
+  versionNo: number;
+  isDefault: boolean;
+}
+
+export interface CashVoucherExportOptions {
+  entryId: string;
+  direction: CashLedgerDirection;
+  templateType: CashVoucherTemplateType;
+  defaultTemplateVersionId?: string;
+  templates: CashVoucherTemplateOption[];
+  supportedFormats: CashVoucherFormat[];
+}
+
+export interface CashVoucherExportRequest {
+  templateVersionId?: string;
+  format?: CashVoucherFormat;
+}
+
+export interface CashVoucherPreviewResponse {
+  previewToken: string;
+  previewUrl: string;
+  templateName?: string;
+  versionNo?: number;
+  expiresAt?: string;
+}
+
+export interface CashVoucherExportResult {
+  exportedDocumentId: string;
+  entryId: string;
+  templateType: CashVoucherTemplateType;
+  templateVersionId: string;
+  fileName: string;
+  format: CashVoucherFormat;
+  fileSize: number;
+  downloadUrl: string;
+  reusedFromCache: boolean;
+  generatedAt: string;
+}
+
+export interface CashVoucherBlobResult {
+  objectUrl: string;
+  fileName: string;
+  contentType: string;
+}

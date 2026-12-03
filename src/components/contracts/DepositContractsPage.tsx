@@ -7,6 +7,7 @@ import { DepositContractDetailDrawer } from './DepositContractDetailDrawer';
 import { DocumentExportModal } from './DocumentExportModal';
 import { CancelDepositModal } from './CancelDepositModal';
 import { ConvertDepositToRentalModal } from './ConvertDepositToRentalModal';
+import { DepositCashDrawer } from './DepositCashDrawer';
 import type { RentalContract } from '../../types/rentalContract';
 import './contracts.css';
 
@@ -59,6 +60,11 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
 
   const [convertModalOpen, setConvertModalOpen] = useState(false);
   const [contractToConvert, setContractToConvert] = useState<DepositContract | null>(null);
+
+  const [depositCashTarget, setDepositCashTarget] = useState<{
+    contract: DepositContract;
+    mode: 'DEPOSIT_RECEIPT' | 'CANCELLED_DEPOSIT_REFUND';
+  } | null>(null);
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -524,6 +530,9 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
           setContractToExport(c);
           setExportModalOpen(true);
         }}
+        onRecordDepositCash={(c, mode) => {
+          setDepositCashTarget({ contract: c, mode });
+        }}
       />
 
       {/* Modal xác nhận hủy cọc (UC25) */}
@@ -542,6 +551,21 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
         onClose={handleCloseConvert}
         onSuccess={handleConvertSuccess}
         onSessionExpired={onSessionExpired}
+      />
+
+      <DepositCashDrawer
+        isOpen={Boolean(depositCashTarget)}
+        mode={depositCashTarget?.mode ?? 'DEPOSIT_RECEIPT'}
+        targetId={depositCashTarget?.contract.id ?? null}
+        contractNumber={depositCashTarget?.contract.contractNumber ?? ''}
+        roomLabel={depositCashTarget ? `${depositCashTarget.contract.roomCode} - ${depositCashTarget.contract.roomName}` : undefined}
+        defaultAmount={depositCashTarget?.contract.amountRequired}
+        maxAmount={depositCashTarget?.contract.amountRequired}
+        onClose={() => setDepositCashTarget(null)}
+        onSuccess={() => {
+          setSuccessMessage('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi (UC59).');
+          void loadContracts();
+        }}
       />
 
       {/* Modal Xuất hợp đồng cọc (UC34, UC78, UC79) */}

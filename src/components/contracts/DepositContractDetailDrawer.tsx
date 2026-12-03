@@ -9,6 +9,7 @@ interface DepositContractDetailDrawerProps {
   onCancel?: (contract: DepositContract) => void;
   onConvert?: (contract: DepositContract) => void;
   onExport?: (contract: DepositContract) => void;
+  onRecordDepositCash?: (contract: DepositContract, mode: 'DEPOSIT_RECEIPT' | 'CANCELLED_DEPOSIT_REFUND') => void;
 }
 
 const renderStatusBadge = (status: DepositStatus) => {
@@ -34,6 +35,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
   onCancel,
   onConvert,
   onExport,
+  onRecordDepositCash,
 }) => {
   if (!isOpen || !contract) return null;
 
@@ -207,6 +209,30 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
               onClick={() => onExport(contract)}
             >
               📥 Xuất hợp đồng cọc
+            </button>
+          )}
+          {canEdit && onRecordDepositCash && (
+            <button
+              type="button"
+              className="contract-action-btn"
+              onClick={() => {
+                onClose();
+                onRecordDepositCash(contract, 'DEPOSIT_RECEIPT');
+              }}
+            >
+              Thu tiền cọc
+            </button>
+          )}
+          {contract.status === 'CANCELLED' && onRecordDepositCash && (
+            <button
+              type="button"
+              className="contract-action-btn"
+              onClick={() => {
+                onClose();
+                onRecordDepositCash(contract, 'CANCELLED_DEPOSIT_REFUND');
+              }}
+            >
+              Hoàn tiền cọc
             </button>
           )}
           {canEdit && onCancel && (

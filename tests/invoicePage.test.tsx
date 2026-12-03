@@ -35,16 +35,18 @@ it('shows and downloads the QR for the remaining amount with copyable transfer f
   const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   try {
-    vi.mocked(invoiceRequest).mockResolvedValue(detail);
+    vi.mocked(invoiceRequest).mockImplementation(async path => path.endsWith('/vietqr') ? transfer : detail);
     render(<InvoicePage accountRole="CUSTOMER" pathname="/invoices/customer/example" search="" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán chuyển khoản (VietQR)' }));
     const image = await screen.findByRole('img', { name: /VietQR/ });
+    expect(invoiceRequest).toHaveBeenCalledWith('/invoices/customer/example/vietqr', expect.any(AbortSignal), undefined);
     expect(image.getAttribute('src')).toBe('data:image/png;base64,cG5n');
-    expect(screen.getByRole('link', { name: 'Tải ảnh QR' }).getAttribute('download')).toBe('HD001-VietQR.png');
+    expect(screen.getByRole('link', { name: 'Lưu ảnh mã QR' }).getAttribute('download')).toBe('HD001-VietQR.png');
     fireEvent.click(screen.getByRole('button', { name: 'Sao chép số tiền' }));
-    await screen.findByText('Đã sao chép vào bộ nhớ tạm.');
+    await screen.findByText('Đã sao chép số tiền.');
     expect(writeText).toHaveBeenCalledWith('2500000');
     fireEvent.error(image);
-    expect(screen.queryByRole('link', { name: 'Tải ảnh QR' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Lưu ảnh mã QR' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Sao chép nội dung' })).toBeTruthy();
   } finally {
     if (previous) Object.defineProperty(navigator, 'clipboard', previous);
