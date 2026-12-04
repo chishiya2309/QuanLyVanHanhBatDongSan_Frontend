@@ -40,15 +40,20 @@ export const NotificationDetailDrawer: React.FC<NotificationDetailDrawerProps> =
   const [retryFeedback, setRetryFeedback] = useState('');
 
   useEffect(() => {
-    if (!notificationId) {
-      setDetail(null);
-      return;
-    }
     const ac = new AbortController();
-    setLoading(true);
-    setError('');
-    setRetryFeedback('');
-    setSearch('');
+    if (!notificationId) {
+      void Promise.resolve().then(() => {
+        if (!ac.signal.aborted) setDetail(null);
+      });
+      return () => ac.abort();
+    }
+    void Promise.resolve().then(() => {
+      if (ac.signal.aborted) return;
+      setLoading(true);
+      setError('');
+      setRetryFeedback('');
+      setSearch('');
+    });
     fetchNotificationHistoryDetail(notificationId, ac.signal)
       .then(data => {
         if (!ac.signal.aborted) setDetail(data);

@@ -20,7 +20,9 @@ export const SupportedVariablesModal: React.FC<SupportedVariablesModalProps> = (
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
+    void Promise.resolve().then(() => {
+      if (isMounted) setLoading(true);
+    });
     documentTemplateApi
       .getSupportedVariables(selectedType)
       .then((data) => {

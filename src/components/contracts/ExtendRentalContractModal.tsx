@@ -71,24 +71,29 @@ export const ExtendRentalContractModal: React.FC<ExtendRentalContractModalProps>
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!isOpen || !contract) {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!isOpen || !contract) {
+        setErrorMessage(null);
+        setFieldErrors({});
+        setReason('');
+        setNewEndDate('');
+        return;
+      }
+
+      // Mặc định chọn nhanh +6 tháng từ ngày kết thúc hiện tại
+      if (contract.endDate) {
+        setNewEndDate(addMonthsToDateString(contract.endDate, 6));
+      } else {
+        setNewEndDate('');
+      }
+      setReason('');
       setErrorMessage(null);
       setFieldErrors({});
-      setReason('');
-      setNewEndDate('');
-      return;
-    }
-
-    // Mặc định chọn nhanh +6 tháng từ ngày kết thúc hiện tại
-    if (contract.endDate) {
-      setNewEndDate(addMonthsToDateString(contract.endDate, 6));
-    } else {
-      setNewEndDate('');
-    }
-    setReason('');
-    setErrorMessage(null);
-    setFieldErrors({});
-    setSubmitting(false);
+      setSubmitting(false);
+    });
+    return () => { active = false; };
   }, [isOpen, contract]);
 
   if (!isOpen || !contract) return null;

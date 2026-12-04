@@ -1,9 +1,9 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { PeriodUsagePage, UsageForbidden } from '../src/components/usage/PeriodUsagePage';
-import { parsePeriodUsageRoute, periodUsageUrl } from '../src/utils/periodUsageNavigation';
+import { parsePeriodUsageRoute } from '../src/utils/periodUsageNavigation';
 import type { PeriodUsageRoute, UsageContext } from '../src/types/periodUsage';
 
 const mockBuildingId = '11111111-1111-4111-8111-111111111111';

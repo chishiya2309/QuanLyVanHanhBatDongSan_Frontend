@@ -85,23 +85,29 @@ export const MoveInHandoverModal: React.FC<MoveInHandoverModalProps> = ({
 
   // Load template data when modal opens
   useEffect(() => {
+    let isMounted = true;
     if (!isOpen || !contract) {
-      setOccurredAt('');
-      setRoomCondition('');
-      setAssetItems([]);
-      setMeterItems([]);
-      setIsReadOnly(false);
-      setIsDraft(false);
-      setCurrentReportId(null);
-      setErrorMessage(null);
-      setFieldErrors({});
-      setShowConfirmPopup(false);
-      return;
+      void Promise.resolve().then(() => {
+        if (!isMounted) return;
+        setOccurredAt('');
+        setRoomCondition('');
+        setAssetItems([]);
+        setMeterItems([]);
+        setIsReadOnly(false);
+        setIsDraft(false);
+        setCurrentReportId(null);
+        setErrorMessage(null);
+        setFieldErrors({});
+        setShowConfirmPopup(false);
+      });
+      return () => { isMounted = false; };
     }
 
-    let isMounted = true;
-    setLoading(true);
-    setErrorMessage(null);
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setLoading(true);
+      setErrorMessage(null);
+    });
 
     rentalContractApi
       .getHandoverTemplate(contract.id, 'MOVE_IN')

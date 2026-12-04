@@ -115,24 +115,30 @@ export const MoveOutHandoverModal: React.FC<MoveOutHandoverModalProps> = ({
 
   // Load template & draft report
   useEffect(() => {
+    let isMounted = true;
     if (!isOpen || !contract) {
-      setOccurredAt('');
-      setRoomCondition('');
-      setAssetItems([]);
-      setMeterItems([]);
-      setIsDraft(false);
-      setIsReadOnly(false);
-      setCurrentReportId(null);
-      setErrorMessage(null);
-      setFieldErrors({});
-      setShowConfirmPopup(false);
-      setConfirmedResult(null);
-      return;
+      void Promise.resolve().then(() => {
+        if (!isMounted) return;
+        setOccurredAt('');
+        setRoomCondition('');
+        setAssetItems([]);
+        setMeterItems([]);
+        setIsDraft(false);
+        setIsReadOnly(false);
+        setCurrentReportId(null);
+        setErrorMessage(null);
+        setFieldErrors({});
+        setShowConfirmPopup(false);
+        setConfirmedResult(null);
+      });
+      return () => { isMounted = false; };
     }
 
-    let isMounted = true;
-    setLoading(true);
-    setErrorMessage(null);
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setLoading(true);
+      setErrorMessage(null);
+    });
 
     rentalContractApi
       .getHandoverTemplate(contract.id, 'MOVE_OUT')

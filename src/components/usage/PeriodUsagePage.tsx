@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { NavigationGuardRegistration } from '../../hooks/useServiceCatalog';
 import { getMeterBuildings, getMeterRooms, isMeterAbort } from '../../services/meterApi';
 import {
@@ -76,13 +76,15 @@ export function PeriodUsagePage({
         .then((list) => setRooms(list))
         .catch(() => setRooms([]));
     } else {
-      setRooms([]);
+      void Promise.resolve().then(() => {
+        if (!controller.signal.aborted) setRooms([]);
+      });
     }
     return () => controller.abort();
   }, [buildingId]);
 
   // Load usage context when periodId is provided
-  const loadContext = (targetPeriodId: string) => {
+  const loadContext = useCallback((targetPeriodId: string) => {
     if (!targetPeriodId) return;
     setLoading(true);
     setError(null);
@@ -107,13 +109,17 @@ export function PeriodUsagePage({
         }
       })
       .finally(() => setLoading(false));
-  };
+  }, [onSessionExpired]);
 
   useEffect(() => {
+    let active = true;
     if (route.periodId) {
-      loadContext(route.periodId);
+      void Promise.resolve().then(() => {
+        if (active) loadContext(route.periodId!);
+      });
     }
-  }, [route.periodId]);
+    return () => { active = false; };
+  }, [route.periodId, loadContext]);
 
   const handleTabChange = (nextTab: PeriodUsageTab) => {
     setTab(nextTab);

@@ -30,15 +30,20 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !contract) {
-      setErrorMessage(null);
-      return;
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!isOpen || !contract) {
+        setErrorMessage(null);
+        return;
+      }
 
-    setDepositRequired(contract.depositRequired ?? 0);
-    setCycleMonths(contract.cycleMonths || 1);
-    setBillingAnchor(contract.billingAnchor || 1);
-    setNote('');
+      setDepositRequired(contract.depositRequired ?? 0);
+      setCycleMonths(contract.cycleMonths || 1);
+      setBillingAnchor(contract.billingAnchor || 1);
+      setNote('');
+    });
+    return () => { active = false; };
   }, [isOpen, contract]);
 
   const handleSubmit = async (e: React.FormEvent) => {

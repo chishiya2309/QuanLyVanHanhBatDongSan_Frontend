@@ -10,7 +10,6 @@ import {
   cashSource,
   configuredRoomPolicy,
   configuredWithInactivePolicy,
-  inactiveBankSource,
   roomId,
   roomPaymentWire,
   sampleApplication,

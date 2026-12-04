@@ -35,8 +35,6 @@ export const HostBrandSettingsTab: React.FC = () => {
 
   useEffect(() => {
     const ac = new AbortController();
-    setLoading(true);
-    setBannerError(null);
     fetchHostBrandSettings(ac.signal)
       .then((data) => {
         if (ac.signal.aborted) return;

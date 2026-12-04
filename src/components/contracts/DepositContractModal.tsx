@@ -68,18 +68,22 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
 
   // Initialize form
   useEffect(() => {
+    let active = true;
     if (!isOpen) {
-      setErrorMessage(null);
-      setRecordDepositNow(false);
-      cashForm.reset();
-      setIsChangingRoom(false);
-      setShowQuickCustomer(false);
-      setQuickFullName('');
-      setQuickPhone('');
-      setQuickIdentityNo('');
-      setQuickEmail('');
-      setQuickCustomerError(null);
-      return;
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setErrorMessage(null);
+        setRecordDepositNow(false);
+        cashForm.reset();
+        setIsChangingRoom(false);
+        setShowQuickCustomer(false);
+        setQuickFullName('');
+        setQuickPhone('');
+        setQuickIdentityNo('');
+        setQuickEmail('');
+        setQuickCustomerError(null);
+      });
+      return () => { active = false; };
     }
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -87,26 +91,30 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     nextWeekDate.setDate(nextWeekDate.getDate() + 7);
     const nextWeekStr = nextWeekDate.toISOString().split('T')[0];
 
-    if (contractToEdit) {
-      setCustomerId(contractToEdit.customerId);
-      setRoomId(contractToEdit.roomId);
-      setAmountRequired(contractToEdit.amountRequired);
-      setReservedFrom(contractToEdit.reservedFrom);
-      setMoveInDate(contractToEdit.moveInDate);
-      setNote(contractToEdit.note || '');
-    } else {
-      setCustomerId('');
-      setRoomId('');
-      setAmountRequired('');
-      setReservedFrom(todayStr);
-      setMoveInDate(nextWeekStr);
-      setNote('');
-    }
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (contractToEdit) {
+        setCustomerId(contractToEdit.customerId);
+        setRoomId(contractToEdit.roomId);
+        setAmountRequired(contractToEdit.amountRequired);
+        setReservedFrom(contractToEdit.reservedFrom);
+        setMoveInDate(contractToEdit.moveInDate);
+        setNote(contractToEdit.note || '');
+      } else {
+        setCustomerId('');
+        setRoomId('');
+        setAmountRequired('');
+        setReservedFrom(todayStr);
+        setMoveInDate(nextWeekStr);
+        setNote('');
+      }
+      setLoadingData(true);
+    });
 
     // Fetch available customers & rooms
-    setLoadingData(true);
     Promise.all([getAvailableCustomersForDeposit(), getAvailableRoomsForDeposit()])
       .then(([custList, roomList]) => {
+        if (!active) return;
         setCustomers(custList);
         setRooms(roomList);
       })
@@ -114,8 +122,10 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         console.error('Lỗi khi tải dữ liệu khởi tạo hợp đồng:', err);
       })
       .finally(() => {
-        setLoadingData(false);
+        if (active) setLoadingData(false);
       });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, contractToEdit]);
 
   // Khi chọn phòng lần đầu tiên ở form tạo mới, tự động gợi ý tiền cọc mặc định của phòng đó

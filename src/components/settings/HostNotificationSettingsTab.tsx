@@ -26,8 +26,6 @@ export const HostNotificationSettingsTab: React.FC = () => {
 
   useEffect(() => {
     const ac = new AbortController();
-    setLoading(true);
-    setBannerError(null);
     fetchHostNotificationSettings(ac.signal)
       .then((data) => {
         if (ac.signal.aborted) return;

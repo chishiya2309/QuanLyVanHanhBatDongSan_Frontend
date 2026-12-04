@@ -57,20 +57,24 @@ export const TransferRoomModal: React.FC<TransferRoomModalProps> = ({
 
   // Reset and load available rooms when modal opens
   useEffect(() => {
+    let active = true;
     if (!isOpen || !contract) {
-      setSelectedRoomId('');
-      setTransferDate('');
-      setNewRent('');
-      setOldRoomElectricityIndex('');
-      setOldRoomWaterIndex('');
-      setNewRoomElectricityIndex('');
-      setNewRoomWaterIndex('');
-      setHandoverNote('');
-      setAvailableRooms([]);
-      setErrorMessage(null);
-      setFieldErrors({});
-      setSubmitting(false);
-      return;
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setSelectedRoomId('');
+        setTransferDate('');
+        setNewRent('');
+        setOldRoomElectricityIndex('');
+        setOldRoomWaterIndex('');
+        setNewRoomElectricityIndex('');
+        setNewRoomWaterIndex('');
+        setHandoverNote('');
+        setAvailableRooms([]);
+        setErrorMessage(null);
+        setFieldErrors({});
+        setSubmitting(false);
+      });
+      return () => { active = false; };
     }
 
     // Default transferDate to today, bounded by contract range
@@ -84,19 +88,22 @@ export const TransferRoomModal: React.FC<TransferRoomModalProps> = ({
     let initialDate = today;
     if (minD && initialDate < minD) initialDate = minD;
     if (maxD && initialDate > maxD) initialDate = maxD;
-    setTransferDate(initialDate);
 
-    // Fetch available rooms for this contract
-    setLoadingRooms(true);
-    setErrorMessage(null);
-    setFieldErrors({});
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setTransferDate(initialDate);
+      setLoadingRooms(true);
+      setErrorMessage(null);
+      setFieldErrors({});
+    });
 
     rentalContractApi
       .getTransferAvailableRooms(contract.id)
       .then((rooms) => {
-        setAvailableRooms(rooms);
+        if (active) setAvailableRooms(rooms);
       })
       .catch((err) => {
+        if (!active) return;
         if (err instanceof RentalContractApiError) {
           if (err.status === 401 && onSessionExpired) {
             onSessionExpired();
@@ -108,8 +115,9 @@ export const TransferRoomModal: React.FC<TransferRoomModalProps> = ({
         }
       })
       .finally(() => {
-        setLoadingRooms(false);
+        if (active) setLoadingRooms(false);
       });
+    return () => { active = false; };
   }, [isOpen, contract, onSessionExpired]);
 
   if (!isOpen || !contract) return null;
