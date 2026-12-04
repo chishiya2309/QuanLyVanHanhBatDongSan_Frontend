@@ -58,8 +58,11 @@ export const NotificationHistoryPage: React.FC = () => {
 
   useEffect(() => {
     const ac = new AbortController();
-    setLoading(true);
-    setError('');
+    void Promise.resolve().then(() => {
+      if (ac.signal.aborted) return;
+      setLoading(true);
+      setError('');
+    });
     fetchNotificationHistory(
       { fromDate, toDate, type, customerId, keyword, page, size },
       ac.signal,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseUsageJson, decodeUsageContext, decodeSavedUsage, decodeSavedAdjustment, encodeQuantityPayload, encodeCustomFeePayload, encodeFeeAdjustmentPayload, encodeDiscountAdjustmentPayload } from '../src/services/usageCodec';
+import { parseUsageJson, decodeUsageContext, encodeQuantityPayload, encodeCustomFeePayload, encodeFeeAdjustmentPayload, encodeDiscountAdjustmentPayload } from '../src/services/usageCodec';
 import { parsePeriodUsageRoute, periodUsageUrl } from '../src/utils/periodUsageNavigation';
-import { addDiscountAdjustment, addFeeAdjustment, getUsageContext, recordCustomFee, recordQuantity, UsageApiError } from '../src/services/usageApi';
+import { addFeeAdjustment, getUsageContext, UsageApiError } from '../src/services/usageApi';
 
 const mockBuildingId = '11111111-1111-4111-8111-111111111111';
 const mockRoomId = '22222222-2222-4222-8222-222222222222';

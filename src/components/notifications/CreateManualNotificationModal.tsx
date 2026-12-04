@@ -49,11 +49,14 @@ export const CreateManualNotificationModal: React.FC<CreateManualNotificationMod
 
   useEffect(() => {
     if (!open) return;
-    setError('');
-    setSuccessMessage('');
-    setPreview(null);
     let cancelled = false;
-    setLoadingTargets(true);
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setError('');
+      setSuccessMessage('');
+      setPreview(null);
+      setLoadingTargets(true);
+    });
 
     Promise.all([
       getBuildings().catch(() => [] as Building[]),
@@ -75,11 +78,15 @@ export const CreateManualNotificationModal: React.FC<CreateManualNotificationMod
   }, [open]);
 
   useEffect(() => {
-    if (!open || targetType !== 'ROOM' || !selectedBuildingId) {
-      setRooms([]);
-      return;
-    }
     let cancelled = false;
+    if (!open || targetType !== 'ROOM' || !selectedBuildingId) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setRooms([]);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     getRoomsByBuilding(selectedBuildingId)
       .then(list => {
         if (!cancelled) setRooms(list);

@@ -32,8 +32,6 @@ export const HostBillingSettingsTab: React.FC = () => {
 
   useEffect(() => {
     const ac = new AbortController();
-    setLoading(true);
-    setBannerError(null);
     fetchHostBillingSettings(ac.signal)
       .then((data) => {
         if (ac.signal.aborted) return;

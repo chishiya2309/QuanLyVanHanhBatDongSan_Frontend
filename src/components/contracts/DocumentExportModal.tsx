@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import type {
   DocumentExportOptions,
   ExportedDocumentItem,
@@ -59,11 +59,39 @@ export const DocumentExportModal: React.FC<DocumentExportModalProps> = ({
   const [history, setHistory] = useState<ExportedDocumentItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
+  const previewBlobUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    previewBlobUrlRef.current = previewBlobUrl;
+  }, [previewBlobUrl]);
+
+  // Load past export history
+  const loadHistory = useCallback(async () => {
+    if (!sourceId) return;
+    setHistoryLoading(true);
+    try {
+      let items: ExportedDocumentItem[] = [];
+      if (sourceType === 'RENTAL') {
+        items = await documentExportApi.getRentalExportHistory(sourceId);
+      } else if (sourceType === 'DEPOSIT') {
+        items = await documentExportApi.getDepositExportHistory(sourceId);
+      } else if (handoverReportId) {
+        items = await documentExportApi.getHandoverExportHistory(sourceId, handoverReportId);
+      }
+      setHistory(items);
+    } catch (e) {
+      console.warn('Lỗi khi tải lịch sử xuất tài liệu:', e);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [sourceId, sourceType, handoverReportId]);
+
   // Reset preview when selected template changes
   useEffect(() => {
-    if (previewBlobUrl) {
-      URL.revokeObjectURL(previewBlobUrl);
-      setPreviewBlobUrl(null);
+    const currentUrl = previewBlobUrlRef.current;
+    if (currentUrl) {
+      URL.revokeObjectURL(currentUrl);
+      previewBlobUrlRef.current = null;
+      void Promise.resolve().then(() => setPreviewBlobUrl(null));
     }
   }, [selectedVersionId]);
 
@@ -72,12 +100,15 @@ export const DocumentExportModal: React.FC<DocumentExportModalProps> = ({
     if (!isOpen || !sourceId) return;
 
     let isMounted = true;
-    setLoading(true);
-    setOptions(null);
-    setSelectedVersionId('');
-    setError(null);
-    setExportSuccessMessage(null);
-    setActiveTab('review');
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      setLoading(true);
+      setOptions(null);
+      setSelectedVersionId('');
+      setError(null);
+      setExportSuccessMessage(null);
+      setActiveTab('review');
+    });
 
     const fetchOptions = async () => {
       try {
@@ -125,37 +156,19 @@ export const DocumentExportModal: React.FC<DocumentExportModalProps> = ({
       }
     };
 
-    fetchOptions();
-    loadHistory();
+    void Promise.resolve().then(() => {
+      if (!isMounted) return;
+      void fetchOptions();
+      void loadHistory();
+    });
 
     return () => {
       isMounted = false;
-      if (previewBlobUrl) {
-        URL.revokeObjectURL(previewBlobUrl);
+      if (previewBlobUrlRef.current) {
+        URL.revokeObjectURL(previewBlobUrlRef.current);
       }
     };
-  }, [isOpen, sourceId, sourceType, handoverReportId]);
-
-  // Load past export history
-  const loadHistory = async () => {
-    if (!sourceId) return;
-    setHistoryLoading(true);
-    try {
-      let items: ExportedDocumentItem[] = [];
-      if (sourceType === 'RENTAL') {
-        items = await documentExportApi.getRentalExportHistory(sourceId);
-      } else if (sourceType === 'DEPOSIT') {
-        items = await documentExportApi.getDepositExportHistory(sourceId);
-      } else if (handoverReportId) {
-        items = await documentExportApi.getHandoverExportHistory(sourceId, handoverReportId);
-      }
-      setHistory(items);
-    } catch (e) {
-      console.warn('Lỗi khi tải lịch sử xuất tài liệu:', e);
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
+  }, [isOpen, sourceId, sourceType, handoverReportId, loadHistory]);
 
   // Find the selected template version option
   const currentTemplate = useMemo<TemplateOption | undefined>(() => {

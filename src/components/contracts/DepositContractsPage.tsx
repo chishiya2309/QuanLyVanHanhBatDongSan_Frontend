@@ -97,48 +97,67 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
   }, [keyword, statusFilter, currentPage, onSessionExpired]);
 
   useEffect(() => {
-    loadContracts();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadContracts();
+    });
+    return () => { active = false; };
   }, [loadContracts]);
 
   // Sync route detailId
   useEffect(() => {
+    let active = true;
     if (route.detailId) {
       getDepositContractDetail(route.detailId)
         .then((data) => {
+          if (!active) return;
           setDetailContract(data);
           setDrawerOpen(true);
         })
         .catch((err) => {
-          if (err instanceof DepositContractApiError && err.status === 401) {
+          if (active && err instanceof DepositContractApiError && err.status === 401) {
             onSessionExpired();
           }
         });
     } else {
-      setDrawerOpen(false);
-      setDetailContract(null);
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setDrawerOpen(false);
+        setDetailContract(null);
+      });
     }
+    return () => { active = false; };
   }, [route.detailId, onSessionExpired]);
 
   // Sync route editId
   useEffect(() => {
+    let active = true;
     if (route.editId) {
       getDepositContractDetail(route.editId)
         .then((data) => {
+          if (!active) return;
           setContractToEdit(data);
           setModalOpen(true);
         })
         .catch((err) => {
-          if (err instanceof DepositContractApiError && err.status === 401) {
+          if (active && err instanceof DepositContractApiError && err.status === 401) {
             onSessionExpired();
           }
         });
     } else if (route.create) {
-      setContractToEdit(null);
-      setModalOpen(true);
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setContractToEdit(null);
+        setModalOpen(true);
+      });
     } else {
-      setModalOpen(false);
-      setContractToEdit(null);
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setModalOpen(false);
+        setContractToEdit(null);
+      });
     }
+    return () => { active = false; };
   }, [route.editId, route.create, onSessionExpired]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

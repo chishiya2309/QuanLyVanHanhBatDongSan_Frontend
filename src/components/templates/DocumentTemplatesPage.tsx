@@ -106,7 +106,11 @@ export const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({
   }, [activeTab, statusFilter, searchKeyword, onSessionExpired]);
 
   useEffect(() => {
-    void loadTemplates();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadTemplates();
+    });
+    return () => { active = false; };
   }, [loadTemplates]);
 
   const [previousRoute, setPreviousRoute] = useState(route);

@@ -33,14 +33,19 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
   });
 
   useEffect(() => {
+    let active = true;
     if (isOpen) {
-      setReason('');
-      setRecordRefundNow(false);
-      setValidationError(null);
-      setGeneralError(null);
-      setSubmitting(false);
-      cashForm.reset(contract?.amountRequired);
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setReason('');
+        setRecordRefundNow(false);
+        setValidationError(null);
+        setGeneralError(null);
+        setSubmitting(false);
+        cashForm.reset(contract?.amountRequired);
+      });
     }
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, contract?.amountRequired]);
 

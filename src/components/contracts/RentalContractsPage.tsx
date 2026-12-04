@@ -191,12 +191,17 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   }, [expiringThreshold, expiringPage, onSessionExpired]);
 
   useEffect(() => {
-    if (activeSubtab === 'all') {
-      loadContracts();
-    } else {
-      loadExpiringContracts();
-    }
-    fetchExpiringBadge();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (activeSubtab === 'all') {
+        void loadContracts();
+      } else {
+        void loadExpiringContracts();
+      }
+      void fetchExpiringBadge();
+    });
+    return () => { active = false; };
   }, [activeSubtab, loadContracts, loadExpiringContracts, fetchExpiringBadge]);
 
   const { action: pendingAction, detailId: pendingContractId } = route;
@@ -236,14 +241,17 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   // Sync route detailId
   useEffect(() => {
+    let active = true;
     if (route.detailId && !route.action) {
       rentalContractApi
         .getRentalContractDetail(route.detailId)
         .then((data) => {
+          if (!active) return;
           setDetailContract(data);
           setDrawerOpen(true);
         })
         .catch((err) => {
+          if (!active) return;
           console.error('Không tìm thấy chi tiết hợp đồng thuê:', err);
           onNavigate(
             buildRentalContractUrl({
@@ -253,21 +261,29 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           );
         });
     } else {
-      setDrawerOpen(false);
-      setDetailContract(null);
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setDrawerOpen(false);
+        setDetailContract(null);
+      });
     }
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.detailId, route.action]);
 
   // Sync route editId
   useEffect(() => {
+    let active = true;
     if (route.editId) {
       rentalContractApi
         .getRentalContractDetail(route.editId)
         .then((data) => {
+          if (!active) return;
           setContractToEdit(data);
           setEditModalOpen(true);
         })
         .catch((err) => {
+          if (!active) return;
           console.error('Không thể tải hợp đồng để chỉnh sửa:', err);
           onNavigate(
             buildRentalContractUrl({
@@ -277,14 +293,23 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           );
         });
     } else {
-      setEditModalOpen(false);
-      setContractToEdit(null);
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setEditModalOpen(false);
+        setContractToEdit(null);
+      });
     }
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.editId]);
 
   // Sync route create
   useEffect(() => {
-    setCreateModalOpen(Boolean(route.create));
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setCreateModalOpen(Boolean(route.create));
+    });
+    return () => { active = false; };
   }, [route.create]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

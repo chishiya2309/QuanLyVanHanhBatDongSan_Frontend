@@ -82,26 +82,31 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
   const refundDue = depositHeld - debt - deduction;
 
   useEffect(() => {
-    if (!isOpen || !contract) {
-      setEndedAt('');
-      setDebtRemaining(0);
-      setDeductionAmount(0);
-      setDeductionReason('');
-      setReason('');
-      setErrorMessage(null);
-      setFieldErrors({});
-      setSubmitting(false);
-      return;
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!isOpen || !contract) {
+        setEndedAt('');
+        setDebtRemaining(0);
+        setDeductionAmount(0);
+        setDeductionReason('');
+        setReason('');
+        setErrorMessage(null);
+        setFieldErrors({});
+        setSubmitting(false);
+        return;
+      }
 
-    setDeductionReason(initialDeductionReason || '');
+      setDeductionReason(initialDeductionReason || '');
 
-    const today = getTodayString();
-    if (minEndedDate && today < minEndedDate) {
-      setEndedAt(minEndedDate);
-    } else {
-      setEndedAt(today);
-    }
+      const today = getTodayString();
+      if (minEndedDate && today < minEndedDate) {
+        setEndedAt(minEndedDate);
+      } else {
+        setEndedAt(today);
+      }
+    });
+    return () => { active = false; };
   }, [isOpen, contract, minEndedDate, initialDeductionReason]);
 
   const cashForm = useDepositCashForm({

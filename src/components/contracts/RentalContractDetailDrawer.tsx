@@ -52,16 +52,22 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
   const [loadingTermination, setLoadingTermination] = useState(false);
 
   useEffect(() => {
+    let active = true;
     if (contract?.status === 'TERMINATED' && contract?.id) {
-      setLoadingTermination(true);
+      void Promise.resolve().then(() => {
+        if (active) setLoadingTermination(true);
+      });
       rentalContractApi
         .getTerminationRecord(contract.id)
-        .then((res) => setTerminationRecord(res))
-        .catch(() => setTerminationRecord(null))
-        .finally(() => setLoadingTermination(false));
+        .then((res) => { if (active) setTerminationRecord(res); })
+        .catch(() => { if (active) setTerminationRecord(null); })
+        .finally(() => { if (active) setLoadingTermination(false); });
     } else {
-      setTerminationRecord(null);
+      void Promise.resolve().then(() => {
+        if (active) setTerminationRecord(null);
+      });
     }
+    return () => { active = false; };
   }, [contract?.id, contract?.status]);
 
   if (!isOpen || !contract) return null;

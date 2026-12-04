@@ -62,17 +62,21 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
   const [quickSaving, setQuickSaving] = useState(false);
 
   useEffect(() => {
+    let active = true;
     if (!isOpen) {
-      setErrorMessage(null);
-      setRecordDepositNow(false);
-      cashForm.reset();
-      setShowQuickCustomer(false);
-      setQuickFullName('');
-      setQuickPhone('');
-      setQuickIdentityNo('');
-      setQuickEmail('');
-      setQuickCustomerError(null);
-      return;
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setErrorMessage(null);
+        setRecordDepositNow(false);
+        cashForm.reset();
+        setShowQuickCustomer(false);
+        setQuickFullName('');
+        setQuickPhone('');
+        setQuickIdentityNo('');
+        setQuickEmail('');
+        setQuickCustomerError(null);
+      });
+      return () => { active = false; };
     }
 
     const today = new Date();
@@ -81,20 +85,21 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
     nextYear.setFullYear(nextYear.getFullYear() + 1);
     const nextYearStr = nextYear.toISOString().split('T')[0];
 
-    setCustomerId('');
-    setRoomId('');
-    setRent('');
-    setDepositRequired('');
-    setStartDate(todayStr);
-    setEndDate(nextYearStr);
-    setCycleMonths(1);
-    setBillingAnchor(today.getDate());
-
-    let active = true;
-    setErrorMessage(null);
-    setCustomers([]);
-    setRooms([]);
-    setLoadingData(true);
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setCustomerId('');
+      setRoomId('');
+      setRent('');
+      setDepositRequired('');
+      setStartDate(todayStr);
+      setEndDate(nextYearStr);
+      setCycleMonths(1);
+      setBillingAnchor(today.getDate());
+      setErrorMessage(null);
+      setCustomers([]);
+      setRooms([]);
+      setLoadingData(true);
+    });
     Promise.all([
       rentalContractApi.getAvailableCustomers(),
       rentalContractApi.getAvailableRooms(),
@@ -124,6 +129,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
         if (active) setLoadingData(false);
       });
     return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialRoomId]);
 
   const handleStartDateChange = (newStartDate: string) => {

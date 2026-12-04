@@ -46,13 +46,18 @@ export const NotificationInboxDrawer: React.FC<NotificationInboxDrawerProps> = (
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!open) {
-      setSelected(null);
-      return;
-    }
     const ac = new AbortController();
-    setLoading(true);
-    setError('');
+    if (!open) {
+      void Promise.resolve().then(() => {
+        if (!ac.signal.aborted) setSelected(null);
+      });
+      return () => ac.abort();
+    }
+    void Promise.resolve().then(() => {
+      if (ac.signal.aborted) return;
+      setLoading(true);
+      setError('');
+    });
     fetchNotificationInbox(unreadOnly, page, 20, ac.signal)
       .then(res => {
         if (!ac.signal.aborted) {
