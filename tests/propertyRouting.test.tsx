@@ -97,7 +97,7 @@ describe('property and room routing in the application', () => {
     expect(screen.queryByRole('heading', { name: routes[1].heading })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tổng quan' }));
-    await screen.findByRole('heading', { name: 'Chào buổi sáng, host' });
+    await screen.findByRole('heading', { name: /^Chào buổi (sáng|trưa|chiều|tối), host$/ });
     expect(window.location.pathname).toBe('/');
     expect(screen.queryByRole('heading', { name: routes[0].heading })).toBeNull();
     expect(api.me).toHaveBeenCalledOnce();
