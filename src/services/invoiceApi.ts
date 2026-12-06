@@ -55,8 +55,11 @@ async function readInvoiceResponse<T>(response: Response, current: () => boolean
   if (!current()) throw new DOMException('Yêu cầu đã hủy', 'AbortError');
   if (!response.ok || !isRecord(envelope) || !Object.hasOwn(envelope, 'data')) {
     const reason = isRecord(envelope) && typeof envelope.message === 'string' ? envelope.message : null;
-    const code = isRecord(envelope) && typeof envelope.code === 'string' ? envelope.code : undefined;
-    throw new AuthApiError(response.status, reason || 'Chưa thể tải dữ liệu hóa đơn.', undefined, code);
+    const nestedCode = isRecord(envelope) && isRecord(envelope.data) && typeof envelope.data.code === 'string'
+      ? envelope.data.code
+      : undefined;
+    const topCode = isRecord(envelope) && typeof envelope.code === 'string' ? envelope.code : undefined;
+    throw new AuthApiError(response.status, reason || 'Chưa thể tải dữ liệu hóa đơn.', undefined, nestedCode ?? topCode);
   }
   return envelope.data as T;
 }

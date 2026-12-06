@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { invoicePath, invoiceRequest, type InvoiceRole } from '../../services/invoiceApi';
-import { getIssuanceStatus, sendInvoiceNotification } from '../../services/invoiceIssuanceApi';
+import { getIssuanceStatus } from '../../services/invoiceIssuanceApi';
 import {
   fetchInvoiceDetail,
   fetchInvoiceList,
@@ -39,6 +39,11 @@ import {
   DraftInvoicePreview, InvoiceBatchExport, IssuedInvoiceExport, invoiceBatchExportLimit,
   type InvoiceExportSelection,
 } from './InvoiceExportControls';
+import { SendInvoiceModal } from './SendInvoiceModal';
+import { BatchSendInvoiceModal } from './BatchSendInvoiceModal';
+import { InvoiceDispatchHistorySection } from './InvoiceDispatchHistorySection';
+import { useInvoiceDispatchHistory } from '../../hooks/useInvoiceDispatchHistory';
+import type { SendInvoiceDispatchResult } from '../../types/invoiceDispatch';
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const money = (value: string | number | null | undefined) => {
@@ -280,6 +285,9 @@ function InvoiceList({ role, search: initialSearch }: { role: InvoiceRole; searc
   const search = role === 'host' ? pageSearch : initialSearch;
   const [page, setPage] = useState<InvoicePageResponse>();
   const [selectedExports, setSelectedExports] = useState<InvoiceExportSelection[]>([]);
+  const [sendInvoiceTargetId, setSendInvoiceTargetId] = useState<string | null>(null);
+  const [batchSendOpen, setBatchSendOpen] = useState(false);
+  const [dispatchFeedback, setDispatchFeedback] = useState('');
   const [locations, setLocations] = useState<InvoiceLocationItem[]>([]);
   const [error, setError] = useState('');
   const [locationError, setLocationError] = useState('');
@@ -543,7 +551,40 @@ function InvoiceList({ role, search: initialSearch }: { role: InvoiceRole; searc
 
       {role === 'host' && page?.summary && <InvoiceSummaryStrip summary={page.summary} />}
       {role === 'host' && (selectedExports.length > 0 || page?.items.some(item => item.lifecycle === 'ISSUED')) && (
-        <InvoiceBatchExport selected={selectedExports} onClear={() => setSelectedExports([])} />
+        <>
+          <InvoiceBatchExport
+            selected={selectedExports.slice(0, invoiceBatchExportLimit)}
+            onClear={() => setSelectedExports([])}
+          />
+          <div className="uc51-issued-bar" role="region" aria-label="Thao tác gửi hóa đơn hàng loạt">
+            <span className="uc51-num">
+              Đã chọn {selectedExports.length}/{invoiceBatchExportLimit} hóa đơn đã phát hành
+            </span>
+            <div className="uc50-actions">
+              <button
+                type="button"
+                className="uc51-btn uc51-btn--primary"
+                disabled={selectedExports.length === 0}
+                onClick={() => {
+                  setDispatchFeedback('');
+                  setBatchSendOpen(true);
+                }}
+              >
+                Gửi hóa đơn hàng loạt ({selectedExports.length})
+              </button>
+              {selectedExports.length > 0 && (
+                <button type="button" className="uc51-btn" onClick={() => setSelectedExports([])}>
+                  Bỏ chọn
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+      {dispatchFeedback && (
+        <p className="uc51-alert uc51-alert--success" role="status">
+          {dispatchFeedback}
+        </p>
       )}
 
       {role === 'host' && (draftItems.length > 0 || selectedDraftIds.length > 0) && (
@@ -703,6 +744,18 @@ function InvoiceList({ role, search: initialSearch }: { role: InvoiceRole; searc
                               Rà soát và phát hành
                             </a>
                           )}
+                          {item.lifecycle === 'ISSUED' && (
+                            <button
+                              type="button"
+                              className="uc50-btn"
+                              onClick={() => {
+                                setDispatchFeedback('');
+                                setSendInvoiceTargetId(item.id);
+                              }}
+                            >
+                              Gửi hóa đơn
+                            </button>
+                          )}
                           {mayTakeCash(item) && (
                             <button
                               type="button"
@@ -729,6 +782,31 @@ function InvoiceList({ role, search: initialSearch }: { role: InvoiceRole; searc
           {page.hasNext && <a href={go(page.page + 1)} onClick={paginate}>Trang sau</a>}
         </nav>
       )}
+      {role === 'host' && (
+        <>
+          <SendInvoiceModal
+            invoiceId={sendInvoiceTargetId}
+            onClose={() => setSendInvoiceTargetId(null)}
+            onSuccess={(res: SendInvoiceDispatchResult) => {
+              const channelsLabel = res.selectedChannels
+                .map(ch => (ch === 'IN_APP' ? 'Thông báo ứng dụng' : 'Thư điện tử'))
+                .join(', ');
+              setDispatchFeedback(`${res.message} (${channelsLabel}).`);
+            }}
+          />
+          <BatchSendInvoiceModal
+            open={batchSendOpen}
+            invoiceIds={selectedExports.map(item => item.id)}
+            onClose={() => setBatchSendOpen(false)}
+            onCompleted={res => {
+              setDispatchFeedback(
+                `Đã đưa ${res.queuedCount}/${res.totalRequested} hóa đơn vào hàng đợi chuyển phát.`,
+              );
+              setSelectedExports([]);
+            }}
+          />
+        </>
+      )}
     </>
   );
 }
@@ -753,13 +831,17 @@ function InvoiceDetail({
     () => role === 'host' && new URLSearchParams(search).get('action') === 'issue',
   );
   const [notificationLoading, setNotificationLoading] = useState(false);
-  const [sendingNotification, setSendingNotification] = useState(false);
+  const [sendModalOpen, setSendModalOpen] = useState(false);
   const [notificationFeedback, setNotificationFeedback] = useState('');
   const [notificationError, setNotificationError] = useState('');
   const [copyFeedback, setCopyFeedback] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
+  const dispatchHistory = useInvoiceDispatchHistory(
+    id,
+    role === 'host' && detail?.invoice.lifecycle === 'ISSUED',
+  );
 
   useEffect(() => {
     const request = new AbortController();
@@ -825,34 +907,14 @@ function InvoiceDetail({
     }
   }
 
-  async function triggerSendNotification() {
-    if (sendingNotification) return;
-    setSendingNotification(true);
+  function handleDispatchSuccess(dispatched: SendInvoiceDispatchResult) {
     setNotificationError('');
-    setNotificationFeedback('');
-    try {
-      const dispatched = await sendInvoiceNotification(id);
-      const channelsText = dispatched.channelsQueued.length
-        ? ` (${dispatched.channelsQueued.map(ch => (ch === 'IN_APP' ? 'Trong ứng dụng' : ch === 'EMAIL' ? 'Email' : ch)).join(', ')})`
-        : '';
-      setNotificationFeedback(`Đã đưa thông báo hóa đơn vào hàng đợi chuyển phát${channelsText}.`);
-      try {
-        setIssuanceResult(await getIssuanceStatus(id));
-      } catch {
-        // Keep dispatch feedback even if status refresh fails
-      }
-    } catch (e) {
-      const errText = message(e);
-      if (errText === 'NOTIFICATION_NO_CONTACT_DESTINATION') {
-        setNotificationError('Khách thuê chưa có tài khoản ứng dụng và chưa có Email hợp lệ để gửi thông báo.');
-      } else if (errText === 'INVOICE_NOT_ISSUED_CANNOT_NOTIFY') {
-        setNotificationError('Chỉ có thể gửi thông báo cho hóa đơn đã phát hành.');
-      } else {
-        setNotificationError(errText);
-      }
-    } finally {
-      setSendingNotification(false);
-    }
+    const channelsText = dispatched.selectedChannels.length
+      ? ` (${dispatched.selectedChannels.map(ch => (ch === 'IN_APP' ? 'Thông báo ứng dụng' : 'Thư điện tử')).join(', ')})`
+      : '';
+    setNotificationFeedback(`${dispatched.message}${channelsText}`);
+    dispatchHistory.startPostSendPolling();
+    void getIssuanceStatus(id).then(setIssuanceResult, () => {});
   }
 
   async function copyInvoiceSummary(inv: InvoiceListItem) {
@@ -1095,14 +1157,14 @@ function InvoiceDetail({
                 <button
                   type="button"
                   className="pc-button"
-                  disabled={sendingNotification}
-                  onClick={() => void triggerSendNotification()}
+                  onClick={() => {
+                    setNotificationError('');
+                    setSendModalOpen(true);
+                  }}
                 >
-                  {sendingNotification
-                    ? 'Đang gửi thông báo…'
-                    : issuanceResult?.notificationStatus === 'SUCCEEDED'
-                      ? 'Gửi lại thông báo hóa đơn'
-                      : 'Gửi thông báo hóa đơn'}
+                  {dispatchHistory.items.length > 0 || issuanceResult?.notificationStatus === 'SUCCEEDED'
+                    ? 'Gửi lại hóa đơn'
+                    : 'Gửi hóa đơn'}
                 </button>
                 <button
                   type="button"
@@ -1120,6 +1182,23 @@ function InvoiceDetail({
               </div>
               {copyFeedback && <p role="status">{copyFeedback}</p>}
             </section>
+          )}
+
+          {role === 'host' && invoice.lifecycle === 'ISSUED' && (
+            <>
+              <InvoiceDispatchHistorySection
+                items={dispatchHistory.items}
+                loading={dispatchHistory.loading}
+                error={dispatchHistory.error}
+                polling={dispatchHistory.polling}
+                onRefresh={dispatchHistory.refresh}
+              />
+              <SendInvoiceModal
+                invoiceId={sendModalOpen ? id : null}
+                onClose={() => setSendModalOpen(false)}
+                onSuccess={handleDispatchSuccess}
+              />
+            </>
           )}
 
           {isDraft && issueReviewOpen && (
