@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { invoicePath } from '../../services/invoiceApi';
+import { paymentProofUrl } from '../../utils/paymentProofNavigation';
 import type { HostNotificationItem } from '../../types/autoDraftBilling';
 import { CreateManualNotificationModal } from '../notifications/CreateManualNotificationModal';
 import '../invoice/autoDraftBilling.css';
@@ -170,6 +171,21 @@ export const HostNotificationDrawer: React.FC<HostNotificationDrawerProps> = ({
                   <p className="uc55-notif-body">{item.body}</p>
 
                   <div className="uc55-notif-meta">
+                    {item.type === 'PAYMENT_PROOF_SUBMITTED' && meta.proofId && (
+                      <div className="uc55-meta-row uc55-meta-row--info">
+                        <span>
+                          Phòng {meta.roomCode || '—'} đã gửi biên lai thanh toán.
+                        </span>
+                        <a
+                          className="uc55-link"
+                          href={paymentProofUrl(meta.proofId)}
+                          onClick={(e) => handleLinkClick(e, paymentProofUrl(meta.proofId))}
+                        >
+                          Đối chiếu &amp; duyệt ngay
+                        </a>
+                      </div>
+                    )}
+
                     {createdCount > 0 && (
                       <div className="uc55-meta-row">
                         <span>Đã khởi tạo {createdCount} hóa đơn nháp.</span>

@@ -6,6 +6,7 @@ interface SidebarProps {
   showRentalProfile?: boolean; rentalProfileActive?: boolean; onNavigateRentalProfile?: () => void;
   showProvisionalCharges?: boolean; provisionalChargesActive?: boolean; onNavigateProvisionalCharges?: () => void;
   invoiceLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
+  paymentProofsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   billingScheduleLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   notificationHistoryLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   hostSettingsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
@@ -36,6 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   showRentalProfile = false, rentalProfileActive = false, onNavigateRentalProfile,
   showProvisionalCharges = false, provisionalChargesActive = false, onNavigateProvisionalCharges,
   invoiceLink,
+  paymentProofsLink,
   billingScheduleLink,
   notificationHistoryLink,
   hostSettingsLink,
@@ -83,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigateOverview,
   onNavigateHostAccounts,
 }) => {
-  const isOverviewActive = !autoDraftJobsActive && !platformSettingsLink?.active && !billingScheduleLink?.active && !notificationHistoryLink?.active && !hostSettingsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !meterReadingsActive && !periodUsagesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !cashLedgerActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive;
+  const isOverviewActive = !autoDraftJobsActive && !platformSettingsLink?.active && !billingScheduleLink?.active && !paymentProofsLink?.active && !notificationHistoryLink?.active && !hostSettingsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !meterReadingsActive && !periodUsagesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !cashLedgerActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive;
   return (
     <aside id="rentops-navigation" className={`dash-sidebar${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Thanh điều hướng chính">
       <div className="dash-nav-group">
@@ -249,6 +251,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               invoiceLink.onNavigate();
             }
           }}>{invoiceLink.label}</a>}
+        {paymentProofsLink && <a href={paymentProofsLink.path} className={`dash-nav-item${paymentProofsLink.active ? ' is-active' : ''}`}
+          aria-current={paymentProofsLink.active && markCurrent ? 'page' : undefined}
+          onClick={(event) => {
+            if (paymentProofsLink.onNavigate && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+              event.preventDefault();
+              paymentProofsLink.onNavigate();
+            }
+          }}>{paymentProofsLink.label}</a>}
         {billingScheduleLink && <a href={billingScheduleLink.path} className={`dash-nav-item${billingScheduleLink.active ? ' is-active' : ''}`}
           aria-current={billingScheduleLink.active && markCurrent ? 'page' : undefined}
           onClick={(event) => {
@@ -377,7 +387,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
       </div>
-        {!billingScheduleLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive && (
+        {!billingScheduleLink?.active && !paymentProofsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive && (
       <div className="dash-sidebar-footer">
         <div className="system-status-box">
           <div>

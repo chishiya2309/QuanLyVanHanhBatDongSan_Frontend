@@ -1,6 +1,7 @@
 import type { AccountRole } from '../types/auth';
 import { isAutoDraftJobsPath } from '../types/autoDraftBilling';
 import { isBillingSchedulePath } from './billingScheduleNavigation';
+import { parsePaymentProofRoute } from './paymentProofNavigation';
 import { isInvoicePath } from '../services/invoiceApi';
 
 export interface DashboardTitleContext {
@@ -41,6 +42,7 @@ export function resolveAuthDocumentTitle(
 
 export function resolveDashboardDocumentTitle(ctx: DashboardTitleContext): string {
   if (isAutoDraftJobsPath(ctx.pathname)) return `Tiến trình lập hóa đơn tự động | ${APP_BRAND}`;
+  if (parsePaymentProofRoute(ctx.pathname, '') !== null) return `Biên lai chờ duyệt | ${APP_BRAND}`;
   if (isBillingSchedulePath(ctx.pathname)) return `Lịch lập hóa đơn | ${APP_BRAND}`;
   if (isInvoicePath(ctx.pathname)) {
     return `${ctx.role === 'CUSTOMER' ? 'Hóa đơn của tôi' : 'Quản lý hóa đơn'} | ${APP_BRAND}`;

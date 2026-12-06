@@ -3,6 +3,8 @@ import { expenseBreakdownPath, parseExpenseBreakdownRoute, type ExpenseBreakdown
 import { ProfitLossPage } from './components/reports/ProfitLossPage';
 import { parseProfitLossRoute, profitLossPath, type ProfitLossRoute } from './utils/profitLossNavigation';
 import { CashLedgerPage } from './components/cash-ledger/CashLedgerPage';
+import { PaymentProofApprovalPage } from './components/payment-proofs/PaymentProofApprovalPage';
+import { parsePaymentProofRoute, paymentProofsPath, paymentProofUrl } from './utils/paymentProofNavigation';
 import { FinancePage } from './components/reports/FinancePage';
 import { financePath, ledgerPath, parseFinanceRoute, type FinanceRoute } from './utils/financeNavigation';
 import { CustomerLookupPage } from './components/customers/CustomerLookupPage';
@@ -269,6 +271,8 @@ function AuthenticatedDashboard({
   };
 
   const servicesActive = catalogRoute !== null || policyRoute !== null;
+  const paymentProofRoute = parsePaymentProofRoute(window.location.pathname, window.location.search);
+  const [paymentProofRefreshSignal, setPaymentProofRefreshSignal] = useState(0);
 
   return (
     <>
@@ -338,6 +342,13 @@ function AuthenticatedDashboard({
           active: isInvoicePath(window.location.pathname),
           onNavigate: () => onNavigatePath(invoicePath(user.role === 'HOST' ? 'host' : 'customer')),
         } : undefined}
+        paymentProofsLink={user.role === 'HOST' ? {
+          path: paymentProofsPath,
+          label: 'Biên lai chờ duyệt',
+          active: paymentProofRoute !== null,
+          onNavigate: () => onNavigatePath(paymentProofsPath),
+        } : undefined}
+        onPaymentProofSubmitted={() => setPaymentProofRefreshSignal((n) => n + 1)}
         billingScheduleLink={user.role === 'HOST' ? {
           path: billingSchedulePath,
           label: 'Lịch lập hóa đơn',
@@ -390,6 +401,21 @@ function AuthenticatedDashboard({
             <NotificationHistoryPage />
           ) : (
             <section className="pc-page"><p role="alert">Bạn không có quyền xem lịch sử thông báo.</p></section>
+          )
+        ) : paymentProofRoute !== null ? (
+          user.role === 'HOST' ? (
+            <PaymentProofApprovalPage
+              initialProofId={paymentProofRoute.proofId}
+              externalRefreshSignal={paymentProofRefreshSignal}
+              onProofSelectionChange={(proofId) => {
+                const targetUrl = paymentProofUrl(proofId ?? undefined);
+                if (window.location.pathname + window.location.search !== targetUrl) {
+                  window.history.replaceState(null, '', targetUrl);
+                }
+              }}
+            />
+          ) : (
+            <section className="pc-page"><p role="alert">Bạn không có quyền duyệt biên lai chuyển khoản.</p></section>
           )
         ) : isBillingSchedulePath(window.location.pathname) ? (
           user.role === 'HOST' ? (
