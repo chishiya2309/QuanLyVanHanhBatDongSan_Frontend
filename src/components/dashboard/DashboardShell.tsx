@@ -1,5 +1,5 @@
 import { rentalProfilePath, rentalProfileTitle } from '../../types/rentalProfile';
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import type { UserProfile } from '../../types/dashboard';
 import { Topbar } from './Topbar';
 import { Sidebar } from './Sidebar';
@@ -7,6 +7,10 @@ import { HostNotificationDrawer } from './HostNotificationDrawer';
 import { NotificationInboxDrawer } from '../notifications/NotificationInboxDrawer';
 import { fetchUnreadNotificationCount } from '../../services/notificationInboxApi';
 import { useHostNotifications } from '../../hooks/useAutoDraftBilling';
+import { useHostNotificationStream, type PaymentProofSubmittedEvent } from '../../hooks/useHostNotificationStream';
+import type { ToastNotice } from '../../hooks/usePendingPaymentProofs';
+import { PaymentProofToast } from '../payment-proofs/PaymentProofToast';
+import { paymentProofUrl } from '../../utils/paymentProofNavigation';
 import { DashboardOverviewPage } from './DashboardOverviewPage';
 import './dashboard.css';
 
@@ -15,7 +19,9 @@ interface DashboardShellProps {
   showRentalProfile?: boolean; rentalProfileActive?: boolean; onNavigateRentalProfile?: () => void;
   showProvisionalCharges?: boolean; provisionalChargesActive?: boolean; provisionalChargesPath?: string; onNavigateProvisionalCharges?: () => void;
   invoiceLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
+  paymentProofsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   billingScheduleLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
+  onPaymentProofSubmitted?: () => void;
   notificationHistoryLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   hostSettingsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
   platformSettingsLink?: { path: string; label: string; active: boolean; onNavigate?: () => void };
@@ -75,7 +81,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   showRentalProfile = false, rentalProfileActive = false, onNavigateRentalProfile,
   showProvisionalCharges = false, provisionalChargesActive = false, provisionalChargesPath = '/provisional-charges', onNavigateProvisionalCharges,
   invoiceLink,
+  paymentProofsLink,
   billingScheduleLink,
+  onPaymentProofSubmitted,
   notificationHistoryLink,
   hostSettingsLink,
   platformSettingsLink,
@@ -143,6 +151,26 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
   const hostNotifications = useHostNotifications(user.role === 'HOST');
+  const [sseToast, setSseToast] = useState<ToastNotice | null>(null);
+
+  const handleSseProofSubmitted = useCallback(
+    (event: PaymentProofSubmittedEvent) => {
+      hostNotifications.refresh();
+      onPaymentProofSubmitted?.();
+      setSseToast({
+        id: event.notificationId || `${Date.now()}`,
+        kind: 'success',
+        message: `Phòng ${event.roomCode} đã gửi biên lai thanh toán`,
+        actionLabel: 'Đối chiếu ngay',
+        onAction: () => {
+          onNavigatePath?.(paymentProofUrl(event.proofId));
+        },
+      });
+    },
+    [hostNotifications, onPaymentProofSubmitted, onNavigatePath],
+  );
+
+  useHostNotificationStream(user.role === 'HOST', handleSseProofSubmitted);
 
   useEffect(() => {
     if (user.role !== 'HOST' && user.role !== 'CUSTOMER') return;
@@ -165,7 +193,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     return () => window.removeEventListener('rentops:open-host-notifications', openDrawer);
   }, [user.role]);
 
-  const isCustomView = autoDraftJobsActive || billingScheduleLink?.active || invoiceLink?.active || rentalProfileActive || fundingSourcesActive || provisionalChargesActive || meterReadingsActive || hostAccountsActive || assetsActive || propertiesActive || roomsActive || financeActive || cashLedgerActive || expenseBreakdownActive || profitLossActive || occupancyAnalysisActive || occupancyActive || expiringLeasesActive || servicesActive || customersActive || documentTemplatesActive;
+  const isCustomView = autoDraftJobsActive || billingScheduleLink?.active || paymentProofsLink?.active || invoiceLink?.active || rentalProfileActive || fundingSourcesActive || provisionalChargesActive || meterReadingsActive || hostAccountsActive || assetsActive || propertiesActive || roomsActive || financeActive || cashLedgerActive || expenseBreakdownActive || profitLossActive || occupancyAnalysisActive || occupancyActive || expiringLeasesActive || servicesActive || customersActive || documentTemplatesActive;
 
   return (
     <div className={`dashboard-root${hostAccountsActive || autoDraftJobsActive ? ' dashboard-root--admin' : ''}${assetsActive ? ' dashboard-root--assets' : ''}`}>
@@ -207,6 +235,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           onNavigate={onNavigatePath}
         />
       )}
+      {user.role === 'HOST' && (
+        <PaymentProofToast toast={sseToast} onDismiss={() => setSseToast(null)} durationMs={8000} />
+      )}
 
       {/* Main Layout: Sidebar + Canvas */}
       <button type="button" className="dash-mobile-menu-toggle" aria-expanded={mobileOpen} aria-controls="rentops-navigation" onClick={() => setMobileOpen((open) => !open)}>Điều hướng</button>
@@ -221,6 +252,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           { label: rentalProfileTitle, path: rentalProfilePath, active: rentalProfileActive, action: onNavigateRentalProfile, show: showRentalProfile },
           { label: 'Tạm tính dịch vụ', path: provisionalChargesPath, active: provisionalChargesActive, action: onNavigateProvisionalCharges, show: showProvisionalCharges },
           ...(invoiceLink ? [{ ...invoiceLink, action: invoiceLink.onNavigate, show: true }] : []),
+          ...(paymentProofsLink ? [{ ...paymentProofsLink, action: paymentProofsLink.onNavigate, show: true }] : []),
           ...(billingScheduleLink ? [{ ...billingScheduleLink, action: billingScheduleLink.onNavigate, show: true }] : []),
           { label: 'Danh mục dịch vụ', path: '/services', active: servicesActive, action: onNavigateServices, show: showServices },
           { label: 'Cơ sở & Tòa nhà', path: '/properties', active: propertiesActive, action: onNavigateProperties, show: propertiesActive },
@@ -251,6 +283,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           onNavigateRentalProfile={mobileNavigate(onNavigateRentalProfile)}
           showProvisionalCharges={showProvisionalCharges}
           invoiceLink={invoiceLink ? { ...invoiceLink, onNavigate: mobileNavigate(invoiceLink.onNavigate) } : undefined}
+          paymentProofsLink={paymentProofsLink ? { ...paymentProofsLink, onNavigate: mobileNavigate(paymentProofsLink.onNavigate) } : undefined}
           notificationHistoryLink={notificationHistoryLink ? { ...notificationHistoryLink, onNavigate: mobileNavigate(notificationHistoryLink.onNavigate) } : undefined}
           hostSettingsLink={hostSettingsLink ? { ...hostSettingsLink, onNavigate: mobileNavigate(hostSettingsLink.onNavigate) } : undefined}
           platformSettingsLink={platformSettingsLink ? { ...platformSettingsLink, onNavigate: mobileNavigate(platformSettingsLink.onNavigate) } : undefined}

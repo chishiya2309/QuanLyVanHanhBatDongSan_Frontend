@@ -15,6 +15,14 @@ export interface AutoDraftSummaryMetadata {
   waitingMeterRooms?: string[];
   errorRooms?: string[];
   expiredContracts?: string[];
+  proofId?: string;
+  invoiceId?: string;
+  invoiceNumber?: string;
+  roomCode?: string;
+  submittedAmount?: number;
+  matchStatus?: string;
+  mismatchWarning?: string;
+  action?: string;
 }
 
 export interface HostNotificationItem {
