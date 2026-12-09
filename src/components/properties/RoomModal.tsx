@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PropertyDialog } from './PropertyDialog';
 import type { Floor, RoomDetail, CreateRoomInput, UpdateRoomInput } from '../../types/properties';
+import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
 
 interface RoomModalProps {
   isOpen: boolean;
@@ -39,6 +40,27 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   const [area, setArea] = useState<number | ''>(roomDetail?.area ?? 28);
   const [defaultRent, setDefaultRent] = useState<number | ''>(roomDetail?.defaultRent ?? 4500000);
   const [defaultDeposit, setDefaultDeposit] = useState<number | ''>(roomDetail?.defaultDeposit ?? 4500000);
+
+  const handleCurrencyChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: React.Dispatch<React.SetStateAction<number | ''>>
+  ) => {
+    const inputEl = e.target;
+    const rawValue = inputEl.value;
+    const selectionStart = inputEl.selectionStart ?? rawValue.length;
+    const digitsBeforeCaret = rawValue.slice(0, selectionStart).replace(/\D/g, '').length;
+    const parsed = parseVndInput(rawValue);
+    const formatted = formatVndInput(parsed);
+
+    setter(parsed);
+
+    const nextCaret = caretOffsetForDigitCount(formatted, digitsBeforeCaret);
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === inputEl) {
+        inputEl.setSelectionRange(nextCaret, nextCaret);
+      }
+    });
+  };
 
   // Determine if basic fields (code, name, area) are locked
   const isLocked = roomDetail ? !roomDetail.canEditBasicInfo : false;
@@ -203,13 +225,13 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 <label htmlFor="room-rent">Giá thuê mặc định (VNĐ/tháng) (*)</label>
                 <input
                   id="room-rent"
-                  type="number"
-                  step="any"
-                  min="0"
-                  className="prop-input"
-                  value={defaultRent}
-                  onChange={(e) => setDefaultRent(e.target.value === '' ? '' : Number(e.target.value))}
-                  placeholder="VD: 5000000"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="prop-input num"
+                  value={formatVndInput(defaultRent)}
+                  onChange={(e) => handleCurrencyChange(e, setDefaultRent)}
+                  placeholder="VD: 5.000.000"
                   required
                   disabled={isPending}
                 />
@@ -221,13 +243,13 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 <label htmlFor="room-deposit">Tiền cọc mặc định (VNĐ) (*)</label>
                 <input
                   id="room-deposit"
-                  type="number"
-                  step="any"
-                  min="0"
-                  className="prop-input"
-                  value={defaultDeposit}
-                  onChange={(e) => setDefaultDeposit(e.target.value === '' ? '' : Number(e.target.value))}
-                  placeholder="VD: 5000000"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="prop-input num"
+                  value={formatVndInput(defaultDeposit)}
+                  onChange={(e) => handleCurrencyChange(e, setDefaultDeposit)}
+                  placeholder="VD: 5.000.000"
                   required
                   disabled={isPending}
                 />

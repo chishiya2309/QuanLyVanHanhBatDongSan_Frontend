@@ -381,19 +381,18 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       </header>
 
       {/* View Switcher and Building Picker */}
-      <div className="prop-toolbar" style={{ marginBottom: 'var(--space-md)' }}>
+      <div className="prop-toolbar rooms-toolbar">
         <div className="prop-toolbar-group">
           {viewMode === 'matrix' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-xs)' }}>
-              <label htmlFor="select-building" style={{ fontWeight: 600 }}>
+            <div className="rooms-building-picker">
+              <label htmlFor="select-building" className="rooms-building-label">
                 Tòa nhà:
               </label>
               <select
                 id="select-building"
-                className="prop-select"
+                className="prop-select rooms-building-select"
                 value={selectedBuildingId}
                 onChange={(e) => handleSelectBuilding(e.target.value)}
-                style={{ minWidth: '220px' }}
               >
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>

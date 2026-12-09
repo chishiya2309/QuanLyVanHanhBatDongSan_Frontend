@@ -123,7 +123,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
 
       {/* Results Table */}
       {loading ? (
-        <p style={{ textAlign: 'center', padding: 'var(--space-xl)' }}>Đang tra cứu danh sách phòng...</p>
+        <p className="prop-loading-state">Đang tra cứu danh sách phòng...</p>
       ) : rooms.length === 0 ? (
         <div className="prop-empty">
           <h3>Không tìm thấy phòng phù hợp</h3>

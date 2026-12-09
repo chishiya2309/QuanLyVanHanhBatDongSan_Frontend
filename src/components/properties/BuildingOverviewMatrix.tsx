@@ -19,7 +19,7 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
   onSelectRoom,
 }) => {
   if (loading) {
-    return <p style={{ padding: 'var(--space-xl)', textAlign: 'center' }}>Đang tải sơ đồ tầng và phòng...</p>;
+    return <p className="prop-loading-state">Đang tải sơ đồ tầng và phòng...</p>;
   }
 
   if (!overview || overview.floors.length === 0) {
@@ -96,7 +96,7 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
             </header>
 
             {floor.rooms.length === 0 ? (
-              <div style={{ padding: 'var(--space-lg)', textAlign: 'center', color: 'var(--color-muted)' }}>
+              <div className="floor-empty">
                 <p>Tầng này chưa có phòng nào.</p>
                 <button
                   type="button"
