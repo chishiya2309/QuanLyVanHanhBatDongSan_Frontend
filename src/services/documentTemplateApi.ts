@@ -1,4 +1,5 @@
-import { clearCsrfCache, getCsrfToken } from './authApi';
+import { AuthApiError, clearCsrfCache, getCsrfToken } from './authApi';
+import { authenticatedFetch } from './sessionClient';
 import type {
   DocumentTemplate,
   DocumentTemplateDetail,
@@ -62,11 +63,33 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return json as unknown as T;
 }
 
+async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  try {
+    return await authenticatedFetch(
+      `${API_BASE_URL}${path}`,
+      {
+        ...options,
+        credentials: 'include',
+        cache: 'no-store',
+      },
+      { trackNavigation: false }
+    );
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw new DocumentTemplateApiError(
+        error.status,
+        error.status === 401
+          ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại'
+          : error.message
+      );
+    }
+    throw error;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(path, {
     ...options,
-    credentials: 'include',
-    cache: 'no-store',
     headers: {
       Accept: 'application/json',
       ...options.headers,
@@ -99,9 +122,8 @@ async function mutate<T>(path: string, method: string, body?: unknown): Promise<
     headers[headerName] = token;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(path, {
     method,
-    credentials: 'include',
     headers,
     body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
@@ -164,9 +186,7 @@ export const documentTemplateApi = {
 
   downloadTemplate: async (id: string, versionNo?: number) => {
     const path = `/document-templates/${id}/download${versionNo ? `?versionNo=${versionNo}` : ''}`;
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      credentials: 'include',
-    });
+    const response = await authFetch(path);
 
     if (!response.ok) {
       throw new DocumentTemplateApiError(response.status, 'Không thể tải file mẫu về máy');

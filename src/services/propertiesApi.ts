@@ -1,4 +1,5 @@
 import { AuthApiError, clearCsrfCache, getCsrfToken } from './authApi';
+import { authenticatedFetch } from './sessionClient';
 import type {
   Area,
   CreateAreaInput,
@@ -75,15 +76,32 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      ...options.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await authenticatedFetch(
+      `${API_BASE_URL}${path}`,
+      {
+        ...options,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          ...options.headers,
+        },
+      },
+      { trackNavigation: false }
+    );
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw new PropertyApiError(
+        error.status,
+        error.status === 401
+          ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại'
+          : error.message
+      );
+    }
+    throw error;
+  }
   return handleResponse<T>(response);
 }
 

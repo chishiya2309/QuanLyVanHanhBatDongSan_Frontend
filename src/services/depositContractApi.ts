@@ -1,4 +1,5 @@
 import { AuthApiError, clearCsrfCache, getCsrfToken } from './authApi';
+import { authenticatedFetch } from './sessionClient';
 import type {
   AvailableCustomerForDeposit,
   AvailableRoomForDeposit,
@@ -64,16 +65,36 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return json as unknown as T;
 }
 
+async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  try {
+    return await authenticatedFetch(
+      `${API_BASE_URL}${path}`,
+      {
+        ...options,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          ...options.headers,
+        },
+      },
+      { trackNavigation: false }
+    );
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw new DepositContractApiError(
+        error.status,
+        error.status === 401
+          ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại'
+          : error.message
+      );
+    }
+    throw error;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      ...options.headers,
-    },
-  });
+  const response = await authFetch(path, options);
   return handleResponse<T>(response);
 }
 
@@ -92,12 +113,10 @@ async function mutate<T>(path: string, method: 'POST' | 'PUT', body?: unknown): 
     throw error;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(path, {
     method,
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      Accept: 'application/json',
       [headerName]: token,
     },
     body: body ? JSON.stringify(body) : undefined,
