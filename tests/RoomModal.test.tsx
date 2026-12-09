@@ -1,0 +1,114 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { RoomModal } from '../src/components/properties/RoomModal';
+import type { Floor } from '../src/types/properties';
+
+const FLOORS: Floor[] = [
+  {
+    id: 'floor-1',
+    buildingId: 'building-1',
+    name: 'Tầng 1',
+    level: 1,
+    roomCount: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  {
+    id: 'floor-2',
+    buildingId: 'building-1',
+    name: 'Tầng 2',
+    level: 2,
+    roomCount: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+];
+
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
+  }
+});
+
+describe('RoomModal', () => {
+  it('pre-selects defaultFloorId when opened from a specific floor', () => {
+    render(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        buildingName="Chung cư mini Bình An"
+        floors={FLOORS}
+        defaultFloorId="floor-2"
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+      />
+    );
+
+    const floorSelect = screen.getByLabelText('Tầng trực thuộc (*)') as HTMLSelectElement;
+    expect(floorSelect.value).toBe('floor-2');
+  });
+
+  it('defaults to the first floor when defaultFloorId is omitted', () => {
+    render(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={FLOORS}
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+      />
+    );
+
+    const floorSelect = screen.getByLabelText('Tầng trực thuộc (*)') as HTMLSelectElement;
+    expect(floorSelect.value).toBe('floor-1');
+  });
+
+  it('submits the pre-selected floorId and numeric currency values', () => {
+    const onSubmit = vi.fn();
+    render(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={FLOORS}
+        defaultFloorId="floor-2"
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        onOpenAddFloor={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Mã phòng/), { target: { value: 'P201' } });
+    fireEvent.change(screen.getByLabelText(/Tên phòng/), { target: { value: 'Phòng 201' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Khai báo phòng' }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      floorId: 'floor-2',
+      code: 'P201',
+      name: 'Phòng 201',
+      area: 28,
+      defaultRent: 4500000,
+      defaultDeposit: 4500000,
+    });
+  });
+});
