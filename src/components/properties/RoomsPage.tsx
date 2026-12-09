@@ -70,6 +70,13 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     areaId: route.areaId,
     status: route.status,
   });
+  const [appliedFilterParams, setAppliedFilterParams] = useState<RoomFilterParams>({
+    buildingId: route.buildingId || undefined,
+    floorId: route.floorId || undefined,
+    keyword: route.keyword,
+    areaId: route.areaId,
+    status: route.status,
+  });
 
   // Banners & Notifications
   const noticeSeqRef = useRef(0);
@@ -212,8 +219,26 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
 
   useEffect(() => {
     if (viewMode !== 'table') return;
+    if (
+      filterParams.keyword === appliedFilterParams.keyword &&
+      filterParams.areaId === appliedFilterParams.areaId &&
+      filterParams.buildingId === appliedFilterParams.buildingId &&
+      filterParams.floorId === appliedFilterParams.floorId &&
+      filterParams.status === appliedFilterParams.status
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSearchLoading(true);
+      setAppliedFilterParams(filterParams);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [viewMode, filterParams, appliedFilterParams]);
+
+  useEffect(() => {
+    if (viewMode !== 'table') return;
     let active = true;
-    searchRooms(filterParams)
+    searchRooms(appliedFilterParams)
       .then((data) => { if (active) setSearchResults(data); })
       .catch((err: unknown) => {
         if (!active) return;
@@ -225,7 +250,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       })
       .finally(() => { if (active) setSearchLoading(false); });
     return () => { active = false; };
-  }, [viewMode, filterParams, onSessionExpired, setBanner]);
+  }, [viewMode, appliedFilterParams, onSessionExpired, setBanner]);
 
   // Change view mode
   const handleSwitchView = (mode: 'matrix' | 'table') => {
@@ -458,12 +483,28 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           buildings={buildings}
           floors={floors}
           filterParams={filterParams}
-          onFilterChange={(params) => { setSearchLoading(true); setFilterParams(params); }}
-          onApplyFilter={() => executeSearch(filterParams)}
+          onFilterChange={(params) => {
+            const onlyKeywordChanged =
+              params.areaId === filterParams.areaId &&
+              params.buildingId === filterParams.buildingId &&
+              params.floorId === filterParams.floorId &&
+              params.status === filterParams.status &&
+              params.keyword !== filterParams.keyword;
+            setFilterParams(params);
+            if (!onlyKeywordChanged) {
+              setSearchLoading(true);
+              setAppliedFilterParams(params);
+            }
+          }}
+          onApplyFilter={() => {
+            setAppliedFilterParams(filterParams);
+            void executeSearch(filterParams);
+          }}
           onResetFilter={() => {
             const emptyParams = {};
             setSearchLoading(true);
             setFilterParams(emptyParams);
+            setAppliedFilterParams(emptyParams);
           }}
           onSelectRoom={handleSelectRoomAction}
           onConfigurePaymentPolicy={(roomId) => {

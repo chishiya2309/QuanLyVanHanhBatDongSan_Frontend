@@ -258,6 +258,11 @@
   border-radius: var(--radius-subcard);
   background: var(--color-surface);
   overflow-x: auto;
+  transition: opacity var(--dur-micro) ease;
+}
+
+.prop-table-wrap.is-loading {
+  opacity: 0.65;
 }
 
 .prop-table {
@@ -328,6 +333,33 @@
   width: min(100%, 340px);
   max-width: 100%;
   text-overflow: ellipsis;
+}
+
+.prop-toolbar.rooms-filter-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+
+.rooms-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.rooms-filter-grid > .prop-input,
+.rooms-filter-grid > .prop-select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+
+.rooms-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .prop-segmented-btn {
@@ -773,12 +805,13 @@
   .properties-page .prop-table td:first-child::before, .properties-page .prop-table td:last-child::before { display: none; }
   .properties-page .prop-table td:last-child > div { flex-wrap: wrap; }
   .prop-toolbar, .prop-toolbar-group { min-width: 0; }
-  .properties-page .prop-toolbar { flex-direction: column; align-items: stretch; }
+  .properties-page .prop-toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .properties-page .prop-toolbar-group { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .properties-page .prop-toolbar-group > input { grid-column: 1 / -1; }
   .properties-page .prop-toolbar-group > select { width: 100%; min-width: 0; }
   .properties-page .prop-toolbar > .prop-btn { align-self: flex-end; }
-  .rooms-page .prop-toolbar { flex-direction: column; align-items: stretch; }
+  .rooms-page .prop-toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .rooms-page .prop-toolbar.rooms-filter-toolbar { display: grid; }
   .rooms-page .prop-toolbar-group { width: 100%; flex: 0 1 auto; }
   .rooms-page .rooms-building-picker { width: 100%; }
   .rooms-page .rooms-building-select { width: 100%; flex: 1 1 auto; }
