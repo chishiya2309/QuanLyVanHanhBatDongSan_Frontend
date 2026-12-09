@@ -89,6 +89,9 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   const [selectedFloor, setSelectedFloor] = useState<Floor | null>(null);
 
   const [roomModalOpen, setRoomModalOpen] = useState(route.action === 'create');
+  const [preselectedFloorId, setPreselectedFloorId] = useState<string | null>(
+    route.action === 'create' ? (route.floorId ?? null) : null
+  );
   const [selectedRoomDetail, setSelectedRoomDetail] = useState<RoomDetail | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(
@@ -296,12 +299,9 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   // ==========================================
   const handleOpenAddRoom = (floorId?: string) => {
     setSelectedRoomDetail(null);
+    setPreselectedFloorId(floorId ?? null);
     setModalError(null);
     setModalFieldErrors({});
-    if (floorId) {
-      // Pre-select floor if supplied
-      // Floor selection handled via RoomModal
-    }
     setRoomModalOpen(true);
   };
 
@@ -314,6 +314,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       try {
         const detail = await getRoomDetail(roomId, selectedBuildingId || undefined);
         setSelectedRoomDetail(detail);
+        setPreselectedFloorId(null);
         setModalError(null);
         setModalFieldErrors({});
         setRoomModalOpen(true);
@@ -494,11 +495,15 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         buildingId={selectedBuildingId}
         buildingName={selectedBuildingObj?.name}
         floors={floors}
+        defaultFloorId={preselectedFloorId ?? undefined}
         roomDetail={selectedRoomDetail}
         isPending={modalPending}
         error={modalError}
         fieldErrors={modalFieldErrors}
-        onClose={() => setRoomModalOpen(false)}
+        onClose={() => {
+          setRoomModalOpen(false);
+          setPreselectedFloorId(null);
+        }}
         onSubmit={handleSubmitRoom}
         onOpenAddFloor={handleOpenAddFloor}
       />
