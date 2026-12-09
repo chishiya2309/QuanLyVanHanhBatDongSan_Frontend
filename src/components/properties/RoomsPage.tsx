@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type {
   Area,
   Building,
@@ -31,6 +31,7 @@ import { RoomSearchTable } from './RoomSearchTable';
 import { FloorModal } from './FloorModal';
 import { RoomModal } from './RoomModal';
 import { RoomDetailDrawer } from './RoomDetailDrawer';
+import { PropertyToast, type PropertyToastNotice } from './PropertyToast';
 import './properties.css';
 import { roomsUrl } from '../../utils/propertyNavigation';
 import { roomServicesUrl } from '../../utils/roomServiceNavigation';
@@ -71,7 +72,17 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   });
 
   // Banners & Notifications
-  const [banner, setBanner] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const noticeSeqRef = useRef(0);
+  const [banner, setBannerState] = useState<PropertyToastNotice | null>(null);
+  const setBanner = useCallback((next: { kind: 'success' | 'error'; message: string } | null) => {
+    if (!next) {
+      setBannerState(null);
+      return;
+    }
+    noticeSeqRef.current += 1;
+    setBannerState({ id: noticeSeqRef.current, ...next });
+  }, []);
+  const handleDismissBanner = useCallback(() => setBannerState(null), []);
 
   // Modals & Drawers
   const [floorModalOpen, setFloorModalOpen] = useState(false);
@@ -117,7 +128,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [onSessionExpired, selectedBuildingId]);
+  }, [onSessionExpired, selectedBuildingId, setBanner]);
 
   // 2. Load Floors when selectedBuildingId changes
   const loadFloors = useCallback(async (bId: string) => {
@@ -160,7 +171,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     } finally {
       setOverviewLoading(false);
     }
-  }, [onSessionExpired]);
+  }, [onSessionExpired, setBanner]);
 
   useEffect(() => {
     if (viewMode !== 'matrix' || !selectedBuildingId) return;
@@ -177,7 +188,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       })
       .finally(() => { if (active) setOverviewLoading(false); });
     return () => { active = false; };
-  }, [viewMode, selectedBuildingId, onSessionExpired]);
+  }, [viewMode, selectedBuildingId, onSessionExpired, setBanner]);
 
   // 4. Load Search Table Results
   const executeSearch = useCallback(async (params: RoomFilterParams) => {
@@ -194,7 +205,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     } finally {
       setSearchLoading(false);
     }
-  }, [onSessionExpired]);
+  }, [onSessionExpired, setBanner]);
 
   useEffect(() => {
     if (viewMode !== 'table') return;
@@ -211,7 +222,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       })
       .finally(() => { if (active) setSearchLoading(false); });
     return () => { active = false; };
-  }, [viewMode, filterParams, onSessionExpired]);
+  }, [viewMode, filterParams, onSessionExpired, setBanner]);
 
   // Change view mode
   const handleSwitchView = (mode: 'matrix' | 'table') => {
@@ -422,15 +433,8 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         </div>
       </div>
 
-      {/* Notice Banner */}
-      {banner && (
-        <div className={`prop-banner prop-banner--${banner.kind}`} role="status">
-          <p>{banner.message}</p>
-          <button type="button" className="prop-btn prop-btn--sm" onClick={() => setBanner(null)}>
-            Đóng
-          </button>
-        </div>
-      )}
+      {/* Floating Toast Notification */}
+      <PropertyToast notice={banner} onDismiss={handleDismissBanner} />
 
       {/* VIEW 1: SƠ ĐỒ MA TRẬN TẦNG (UC15 Luồng A) */}
       {viewMode === 'matrix' && (
