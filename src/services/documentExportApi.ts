@@ -1,4 +1,5 @@
-import { clearCsrfCache, getCsrfToken } from './authApi';
+import { AuthApiError, clearCsrfCache, getCsrfToken } from './authApi';
+import { authenticatedFetch } from './sessionClient';
 import type {
   DocumentExportOptions,
   ExportDocumentRequest,
@@ -61,11 +62,33 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return json as unknown as T;
 }
 
+async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  try {
+    return await authenticatedFetch(
+      `${API_BASE_URL}${path}`,
+      {
+        ...options,
+        credentials: 'include',
+        cache: 'no-store',
+      },
+      { trackNavigation: false }
+    );
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      throw new DocumentExportApiError(
+        error.status,
+        error.status === 401
+          ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại'
+          : error.message
+      );
+    }
+    throw error;
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(path, {
     ...options,
-    credentials: 'include',
-    cache: 'no-store',
     headers: {
       Accept: 'application/json',
       ...options.headers,
@@ -95,9 +118,8 @@ async function mutate<T>(path: string, method: string, body?: unknown): Promise<
     headers[headerName] = token;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authFetch(path, {
     method,
-    credentials: 'include',
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -150,9 +172,7 @@ export const documentExportApi = {
 
   // Fetch Preview Binary Blob (for inline iframe)
   fetchPreviewBlob: async (previewToken: string): Promise<Blob> => {
-    const response = await fetch(`${API_BASE_URL}/documents/preview/${previewToken}`, {
-      credentials: 'include',
-    });
+    const response = await authFetch(`/documents/preview/${previewToken}`);
     if (!response.ok) {
       throw new DocumentExportApiError(response.status, 'Bản xem trước đã hết hạn hoặc không khả dụng.');
     }
@@ -161,9 +181,7 @@ export const documentExportApi = {
 
   // Download exported document file
   downloadExportedDocument: async (documentId: string, suggestedFileName: string): Promise<void> => {
-    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/download`, {
-      credentials: 'include',
-    });
+    const response = await authFetch(`/documents/${documentId}/download`);
     if (!response.ok) {
       throw new DocumentExportApiError(response.status, 'Không thể tải file tài liệu.');
     }
