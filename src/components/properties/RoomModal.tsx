@@ -8,6 +8,7 @@ interface RoomModalProps {
   buildingId: string;
   buildingName?: string;
   floors: Floor[];
+  defaultFloorId?: string;
   roomDetail: RoomDetail | null; // null = create mode
   isPending: boolean;
   error: string | null;
@@ -19,12 +20,18 @@ interface RoomModalProps {
 
 export const RoomModal: React.FC<RoomModalProps> = (props) => {
   if (!props.isOpen) return null;
-  return <RoomModalForm key={`${props.buildingId}:${props.roomDetail?.id ?? 'create'}`} {...props} />;
+  return (
+    <RoomModalForm
+      key={`${props.buildingId}:${props.roomDetail?.id ?? 'create'}:${props.defaultFloorId ?? ''}`}
+      {...props}
+    />
+  );
 };
 
 const RoomModalForm: React.FC<RoomModalProps> = ({
   buildingName,
   floors,
+  defaultFloorId,
   roomDetail,
   isPending,
   error,
@@ -33,7 +40,9 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   onSubmit,
   onOpenAddFloor,
 }) => {
-  const [selectedFloorId, setFloorId] = useState<string | null>(roomDetail?.floorId ?? null);
+  const [selectedFloorId, setFloorId] = useState<string | null>(
+    roomDetail?.floorId ?? defaultFloorId ?? null
+  );
   const floorId = selectedFloorId === '' ? '' : floors.find((floor) => floor.id === selectedFloorId)?.id ?? floors[0]?.id ?? '';
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');
