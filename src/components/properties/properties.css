@@ -291,10 +291,43 @@
 /* Segmented View Mode */
 .prop-segmented {
   display: inline-flex;
+  flex-shrink: 0;
+  max-width: 100%;
   background: var(--color-paper-2);
   padding: var(--space-3xs);
   border-radius: var(--radius-input);
   border: 1px solid var(--color-rule);
+}
+
+.rooms-toolbar {
+  margin-bottom: var(--space-md);
+}
+
+.rooms-page .prop-toolbar-group {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.rooms-building-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+
+.rooms-building-label {
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rooms-building-select {
+  min-width: 0;
+  width: min(100%, 340px);
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 .prop-segmented-btn {
@@ -592,6 +625,9 @@
 
 /* Empty state */
 .prop-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
   padding: var(--space-2xl) var(--space-md);
   background: var(--color-surface);
@@ -600,13 +636,33 @@
 }
 
 .prop-empty h3 {
-  margin: 0 0 var(--space-xs);
+  margin: 0 auto var(--space-xs);
   font-size: var(--text-lg);
 }
 
 .prop-empty p {
   color: var(--color-muted);
-  margin: 0 0 var(--space-lg);
+  margin: 0 auto var(--space-lg);
+}
+
+.prop-loading-state {
+  padding: var(--space-xl);
+  text-align: center;
+  margin-inline: auto;
+}
+
+.floor-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+  color: var(--color-muted);
+}
+
+.floor-empty p {
+  margin: 0 auto;
 }
 
 .floor-section + .floor-section { padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
@@ -634,6 +690,12 @@
   .properties-page .prop-toolbar-group > input { grid-column: 1 / -1; }
   .properties-page .prop-toolbar-group > select { width: 100%; min-width: 0; }
   .properties-page .prop-toolbar > .prop-btn { align-self: flex-end; }
+  .rooms-page .prop-toolbar { flex-direction: column; align-items: stretch; }
+  .rooms-page .prop-toolbar-group { width: 100%; flex: 0 1 auto; }
+  .rooms-page .rooms-building-picker { width: 100%; }
+  .rooms-page .rooms-building-select { width: 100%; flex: 1 1 auto; }
+  .rooms-page .prop-segmented { display: flex; width: 100%; }
+  .rooms-page .prop-segmented-btn { flex: 1 1 0; text-align: center; padding-inline: var(--space-sm); }
   .prop-toolbar-group > input { width: 100%; min-width: 0; }
   .prop-dialog-header, .prop-dialog-body, .prop-dialog-footer, .prop-drawer-header, .prop-drawer-body, .prop-drawer-footer { padding: var(--space-md); }
   .prop-dialog-footer, .prop-drawer-footer { flex-wrap: wrap; }
