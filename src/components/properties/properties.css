@@ -552,6 +552,94 @@
   background: var(--color-prop-warn-wash);
 }
 
+/* Floating Toast */
+.prop-toast {
+  position: fixed;
+  top: var(--space-lg);
+  right: var(--space-lg);
+  z-index: var(--z-toast);
+  width: min(380px, calc(100vw - 2 * var(--space-md)));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-status-success-rule);
+  border-left: 4px solid var(--color-status-success);
+  background: var(--color-cotton);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  animation: prop-toast-in var(--dur-short) var(--ease-out) both;
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+
+.prop-toast--error {
+  border-color: var(--color-error-ring);
+  border-left-color: var(--color-error);
+}
+
+.prop-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+.prop-toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-status-success);
+}
+
+.prop-toast--error .prop-toast-icon {
+  color: var(--color-error);
+}
+
+.prop-toast-message {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+.prop-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-subcard);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: background var(--dur-micro) ease, color var(--dur-micro) ease;
+}
+
+.prop-toast-close:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.prop-toast-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@keyframes prop-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Drawer */
 .prop-drawer-backdrop {
   position: fixed;
@@ -701,6 +789,7 @@
   .prop-dialog-footer, .prop-drawer-footer { flex-wrap: wrap; }
   .prop-facts-grid { grid-template-columns: minmax(0, 1fr); }
   .floor-header-title { flex-wrap: wrap; }
+  .prop-toast { top: var(--space-md); right: var(--space-md); left: var(--space-md); width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .properties-page *, .rooms-page *, .prop-dialog *, .prop-drawer * { transition: none; animation: none; scroll-behavior: auto; }

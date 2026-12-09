@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type {
   Area,
   Building,
@@ -31,6 +31,7 @@ import {
   ChangeBuildingAreaModal,
   BuildingDeactivateModal,
 } from './PropertiesModals';
+import { PropertyToast, type PropertyToastNotice } from './PropertyToast';
 import './properties.css';
 
 interface PropertiesPageProps {
@@ -57,7 +58,17 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
   const [activeAreas, setActiveAreas] = useState<Area[]>([]);
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [loading, setLoading] = useState(true);
-  const [banner, setBanner] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const noticeSeqRef = useRef(0);
+  const [banner, setBannerState] = useState<PropertyToastNotice | null>(null);
+  const setBanner = useCallback((next: { kind: 'success' | 'error'; message: string } | null) => {
+    if (!next) {
+      setBannerState(null);
+      return;
+    }
+    noticeSeqRef.current += 1;
+    setBannerState({ id: noticeSeqRef.current, ...next });
+  }, []);
+  const handleDismissBanner = useCallback(() => setBannerState(null), []);
 
   // Search & Filter
   const [areaKeyword, setAreaKeyword] = useState('');
@@ -98,7 +109,7 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
       kind: 'error',
       message: err instanceof Error ? err.message : 'Không thể tải dữ liệu cơ sở và bất động sản',
     });
-  }, [onSessionExpired]);
+  }, [onSessionExpired, setBanner]);
 
   const loadData = async () => {
     setLoading(true);
@@ -359,15 +370,8 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
         </button>
       </nav>
 
-      {/* Notice Banner */}
-      {banner && (
-        <div className={`prop-banner prop-banner--${banner.kind}`} role="status">
-          <p>{banner.message}</p>
-          <button type="button" className="prop-btn prop-btn--sm" onClick={() => setBanner(null)}>
-            Đóng
-          </button>
-        </div>
-      )}
+      {/* Floating Toast Notification */}
+      <PropertyToast notice={banner} onDismiss={handleDismissBanner} />
 
       {/* TAB 1: KHU VỰC (UC10) */}
       {currentTab === 'areas' && (
