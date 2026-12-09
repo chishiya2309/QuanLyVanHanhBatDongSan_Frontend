@@ -45,8 +45,8 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
   return (
     <div>
       {/* Multi-criteria filter toolbar */}
-      <div className="prop-toolbar" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-sm)' }}>
+      <div className="prop-toolbar rooms-filter-toolbar">
+        <div className="rooms-filter-grid">
           <input
             className="prop-input"
             placeholder="Tìm theo mã hoặc tên phòng..."
@@ -111,7 +111,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
           </select>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-sm)', marginTop: 'var(--space-xs)' }}>
+        <div className="rooms-filter-actions">
           <button type="button" className="prop-btn" onClick={onResetFilter}>
             Xóa bộ lọc
           </button>
@@ -122,7 +122,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
       </div>
 
       {/* Results Table */}
-      {loading ? (
+      {loading && rooms.length === 0 ? (
         <p className="prop-loading-state">Đang tra cứu danh sách phòng...</p>
       ) : rooms.length === 0 ? (
         <div className="prop-empty">
@@ -133,7 +133,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
           </button>
         </div>
       ) : (
-        <div className="prop-table-wrap">
+        <div className={`prop-table-wrap${loading ? ' is-loading' : ''}`} aria-busy={loading}>
           <table className="prop-table">
             <thead>
               <tr>
