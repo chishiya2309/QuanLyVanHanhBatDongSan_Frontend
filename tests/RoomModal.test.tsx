@@ -167,4 +167,55 @@ describe('RoomModal', () => {
     expect((screen.getByLabelText(/Mã phòng/) as HTMLInputElement).value).toBe('P301');
     expect((screen.getByLabelText(/Tên phòng/) as HTMLInputElement).value).toBe('Phòng 301');
   });
+
+  it('invokes onOpenEditFloor with selected floor, hides when unselected, and preserves form on rename', () => {
+    const onOpenEditFloor = vi.fn();
+    const { rerender } = render(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={FLOORS}
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+        onOpenEditFloor={onOpenEditFloor}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Mã phòng/), { target: { value: 'P102' } });
+    fireEvent.change(screen.getByLabelText(/Tên phòng/), { target: { value: 'Phòng 102' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa tầng' }));
+    expect(onOpenEditFloor).toHaveBeenCalledWith(FLOORS[0]);
+
+    const renamedFloors: Floor[] = [{ ...FLOORS[0], name: 'Tầng 1 - Khu A' }, FLOORS[1]];
+    rerender(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={renamedFloors}
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+        onOpenEditFloor={onOpenEditFloor}
+      />
+    );
+
+    const floorSelect = screen.getByLabelText('Tầng trực thuộc (*)') as HTMLSelectElement;
+    expect(floorSelect.value).toBe('floor-1');
+    expect(floorSelect.options[floorSelect.selectedIndex].text).toBe('Tầng 1 - Khu A (Cấp 1)');
+    expect((screen.getByLabelText(/Mã phòng/) as HTMLInputElement).value).toBe('P102');
+    expect((screen.getByLabelText(/Tên phòng/) as HTMLInputElement).value).toBe('Phòng 102');
+
+    fireEvent.change(floorSelect, { target: { value: '' } });
+    expect(screen.queryByRole('button', { name: 'Sửa tầng' })).toBeNull();
+  });
 });
