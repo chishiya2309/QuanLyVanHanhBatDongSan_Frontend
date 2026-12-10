@@ -292,22 +292,34 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   };
 
   const handleSubmitFloor = async (input: CreateFloorInput | UpdateFloorInput) => {
-    if (!selectedBuildingId) return;
+    const targetBuildingId = selectedFloor?.buildingId || selectedBuildingId;
+    if (!targetBuildingId) return;
     setFloorModalPending(true);
     setFloorModalError(null);
     setFloorModalFieldErrors({});
     try {
       let createdFloorId: string | null = null;
       if (selectedFloor) {
-        await updateFloor(selectedBuildingId, selectedFloor.id, input as UpdateFloorInput);
+        const updatedFloor = await updateFloor(targetBuildingId, selectedFloor.id, input as UpdateFloorInput);
         setBanner({ kind: 'success', message: 'Cập nhật tầng thành công' });
+        setSelectedRoomDetail((prev) =>
+          prev && prev.floorId === selectedFloor.id
+            ? {
+                ...prev,
+                floorName: updatedFloor?.name ?? input.name,
+                floorLevel: updatedFloor?.level ?? input.level,
+              }
+            : prev
+        );
       } else {
-        const createdFloor = await createFloor(selectedBuildingId, input as CreateFloorInput);
+        const createdFloor = await createFloor(targetBuildingId, input as CreateFloorInput);
         createdFloorId = createdFloor?.id ?? null;
         setBanner({ kind: 'success', message: 'Thêm tầng thành công' });
       }
       setFloorModalOpen(false);
-      await Promise.all([loadFloors(selectedBuildingId), loadOverview(selectedBuildingId)]);
+      if (selectedBuildingId && targetBuildingId === selectedBuildingId) {
+        await Promise.all([loadFloors(selectedBuildingId), loadOverview(selectedBuildingId)]);
+      }
       if (createdFloorId && roomModalOpen && !selectedRoomDetail) {
         setPreselectedFloorId(createdFloorId);
       }
