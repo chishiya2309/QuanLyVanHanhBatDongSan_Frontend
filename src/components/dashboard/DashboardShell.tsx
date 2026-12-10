@@ -193,6 +193,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     return () => window.removeEventListener('rentops:open-host-notifications', openDrawer);
   }, [user.role]);
 
+  const showOverview = user.role === 'HOST';
   const isCustomView = autoDraftJobsActive || billingScheduleLink?.active || paymentProofsLink?.active || invoiceLink?.active || rentalProfileActive || fundingSourcesActive || provisionalChargesActive || meterReadingsActive || hostAccountsActive || assetsActive || propertiesActive || roomsActive || financeActive || cashLedgerActive || expenseBreakdownActive || profitLossActive || occupancyAnalysisActive || occupancyActive || expiringLeasesActive || servicesActive || customersActive || documentTemplatesActive;
 
   return (
@@ -243,7 +244,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       <button type="button" className="dash-mobile-menu-toggle" aria-expanded={mobileOpen} aria-controls="rentops-navigation" onClick={() => setMobileOpen((open) => !open)}>Điều hướng</button>
       {!mobileOpen && <nav className="dash-mobile-shortcuts asset-mobile-nav" aria-label="Điều hướng nhanh trên thiết bị nhỏ">
         {[
-          { label: 'Tổng quan', path: '/', active: !isCustomView && !periodUsagesActive && !contractsActive && !rentalContractsActive, action: onNavigateOverview, show: true },
+          { label: 'Tổng quan', path: '/', active: !isCustomView && !periodUsagesActive && !contractsActive && !rentalContractsActive, action: onNavigateOverview, show: showOverview },
           { label: 'Tài sản', path: '/assets', active: assetsActive, action: onNavigateAssets, show: showAssets },
           { label: 'Khách thuê', path: '/customers', active: customersActive, action: onNavigateCustomers, show: showCustomers },
           { label: 'Ghi chỉ số', path: '/meter-readings', active: meterReadingsActive, action: onNavigateMeterReadings, show: showMeterReadings },
@@ -275,6 +276,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
       </nav>}
       <div className="dashboard-layout">
         <Sidebar
+          showOverview={showOverview}
           showFundingSources={showFundingSources}
           fundingSourcesActive={fundingSourcesActive}
           onNavigateFundingSources={mobileNavigate(onNavigateFundingSources)}
