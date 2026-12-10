@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { RoomModal } from '../src/components/properties/RoomModal';
-import type { Floor } from '../src/types/properties';
+import type { Floor, RoomDetail } from '../src/types/properties';
 
 const FLOORS: Floor[] = [
   {
@@ -217,5 +217,85 @@ describe('RoomModal', () => {
 
     fireEvent.change(floorSelect, { target: { value: '' } });
     expect(screen.queryByRole('button', { name: 'Sửa tầng' })).toBeNull();
+  });
+
+  it('shows disabled floor selector and enabled Sửa tầng in Edit Room mode while preserving unsaved edits (UC13_ALT_007)', () => {
+    const onOpenEditFloor = vi.fn();
+    const floor3: Floor = {
+      id: 'floor-3',
+      buildingId: 'building-1',
+      name: 'Tầng 3',
+      level: 3,
+      roomCount: 1,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const roomDetail: RoomDetail = {
+      id: 'room-301',
+      buildingId: 'building-1',
+      buildingName: 'Tòa nhà A',
+      areaId: 'area-1',
+      areaName: 'Khu phức hợp HCMUTE',
+      floorId: 'floor-3',
+      floorName: 'Tầng 3',
+      floorLevel: 3,
+      code: 'P301',
+      name: 'Phòng 301',
+      area: 28,
+      defaultRent: 4500000,
+      defaultDeposit: 4500000,
+      status: 'VACANT',
+      isMaintenance: false,
+      canEditBasicInfo: true,
+      hasActiveContractOrReservation: false,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    const { rerender } = render(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={[...FLOORS, floor3]}
+        roomDetail={roomDetail}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+        onOpenEditFloor={onOpenEditFloor}
+      />
+    );
+
+    const floorSelect = screen.getByLabelText('Tầng trực thuộc') as HTMLSelectElement;
+    expect(floorSelect.disabled).toBe(true);
+    expect(floorSelect.value).toBe('floor-3');
+    expect(screen.queryByRole('button', { name: '+ Thêm tầng mới' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Tên phòng/), { target: { value: 'Phòng 301 Đã Nâng Cấp' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa tầng' }));
+    expect(onOpenEditFloor).toHaveBeenCalledWith(floor3);
+
+    const renamedFloor3: Floor = { ...floor3, name: 'Tầng 3 - Mới' };
+    rerender(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={[...FLOORS, renamedFloor3]}
+        roomDetail={{ ...roomDetail, floorName: 'Tầng 3 - Mới' }}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+        onOpenEditFloor={onOpenEditFloor}
+      />
+    );
+
+    const updatedSelect = screen.getByLabelText('Tầng trực thuộc') as HTMLSelectElement;
+    expect(updatedSelect.options[updatedSelect.selectedIndex].text).toBe('Tầng 3 - Mới (Cấp 3)');
+    expect((screen.getByLabelText(/Tên phòng/) as HTMLInputElement).value).toBe('Phòng 301 Đã Nâng Cấp');
   });
 });
