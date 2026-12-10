@@ -52,11 +52,27 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       setFloorId(defaultFloorId);
     }
   }
-  const selectedFloorObj =
-    selectedFloorId === ''
+  const fallbackEditFloor: Floor | null = roomDetail
+    ? {
+        id: roomDetail.floorId,
+        buildingId: roomDetail.buildingId,
+        name: roomDetail.floorName ?? '',
+        level: roomDetail.floorLevel ?? 0,
+        roomCount: 0,
+        createdAt: '',
+        updatedAt: '',
+      }
+    : null;
+  const selectedFloorObj = roomDetail
+    ? floors.find((floor) => floor.id === roomDetail.floorId) ?? fallbackEditFloor
+    : selectedFloorId === ''
       ? null
       : floors.find((floor) => floor.id === selectedFloorId) ?? floors[0] ?? null;
   const floorId = selectedFloorObj?.id ?? '';
+  const floorOptions =
+    roomDetail && selectedFloorObj && !floors.some((floor) => floor.id === selectedFloorObj.id)
+      ? [selectedFloorObj, ...floors]
+      : floors;
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');
   const [area, setArea] = useState<number | ''>(roomDetail?.area ?? 28);
@@ -147,22 +163,22 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
               </div>
             )}
 
-            {/* Floor selector (only in create mode) */}
-            {!roomDetail && (
-              <div className="prop-field">
-                <div className="prop-field-header">
-                  <label htmlFor="room-floor">Tầng trực thuộc (*)</label>
-                  <div className="prop-field-actions">
-                    {selectedFloorObj && onOpenEditFloor && (
-                      <button
-                        type="button"
-                        className="prop-link-action prop-link-action--muted"
-                        onClick={() => onOpenEditFloor(selectedFloorObj)}
-                        disabled={isPending}
-                      >
-                        Sửa tầng
-                      </button>
-                    )}
+            {/* Floor selector (editable in create mode, read-only with edit-floor action in edit mode) */}
+            <div className="prop-field">
+              <div className="prop-field-header">
+                <label htmlFor="room-floor">{roomDetail ? 'Tầng trực thuộc' : 'Tầng trực thuộc (*)'}</label>
+                <div className="prop-field-actions">
+                  {selectedFloorObj && onOpenEditFloor && (
+                    <button
+                      type="button"
+                      className="prop-link-action prop-link-action--muted"
+                      onClick={() => onOpenEditFloor(selectedFloorObj)}
+                      disabled={isPending}
+                    >
+                      Sửa tầng
+                    </button>
+                  )}
+                  {!roomDetail && (
                     <button
                       type="button"
                       className="prop-link-action"
@@ -171,32 +187,32 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                     >
                       + Thêm tầng mới
                     </button>
-                  </div>
+                  )}
                 </div>
-                {floors.length === 0 ? (
-                  <div className="prop-banner prop-banner--warn">
-                    <p>Tòa nhà chưa có tầng nào. Vui lòng thêm tầng trước khi khai báo phòng.</p>
-                  </div>
-                ) : (
-                  <select
-                    id="room-floor"
-                    className="prop-select"
-                    value={floorId}
-                    onChange={(e) => setFloorId(e.target.value)}
-                    required
-                    disabled={isPending}
-                  >
-                    <option value="">-- Chọn tầng --</option>
-                    {floors.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name} (Cấp {f.level})
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {fieldErrors.floorId && <p className="prop-field-error">{fieldErrors.floorId}</p>}
               </div>
-            )}
+              {!roomDetail && floorOptions.length === 0 ? (
+                <div className="prop-banner prop-banner--warn">
+                  <p>Tòa nhà chưa có tầng nào. Vui lòng thêm tầng trước khi khai báo phòng.</p>
+                </div>
+              ) : (
+                <select
+                  id="room-floor"
+                  className="prop-select"
+                  value={floorId}
+                  onChange={(e) => setFloorId(e.target.value)}
+                  required={!roomDetail}
+                  disabled={isPending || Boolean(roomDetail)}
+                >
+                  {!roomDetail && <option value="">-- Chọn tầng --</option>}
+                  {floorOptions.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} (Cấp {f.level})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {fieldErrors.floorId && <p className="prop-field-error">{fieldErrors.floorId}</p>}
+            </div>
 
             {/* Room Code */}
             <div className="prop-field">
