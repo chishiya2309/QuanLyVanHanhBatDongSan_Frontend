@@ -16,6 +16,7 @@ interface RoomModalProps {
   onClose: () => void;
   onSubmit: (input: CreateRoomInput | UpdateRoomInput) => void;
   onOpenAddFloor: () => void;
+  onOpenEditFloor?: (floor: Floor) => void;
 }
 
 export const RoomModal: React.FC<RoomModalProps> = (props) => {
@@ -39,6 +40,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   onClose,
   onSubmit,
   onOpenAddFloor,
+  onOpenEditFloor,
 }) => {
   const [selectedFloorId, setFloorId] = useState<string | null>(
     roomDetail?.floorId ?? defaultFloorId ?? null
@@ -50,7 +52,11 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       setFloorId(defaultFloorId);
     }
   }
-  const floorId = selectedFloorId === '' ? '' : floors.find((floor) => floor.id === selectedFloorId)?.id ?? floors[0]?.id ?? '';
+  const selectedFloorObj =
+    selectedFloorId === ''
+      ? null
+      : floors.find((floor) => floor.id === selectedFloorId) ?? floors[0] ?? null;
+  const floorId = selectedFloorObj?.id ?? '';
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');
   const [area, setArea] = useState<number | ''>(roomDetail?.area ?? 28);
@@ -144,16 +150,28 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
             {/* Floor selector (only in create mode) */}
             {!roomDetail && (
               <div className="prop-field">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="prop-field-header">
                   <label htmlFor="room-floor">Tầng trực thuộc (*)</label>
-                  <button
-                    type="button"
-                    className="prop-link-action"
-                    onClick={onOpenAddFloor}
-                    style={{ fontSize: 'var(--text-xs)' }}
-                  >
-                    + Thêm tầng mới
-                  </button>
+                  <div className="prop-field-actions">
+                    {selectedFloorObj && onOpenEditFloor && (
+                      <button
+                        type="button"
+                        className="prop-link-action prop-link-action--muted"
+                        onClick={() => onOpenEditFloor(selectedFloorObj)}
+                        disabled={isPending}
+                      >
+                        Sửa tầng
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="prop-link-action"
+                      onClick={onOpenAddFloor}
+                      disabled={isPending}
+                    >
+                      + Thêm tầng mới
+                    </button>
+                  </div>
                 </div>
                 {floors.length === 0 ? (
                   <div className="prop-banner prop-banner--warn">

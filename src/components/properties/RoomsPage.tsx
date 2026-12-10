@@ -94,6 +94,9 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   // Modals & Drawers
   const [floorModalOpen, setFloorModalOpen] = useState(false);
   const [selectedFloor, setSelectedFloor] = useState<Floor | null>(null);
+  const [floorModalPending, setFloorModalPending] = useState(false);
+  const [floorModalError, setFloorModalError] = useState<string | null>(null);
+  const [floorModalFieldErrors, setFloorModalFieldErrors] = useState<Record<string, string>>({});
 
   const [roomModalOpen, setRoomModalOpen] = useState(route.action === 'create');
   const [preselectedFloorId, setPreselectedFloorId] = useState<string | null>(
@@ -276,23 +279,23 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   // ==========================================
   const handleOpenAddFloor = () => {
     setSelectedFloor(null);
-    setModalError(null);
-    setModalFieldErrors({});
+    setFloorModalError(null);
+    setFloorModalFieldErrors({});
     setFloorModalOpen(true);
   };
 
   const handleOpenEditFloor = (floor: Floor) => {
     setSelectedFloor(floor);
-    setModalError(null);
-    setModalFieldErrors({});
+    setFloorModalError(null);
+    setFloorModalFieldErrors({});
     setFloorModalOpen(true);
   };
 
   const handleSubmitFloor = async (input: CreateFloorInput | UpdateFloorInput) => {
     if (!selectedBuildingId) return;
-    setModalPending(true);
-    setModalError(null);
-    setModalFieldErrors({});
+    setFloorModalPending(true);
+    setFloorModalError(null);
+    setFloorModalFieldErrors({});
     try {
       let createdFloorId: string | null = null;
       if (selectedFloor) {
@@ -314,13 +317,13 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           onSessionExpired();
           return;
         }
-        setModalError(err.message);
-        setModalFieldErrors(err.fieldErrors);
+        setFloorModalError(err.message);
+        setFloorModalFieldErrors(err.fieldErrors);
       } else {
-        setModalError('Lỗi khi lưu thông tin tầng. Vui lòng thử lại sau');
+        setFloorModalError('Lỗi khi lưu thông tin tầng. Vui lòng thử lại sau');
       }
     } finally {
-      setModalPending(false);
+      setFloorModalPending(false);
     }
   };
 
@@ -528,10 +531,14 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         isOpen={floorModalOpen}
         buildingId={selectedBuildingId}
         floor={selectedFloor}
-        isPending={modalPending}
-        error={modalError}
-        fieldErrors={modalFieldErrors}
-        onClose={() => setFloorModalOpen(false)}
+        isPending={floorModalPending}
+        error={floorModalError}
+        fieldErrors={floorModalFieldErrors}
+        onClose={() => {
+          setFloorModalOpen(false);
+          setFloorModalError(null);
+          setFloorModalFieldErrors({});
+        }}
         onSubmit={handleSubmitFloor}
       />
 
@@ -552,6 +559,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         }}
         onSubmit={handleSubmitRoom}
         onOpenAddFloor={handleOpenAddFloor}
+        onOpenEditFloor={handleOpenEditFloor}
       />
 
       {/* Drawer Chi tiết & Lịch sử Phòng (UC15) */}

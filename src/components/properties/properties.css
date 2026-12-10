@@ -171,6 +171,29 @@
   background: var(--color-status-success-wash);
 }
 
+.prop-link-action--muted {
+  color: var(--color-ink-2);
+}
+
+.prop-link-action--muted:hover {
+  color: var(--color-ink);
+  background: var(--color-surface-hover);
+}
+
+.prop-field-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.prop-field-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 /* Badges */
 .prop-badge {
   display: inline-flex;
