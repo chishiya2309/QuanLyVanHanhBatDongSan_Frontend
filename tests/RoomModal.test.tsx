@@ -111,4 +111,60 @@ describe('RoomModal', () => {
       defaultDeposit: 4500000,
     });
   });
+
+  it('auto-selects a newly created floor without wiping already-typed room fields', () => {
+    const { rerender } = render(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={FLOORS}
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+      />
+    );
+
+    const codeInput = screen.getByLabelText(/Mã phòng/) as HTMLInputElement;
+    const nameInput = screen.getByLabelText(/Tên phòng/) as HTMLInputElement;
+    fireEvent.change(codeInput, { target: { value: 'P301' } });
+    fireEvent.change(nameInput, { target: { value: 'Phòng 301' } });
+
+    const updatedFloors: Floor[] = [
+      ...FLOORS,
+      {
+        id: 'floor-3',
+        buildingId: 'building-1',
+        name: 'Tầng 3',
+        level: 3,
+        roomCount: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+
+    rerender(
+      <RoomModal
+        isOpen
+        buildingId="building-1"
+        floors={updatedFloors}
+        defaultFloorId="floor-3"
+        roomDetail={null}
+        isPending={false}
+        error={null}
+        fieldErrors={{}}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onOpenAddFloor={vi.fn()}
+      />
+    );
+
+    const floorSelect = screen.getByLabelText('Tầng trực thuộc (*)') as HTMLSelectElement;
+    expect(floorSelect.value).toBe('floor-3');
+    expect((screen.getByLabelText(/Mã phòng/) as HTMLInputElement).value).toBe('P301');
+    expect((screen.getByLabelText(/Tên phòng/) as HTMLInputElement).value).toBe('Phòng 301');
+  });
 });
