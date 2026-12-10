@@ -22,7 +22,7 @@ export const RoomModal: React.FC<RoomModalProps> = (props) => {
   if (!props.isOpen) return null;
   return (
     <RoomModalForm
-      key={`${props.buildingId}:${props.roomDetail?.id ?? 'create'}:${props.defaultFloorId ?? ''}`}
+      key={`${props.buildingId}:${props.roomDetail?.id ?? 'create'}`}
       {...props}
     />
   );
@@ -43,6 +43,13 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   const [selectedFloorId, setFloorId] = useState<string | null>(
     roomDetail?.floorId ?? defaultFloorId ?? null
   );
+  const [prevDefaultFloorId, setPrevDefaultFloorId] = useState<string | undefined>(defaultFloorId);
+  if (defaultFloorId !== prevDefaultFloorId) {
+    setPrevDefaultFloorId(defaultFloorId);
+    if (!roomDetail && defaultFloorId) {
+      setFloorId(defaultFloorId);
+    }
+  }
   const floorId = selectedFloorId === '' ? '' : floors.find((floor) => floor.id === selectedFloorId)?.id ?? floors[0]?.id ?? '';
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');

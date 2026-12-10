@@ -294,15 +294,20 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     setModalError(null);
     setModalFieldErrors({});
     try {
+      let createdFloorId: string | null = null;
       if (selectedFloor) {
         await updateFloor(selectedBuildingId, selectedFloor.id, input as UpdateFloorInput);
         setBanner({ kind: 'success', message: 'Cập nhật tầng thành công' });
       } else {
-        await createFloor(selectedBuildingId, input as CreateFloorInput);
+        const createdFloor = await createFloor(selectedBuildingId, input as CreateFloorInput);
+        createdFloorId = createdFloor?.id ?? null;
         setBanner({ kind: 'success', message: 'Thêm tầng thành công' });
       }
       setFloorModalOpen(false);
       await Promise.all([loadFloors(selectedBuildingId), loadOverview(selectedBuildingId)]);
+      if (createdFloorId && roomModalOpen && !selectedRoomDetail) {
+        setPreselectedFloorId(createdFloorId);
+      }
     } catch (err) {
       if (err instanceof PropertyApiError) {
         if (err.status === 401) {
