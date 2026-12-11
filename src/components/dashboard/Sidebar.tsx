@@ -2,6 +2,7 @@ import { rentalProfileTitle } from '../../types/rentalProfile';
 import React from 'react';
 
 interface SidebarProps {
+  showOverview?: boolean;
   showFundingSources?: boolean; fundingSourcesActive?: boolean; onNavigateFundingSources?: () => void;
   showRentalProfile?: boolean; rentalProfileActive?: boolean; onNavigateRentalProfile?: () => void;
   showProvisionalCharges?: boolean; provisionalChargesActive?: boolean; onNavigateProvisionalCharges?: () => void;
@@ -33,6 +34,7 @@ interface SidebarProps {
   onNavigateOverview?: () => void; onNavigateHostAccounts?: () => void;
 }
 export const Sidebar: React.FC<SidebarProps> = ({
+  showOverview = true,
   showFundingSources = false, fundingSourcesActive = false, onNavigateFundingSources,
   showRentalProfile = false, rentalProfileActive = false, onNavigateRentalProfile,
   showProvisionalCharges = false, provisionalChargesActive = false, onNavigateProvisionalCharges,
@@ -85,21 +87,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigateOverview,
   onNavigateHostAccounts,
 }) => {
-  const isOverviewActive = !autoDraftJobsActive && !platformSettingsLink?.active && !billingScheduleLink?.active && !paymentProofsLink?.active && !notificationHistoryLink?.active && !hostSettingsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !meterReadingsActive && !periodUsagesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !cashLedgerActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive;
+  const isOverviewActive = showOverview && !autoDraftJobsActive && !platformSettingsLink?.active && !billingScheduleLink?.active && !paymentProofsLink?.active && !notificationHistoryLink?.active && !hostSettingsLink?.active && !invoiceLink?.active && !rentalProfileActive && !fundingSourcesActive && !provisionalChargesActive && !meterReadingsActive && !periodUsagesActive && !hostAccountsActive && !assetsActive && !propertiesActive && !roomsActive && !financeActive && !cashLedgerActive && !profitLossActive && !occupancyAnalysisActive && !occupancyActive && !expiringLeasesActive && !servicesActive && !customersActive && !contractsActive && !rentalContractsActive && !documentTemplatesActive;
+  const hasOperationsSection = showOverview || showProperties || showRooms || showAssets || showCustomers || showContracts;
+  const hasFinanceSection =
+    showServices ||
+    showMeterReadings ||
+    showPeriodUsages ||
+    showFundingSources ||
+    showRentalProfile ||
+    showProvisionalCharges ||
+    (!billingScheduleLink && Boolean(invoiceLink));
+  const hasAdminSection = showHostAccounts || showAutoDraftJobs || Boolean(platformSettingsLink);
   return (
     <aside id="rentops-navigation" className={`dash-sidebar${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Thanh điều hướng chính">
       <div className="dash-nav-group">
-        <span className="dash-nav-header">Vận hành</span>
+        {hasOperationsSection && <span className="dash-nav-header">Vận hành</span>}
 
-        <button type="button" className={`dash-nav-item${isOverviewActive ? ' is-active' : ''}`} aria-current={isOverviewActive && markCurrent ? 'page' : undefined} onClick={onNavigateOverview}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-          </svg>
-          <span>Tổng quan</span>
-        </button>
+        {showOverview && (
+          <button type="button" className={`dash-nav-item${isOverviewActive ? ' is-active' : ''}`} aria-current={isOverviewActive && markCurrent ? 'page' : undefined} onClick={onNavigateOverview}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <span>Tổng quan</span>
+          </button>
+        )}
 
         {showProperties && (
           <button
@@ -115,7 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        {showRooms ? (
+        {showRooms && (
           <button
             type="button"
             className={`dash-nav-item${roomsActive ? ' is-active' : ''}`}
@@ -128,14 +142,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </svg>
             <span>Mặt bằng &amp; Phòng</span>
           </button>
-        ) : (
-          <button type="button" className="dash-nav-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
-            <span>Phòng &amp; Căn hộ</span>
-          </button>
         )}
 
         {showAssets && <button type="button" className={`dash-nav-item${assetsActive ? ' is-active' : ''}`} aria-current={assetsActive && markCurrent ? 'page' : undefined} onClick={onNavigateAssets}>
@@ -143,7 +149,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span>Tài sản</span>
         </button>}
 
-        {showCustomers ? (
+        {showCustomers && (
           <button
             type="button"
             className={`dash-nav-item${customersActive ? ' is-active' : ''}`}
@@ -158,19 +164,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </svg>
             <span>Khách thuê</span>
           </button>
-        ) : (
-          <button type="button" className="dash-nav-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-            </svg>
-            <span>Khách thuê</span>
-          </button>
         )}
 
-        {showContracts ? (
+        {showContracts && (
           <>
             <button
               type="button"
@@ -200,20 +196,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>Hợp đồng thuê</span>
             </button>
           </>
-        ) : (
-          <button type="button" className="dash-nav-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
-            </svg>
-            <span>Hợp đồng đặt cọc</span>
-          </button>
         )}
 
-        <span className="dash-nav-header" style={{ marginTop: '12px' }}>Dịch vụ &amp; Tài chính</span>
+        {hasFinanceSection && (
+          <span className="dash-nav-header" style={hasOperationsSection ? { marginTop: '12px' } : undefined}>
+            Dịch vụ &amp; Tài chính
+          </span>
+        )}
         {showServices && <button type="button" className={`dash-nav-item${servicesActive ? ' is-active' : ''}`} aria-current={servicesActive && markCurrent ? 'page' : undefined} onClick={onNavigateServices}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 4v16" /></svg><span>Danh mục dịch vụ</span>
         </button>}
@@ -359,13 +348,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Mẫu biểu</span>
           </button>
         )}
-        {showHostAccounts && <>
-          <span className="dash-nav-header">Tài khoản</span>
+        {hasAdminSection && <span className="dash-nav-header">Tài khoản</span>}
+        {showHostAccounts && (
           <button type="button" className={`dash-nav-item${hostAccountsActive ? ' is-active' : ''}`} aria-current={hostAccountsActive && markCurrent ? 'page' : undefined} onClick={onNavigateHostAccounts}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8" cy="10" r="2" /><path d="M5 17v-1a3 3 0 0 1 6 0v1m3-7h4m-4 4h4" /></svg>
             <span>Tài khoản Host</span>
           </button>
-        </>}
+        )}
         {showAutoDraftJobs && (
           <button type="button" className={`dash-nav-item${autoDraftJobsActive ? ' is-active' : ''}`} aria-current={autoDraftJobsActive && markCurrent ? 'page' : undefined} onClick={onNavigateAutoDraftJobs}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
