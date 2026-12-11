@@ -1,7 +1,8 @@
 import type { RecoveryEntry } from '../types/passwordRecovery';
 
 export function recoveryPath(pathname: string): RecoveryEntry['path'] {
-  return pathname === '/forgot-password' || pathname === '/reset-password' ? pathname : null;
+  const normalized = pathname.replace(/\/+$/, '');
+  return normalized === '/forgot-password' || normalized === '/reset-password' ? normalized : null;
 }
 
 export function captureRecoveryEntry(): RecoveryEntry {
