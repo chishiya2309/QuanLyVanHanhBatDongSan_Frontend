@@ -6,6 +6,7 @@ import type {
   RegisterHostResponse,
 } from '../types/auth';
 import { changePasswordFields, changePasswordMessages as m, type ChangePasswordRequest, type ChangePasswordResponse } from '../types/changePassword';
+import { normalizeLoginIdentifier } from '../utils/loginIdentifier';
 import { normalizePhoneNumber } from '../utils/phoneNumber';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
@@ -80,11 +81,15 @@ export async function login(
 ): Promise<AuthenticatedUserResponse> {
   return establishSession(async () => {
     const url = `${API_BASE_URL}/auth/login`;
+    const normalizedLoginName = normalizeLoginIdentifier(request.loginName).toLowerCase();
+    const payload = JSON.stringify({
+      loginName: normalizedLoginName,
+      password: request.password, // Mật khẩu giữ nguyên vẹn
+    });
 
-    try {
-      // Đảm bảo có CSRF token trước khi gửi POST
-      const csrf = cachedCsrfToken() || (await getCsrfToken());
-
+    const sendLogin = async (forceFreshCsrf: boolean) => {
+      if (forceFreshCsrf) clearCsrfCache();
+      const csrf = (!forceFreshCsrf && cachedCsrfToken()) || (await getCsrfToken());
       const response = await fetch(url, {
         method: 'POST',
         credentials: 'include',
@@ -93,16 +98,24 @@ export async function login(
           'Accept': 'application/json',
           [csrf.headerName]: csrf.token,
         },
-        body: JSON.stringify({
-          loginName: request.loginName.trim().toLowerCase(),
-          password: request.password, // Mật khẩu giữ nguyên vẹn
-        }),
+        body: payload,
       });
-
-      // Reset CSRF cache vì máy chủ tạo phiên và đổi CSRF token mới
       clearCsrfCache();
-
       const data = await response.json().catch(() => null);
+      return { response, data };
+    };
+
+    try {
+      let { response, data } = await sendLogin(false);
+
+      // Nếu tab để lâu khiến CSRF hết hạn, tự lấy lại token và gửi lại 1 lần để người dùng không gặp lỗi khó hiểu
+      const maybeError = data as ApiErrorResponse | null;
+      const isCsrfFailure = response.status === 403
+        && typeof maybeError?.message === 'string'
+        && (maybeError.message.includes('CSRF') || maybeError.message.includes('Phiên làm việc của trang đã hết hạn'));
+      if (isCsrfFailure) {
+        ({ response, data } = await sendLogin(true));
+      }
 
       if (!response.ok) {
         const errorData = data as ApiErrorResponse | null;
@@ -110,9 +123,9 @@ export async function login(
         let message = errorData?.message;
 
         if (!message) {
-          if (status === 400) message = 'Thông tin đăng nhập không hợp lệ';
-          else if (status === 401) message = 'Tên đăng nhập hoặc mật khẩu không chính xác';
-          else if (status === 403) message = 'Tài khoản đã bị khóa';
+          if (status === 400) message = 'Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại';
+          else if (status === 401) message = 'Email/số điện thoại hoặc mật khẩu chưa chính xác. Vui lòng kiểm tra lại';
+          else if (status === 403) message = 'Tài khoản của bạn đang bị khóa. Vui lòng liên hệ chủ nhà hoặc quản trị viên để được hỗ trợ';
           else if (status === 500) message = 'Đăng nhập không thành công. Vui lòng thử lại sau';
           else message = 'Đã có lỗi xảy ra. Vui lòng thử lại sau';
         }
@@ -130,7 +143,7 @@ export async function login(
       // Ngoại lệ lỗi mạng hoặc không kết nối được máy chủ
       throw new AuthApiError(
         0,
-        'Đăng nhập không thành công. Vui lòng thử lại sau',
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại',
         {}
       );
     }

@@ -73,7 +73,7 @@ export function CustomerAccountSection(props: Props) {
       {account.loading ? <div role="status" className="customer-account-skeleton"><span aria-hidden="true" />Đang tải thông tin tài khoản…</div>
         : account.error ? <div role="alert" className="customer-error"><p>{account.error}</p><button type="button" className="customer-button" onClick={account.refresh}>Thử lại</button></div>
           : account.account?.hasAccount ? <dl className="customer-account-facts">
-            <div><dt>Email đăng nhập</dt><dd>{account.account.loginName}</dd></div>
+            <div><dt>Tên đăng nhập</dt><dd>{account.account.loginName}</dd></div>
             <div><dt>Trạng thái tài khoản</dt><dd><span className={`customer-account-status ${account.account.status === 'ACTIVE' ? 'is-active' : 'is-locked'}`}>
               {account.account.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}</span></dd></div>
           </dl> : <p className="customer-account-hint">{m.noAccount}</p>}

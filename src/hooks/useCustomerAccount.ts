@@ -4,6 +4,12 @@ import { isCustomerAbort } from '../services/customerApi';
 import { customerAccountMessages as m, type CustomerAccountAction, type CustomerAccountFieldErrors, type CustomerAccountResponse, type ProvisionCustomerAccountFields } from '../types/customerAccount';
 import type { NavigationGuardRegistration } from './useServiceCatalog';
 import { validateCustomerAccount } from '../utils/customerAccountValidation';
+import {
+  formatBirthDatePassword,
+  generateReadablePassword,
+  normalizeLoginIdentifier,
+  tryNormalizeVietnamesePhone,
+} from '../utils/loginIdentifier';
 
 export function useCustomerAccount(customerId: string, onFailure: (error: unknown) => boolean) {
   const [account, setAccount] = useState<CustomerAccountResponse | null>(null);
@@ -38,7 +44,9 @@ export function useCustomerAccount(customerId: string, onFailure: (error: unknow
 
 interface DialogOptions {
   customerId: string;
+  contactPhone: string | null;
   contactEmail: string | null;
+  birthDate: string | null;
   action: NonNullable<CustomerAccountAction>;
   registerGuard?: NavigationGuardRegistration;
   onFailure: (error: unknown) => boolean;
@@ -52,22 +60,37 @@ const emptyFields = (): ProvisionCustomerAccountFields => ({ email: '', password
 const firstFieldError = (errors: CustomerAccountFieldErrors) =>
   (['email', 'password', 'confirmPassword'] as const).find((key) => errors[key]) ?? null;
 
+function buildInitialFields(contactPhone: string | null, contactEmail: string | null, birthDate: string | null): ProvisionCustomerAccountFields {
+  const defaultLogin = tryNormalizeVietnamesePhone(contactPhone) || contactPhone?.trim() || contactEmail?.trim() || '';
+  const defaultPassword = formatBirthDatePassword(birthDate);
+  return {
+    email: defaultLogin,
+    password: defaultPassword,
+    confirmPassword: defaultPassword,
+  };
+}
+
 export function useCustomerAccountDialog(options: DialogOptions) {
-  const { customerId, contactEmail, action, registerGuard } = options;
+  const { customerId, contactPhone, contactEmail, birthDate, action, registerGuard } = options;
   const callbacks = useRef(options);
   useLayoutEffect(() => { callbacks.current = options; });
   const life = useRef({ active: true, ended: false });
   const lock = useRef(false);
   const controller = useRef<AbortController | null>(null);
-  const initialEmail = useRef(contactEmail || '');
-  const [fields, setFields] = useState<ProvisionCustomerAccountFields>(() => ({ ...emptyFields(), email: contactEmail || '' }));
+  const initialFields = useRef(buildInitialFields(contactPhone, contactEmail, birthDate));
+  const [fields, setFields] = useState<ProvisionCustomerAccountFields>(() => ({ ...initialFields.current }));
   const [errors, setErrors] = useState<CustomerAccountFieldErrors>({});
   const [snapshot, setSnapshot] = useState<CustomerAccountResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
-  const dirty = action === 'provision' && (fields.email !== initialEmail.current || !!fields.password || !!fields.confirmPassword);
+  const hasBirthDateDefault = Boolean(initialFields.current.password);
+  const dirty = action === 'provision' && (
+    fields.email !== initialFields.current.email
+    || fields.password !== initialFields.current.password
+    || fields.confirmPassword !== initialFields.current.confirmPassword
+  );
 
   useLayoutEffect(() => {
     life.current = { active: true, ended: false };
@@ -138,6 +161,11 @@ export function useCustomerAccountDialog(options: DialogOptions) {
     setFields((old) => ({ ...old, [key]: value }));
     setErrors((old) => ({ ...old, [key]: validate ? validateCustomerAccount({ ...fields, [key]: value })[key] : undefined }));
   };
+  const generateRandomPassword = () => {
+    const generated = generateReadablePassword(8);
+    setFields((old) => ({ ...old, password: generated, confirmPassword: generated }));
+    setErrors((old) => ({ ...old, password: undefined, confirmPassword: undefined }));
+  };
   const submit = async (): Promise<keyof ProvisionCustomerAccountFields | null> => {
     if (lock.current || loading || blocked || !snapshot || !current()) return null;
     if (action === 'provision') {
@@ -148,8 +176,9 @@ export function useCustomerAccountDialog(options: DialogOptions) {
     lock.current = true; setPending(true); setError(null); setErrors({});
     controller.current = new AbortController();
     try {
+      const normalizedIdentifier = normalizeLoginIdentifier(fields.email);
       const result = action === 'provision'
-        ? await provisionCustomerAccount(customerId, { ...fields, customerVersion: snapshot.customerVersion }, controller.current.signal, current)
+        ? await provisionCustomerAccount(customerId, { ...fields, email: normalizedIdentifier, customerVersion: snapshot.customerVersion }, controller.current.signal, current)
         : action === 'lock' ? await lockCustomerAccount(customerId, controller.current.signal, current)
           : await unlockCustomerAccount(customerId, controller.current.signal, current);
       if (current()) {
@@ -176,5 +205,5 @@ export function useCustomerAccountDialog(options: DialogOptions) {
     }
     return null;
   };
-  return { fields, errors, snapshot, loading, pending, error, blocked, change, close, reload, submit };
+  return { fields, errors, snapshot, loading, pending, error, blocked, hasBirthDateDefault, change, generateRandomPassword, close, reload, submit };
 }

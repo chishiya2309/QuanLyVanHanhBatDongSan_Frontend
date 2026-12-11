@@ -15,9 +15,9 @@ export function validateLoginForm(data: {
 }): ValidationResult {
   const errors: LoginFieldErrors = {};
 
-  // 1. Kiểm tra trường bắt buộc Tên đăng nhập
+  // 1. Kiểm tra trường bắt buộc Email hoặc Số điện thoại
   if (!data.loginName || !data.loginName.trim()) {
-    errors.loginName = 'Vui lòng nhập tên đăng nhập';
+    errors.loginName = 'Vui lòng nhập email hoặc số điện thoại';
   }
 
   // 2. Kiểm tra trường bắt buộc Mật khẩu (Giữ nguyên không trim)

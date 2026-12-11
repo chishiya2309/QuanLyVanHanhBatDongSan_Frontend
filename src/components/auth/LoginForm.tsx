@@ -35,7 +35,9 @@ export const LoginForm: FC<LoginFormProps> = ({
     successMessage,
     status,
     showPassword,
+    capsLockOn,
     handleChange,
+    handlePasswordKeyEvent,
     toggleShowPassword,
     handleSubmit,
   } = useLogin(initialLoginName, onSuccess);
@@ -109,10 +111,10 @@ export const LoginForm: FC<LoginFormProps> = ({
       )}
 
       <form className="auth-form" onSubmit={(event) => { onDismissSessionError?.(); onDismissAuthNotice?.(); void handleSubmit(event); }} noValidate>
-        {/* Tên đăng nhập */}
+        {/* Email hoặc Số điện thoại */}
         <div className={`form-field ${fieldErrors.loginName ? 'has-error' : ''}`}>
           <label className="field-label" htmlFor="loginName">
-            Tên đăng nhập <span className="required-indicator">*</span>
+            Email hoặc Số điện thoại <span className="required-indicator">*</span>
           </label>
           <div className="input-container">
             <span className="input-icon" aria-hidden="true">
@@ -136,15 +138,15 @@ export const LoginForm: FC<LoginFormProps> = ({
               name="loginName"
               type="text"
               autoComplete="username"
-              placeholder="Nhập tên đăng nhập của bạn"
+              placeholder="Nhập email hoặc số điện thoại (VD: 0901234567)"
               value={formData.loginName}
               onChange={handleFormChange}
               disabled={status === 'loading'}
               aria-invalid={!!fieldErrors.loginName}
-              aria-describedby={fieldErrors.loginName ? 'loginName-error' : undefined}
+              aria-describedby={fieldErrors.loginName ? 'loginName-error' : 'loginName-hint'}
             />
           </div>
-          {fieldErrors.loginName && (
+          {fieldErrors.loginName ? (
             <span className="field-error-message" id="loginName-error" role="alert">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <circle cx="12" cy="12" r="10" />
@@ -152,6 +154,10 @@ export const LoginForm: FC<LoginFormProps> = ({
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
               {fieldErrors.loginName}
+            </span>
+          ) : (
+            <span className="field-helper-text" id="loginName-hint">
+              Khách thuê dùng số điện thoại và mật khẩu do chủ nhà cấp (thường là ngày sinh ddmmyyyy).
             </span>
           )}
         </div>
@@ -186,9 +192,11 @@ export const LoginForm: FC<LoginFormProps> = ({
               placeholder="Nhập mật khẩu của bạn"
               value={formData.password}
               onChange={handleFormChange}
+              onKeyDown={handlePasswordKeyEvent}
+              onKeyUp={handlePasswordKeyEvent}
               disabled={status === 'loading'}
               aria-invalid={!!fieldErrors.password}
-              aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+              aria-describedby={fieldErrors.password ? 'password-error' : capsLockOn ? 'password-capslock' : undefined}
             />
             <button
               type="button"
@@ -239,6 +247,11 @@ export const LoginForm: FC<LoginFormProps> = ({
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
               {fieldErrors.password}
+            </span>
+          )}
+          {!fieldErrors.password && capsLockOn && (
+            <span className="field-helper-text" id="password-capslock" role="status">
+              Đang bật phím Caps Lock — lưu ý chữ hoa/thường.
             </span>
           )}
         </div>
