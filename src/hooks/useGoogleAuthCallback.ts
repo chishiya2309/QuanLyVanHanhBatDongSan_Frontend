@@ -4,17 +4,17 @@ import { cancelGoogleOnboarding, getGoogleOnboarding, registerWithGoogle, setGoo
 import { validateGoogleOnboarding } from '../schemas/googleOnboardingValidation';
 import type { AuthenticatedUserResponse, GoogleOnboardingContext, GoogleOnboardingErrors, GoogleOnboardingForm } from '../types/auth';
 const empty: GoogleOnboardingForm = { fullName: '', phoneNumber: '', password: '', confirmPassword: '' };
-const expiredMessage = 'Yêu cầu đăng nhập Google đã hết hạn hoặc đã được sử dụng. Vui lòng tiếp tục lại với Google';
+const expiredMessage = 'Phiên đăng nhập Google đã hết hạn. Vui lòng chọn Tiếp tục với Google để thử lại';
 function readEntry() {
   const status = new URLSearchParams(window.location.search).get('status');
   return { status, onboarding: window.location.pathname === '/auth/onboarding' || status === 'onboarding_required' };
 }
 function entryError(status: string | null) {
-  if (status === 'account_locked') return 'Tài khoản đã bị khóa';
-  if (status === 'email_not_supported') return 'Vui lòng chọn Gmail hoặc Google Workspace đã xác minh, hoặc đăng nhập bằng email và mật khẩu';
-  if (status === 'conflict') return 'Không thể liên kết tài khoản Google này. Vui lòng kiểm tra tài khoản đang sử dụng';
-  if (status === 'link_required') return 'Yêu cầu Google cũ không còn được hỗ trợ. Vui lòng tiếp tục lại với Google';
-  if (status === 'error') return 'Không thể đăng nhập bằng Google. Vui lòng thử lại sau';
+  if (status === 'account_locked') return 'Tài khoản của bạn đang bị khóa. Vui lòng liên hệ chủ nhà hoặc quản trị viên để được hỗ trợ';
+  if (status === 'email_not_supported') return 'Vui lòng chọn Gmail hoặc Google Workspace đã xác minh, hoặc đăng nhập bằng email/số điện thoại và mật khẩu';
+  if (status === 'conflict') return 'Tài khoản Google này đã được liên kết với một tài khoản khác';
+  if (status === 'link_required') return 'Phiên đăng nhập Google cũ không còn được hỗ trợ. Vui lòng chọn Tiếp tục với Google để thử lại';
+  if (status === 'error') return 'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại sau';
   return null;
 }
 export function useGoogleAuthCallback(onLoginSuccess?: (user: AuthenticatedUserResponse) => void) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { validateLoginForm } from '../schemas/loginValidation';
 import { AuthApiError, login } from '../services/authApi';
 import type {
@@ -22,6 +22,7 @@ export function useLogin(
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -63,6 +64,9 @@ export function useLogin(
   };
 
   const toggleShowPassword = () => setShowPassword((prev) => !prev);
+  const handlePasswordKeyEvent = (e: KeyboardEvent<HTMLInputElement>) => {
+    setCapsLockOn(e.getModifierState('CapsLock'));
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -113,9 +117,9 @@ export function useLogin(
         }
 
         if (err.status === 401) {
-          setGeneralError('Tên đăng nhập hoặc mật khẩu không chính xác');
+          setGeneralError(err.message || 'Email/số điện thoại hoặc mật khẩu chưa chính xác. Vui lòng kiểm tra lại');
         } else if (err.status === 403) {
-          setGeneralError(err.message || 'Tài khoản đã bị khóa');
+          setGeneralError(err.message || 'Tài khoản của bạn đang bị khóa. Vui lòng liên hệ chủ nhà hoặc quản trị viên để được hỗ trợ');
         } else if (!hasFieldErrors || err.status === 500 || err.status === 0) {
           setGeneralError(err.message || 'Đăng nhập không thành công. Vui lòng thử lại sau');
         }
@@ -134,7 +138,9 @@ export function useLogin(
     successMessage,
     status,
     showPassword,
+    capsLockOn,
     handleChange,
+    handlePasswordKeyEvent,
     toggleShowPassword,
     handleSubmit,
   };

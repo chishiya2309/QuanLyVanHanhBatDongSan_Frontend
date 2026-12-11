@@ -23,6 +23,7 @@
 .customer-account-password { display: flex; gap: var(--space-xs); align-items: stretch; }
 .customer-account-password input { flex: 1; width: 0; }
 .customer-account-password button { flex: 0 0 auto; }
+.customer-account-handover { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; margin-block-start: var(--space-sm); }
 .customer-account-confirmation { display: grid; gap: var(--space-md); padding-block: var(--space-lg); }
 .customer-account-dialog .customer-account-danger { color: var(--color-cotton); background: var(--color-error); border-color: var(--color-error); }
 .customer-account-dialog .customer-account-danger:active { background: var(--color-ink); }
