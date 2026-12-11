@@ -4,6 +4,7 @@ import type { BuildingOverview, Floor, RoomOverviewItem } from '../../types/prop
 interface BuildingOverviewMatrixProps {
   overview: BuildingOverview | null;
   loading: boolean;
+  readOnly?: boolean;
   onOpenAddFloor: () => void;
   onOpenEditFloor: (floor: Floor) => void;
   onOpenAddRoom: (floorId?: string) => void;
@@ -13,6 +14,7 @@ interface BuildingOverviewMatrixProps {
 export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
   overview,
   loading,
+  readOnly = false,
   onOpenAddFloor,
   onOpenEditFloor,
   onOpenAddRoom,
@@ -26,10 +28,16 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
     return (
       <div className="prop-empty">
         <h3>Tòa nhà chưa có tầng nào</h3>
-        <p>Bắt đầu xây dựng sơ đồ mặt bằng bằng cách thêm tầng đầu tiên cho tòa nhà này.</p>
-        <button type="button" className="prop-btn prop-btn--primary" onClick={onOpenAddFloor}>
-          + Thêm tầng đầu tiên
-        </button>
+        <p>
+          {readOnly
+            ? 'Tòa nhà đang ngừng hoạt động nên không thể thêm tầng hoặc khai báo phòng mới.'
+            : 'Bắt đầu xây dựng sơ đồ mặt bằng bằng cách thêm tầng đầu tiên cho tòa nhà này.'}
+        </p>
+        {!readOnly && (
+          <button type="button" className="prop-btn prop-btn--primary" onClick={onOpenAddFloor}>
+            + Thêm tầng đầu tiên
+          </button>
+        )}
       </div>
     );
   }
@@ -82,6 +90,8 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
                   type="button"
                   className="prop-btn prop-btn--sm prop-btn--outline"
                   onClick={() => onOpenEditFloor(floorObj)}
+                  disabled={readOnly}
+                  title={readOnly ? 'Tòa nhà đang ngừng hoạt động' : undefined}
                 >
                   Sửa tầng
                 </button>
@@ -89,6 +99,8 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
                   type="button"
                   className="prop-btn prop-btn--sm prop-btn--primary"
                   onClick={() => onOpenAddRoom(floor.floorId)}
+                  disabled={readOnly}
+                  title={readOnly ? 'Tòa nhà đang ngừng hoạt động' : undefined}
                 >
                   + Thêm phòng
                 </button>

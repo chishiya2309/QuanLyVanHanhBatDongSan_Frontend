@@ -331,6 +331,9 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         }
         setFloorModalError(err.message);
         setFloorModalFieldErrors(err.fieldErrors);
+        if (err.status === 404) {
+          void getBuildings().then(setBuildings).catch(() => undefined);
+        }
       } else {
         setFloorModalError('Lỗi khi lưu thông tin tầng. Vui lòng thử lại sau');
       }
@@ -403,6 +406,9 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         }
         setModalError(err.message);
         setModalFieldErrors(err.fieldErrors);
+        if (err.status === 404) {
+          void getBuildings().then(setBuildings).catch(() => undefined);
+        }
       } else {
         setModalError('Lỗi khi lưu phòng. Vui lòng thử lại sau');
       }
@@ -412,6 +418,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   };
 
   const selectedBuildingObj = buildings.find((b) => b.id === selectedBuildingId);
+  const isBuildingInactive = Boolean(selectedBuildingObj && !selectedBuildingObj.active);
 
   return (
     <section className="rooms-page" aria-labelledby="rooms-title">
@@ -422,7 +429,13 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-sm)' }}>
           {selectedBuildingId && (
-            <button type="button" className="prop-btn prop-btn--outline" onClick={handleOpenAddFloor}>
+            <button
+              type="button"
+              className="prop-btn prop-btn--outline"
+              onClick={handleOpenAddFloor}
+              disabled={isBuildingInactive}
+              title={isBuildingInactive ? 'Tòa nhà đang ngừng hoạt động' : undefined}
+            >
               + Thêm tầng
             </button>
           )}
@@ -430,7 +443,8 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
             type="button"
             className="prop-btn prop-btn--primary"
             onClick={() => handleOpenAddRoom()}
-            disabled={!selectedBuildingId}
+            disabled={!selectedBuildingId || isBuildingInactive}
+            title={isBuildingInactive ? 'Tòa nhà đang ngừng hoạt động' : undefined}
           >
             + Khai báo phòng
           </button>
@@ -453,7 +467,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
               >
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name} ({b.areaName})
+                    {b.name} ({b.areaName}){!b.active ? ' — Ngừng hoạt động' : ''}
                   </option>
                 ))}
               </select>
@@ -482,11 +496,18 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       {/* Floating Toast Notification */}
       <PropertyToast notice={banner} onDismiss={handleDismissBanner} />
 
+      {viewMode === 'matrix' && isBuildingInactive && (
+        <div className="prop-banner prop-banner--error" role="status" style={{ marginBottom: 'var(--space-md)' }}>
+          <span>Tòa nhà đang ngừng hoạt động — bạn chỉ có thể xem sơ đồ hiện có, không thể thêm tầng hoặc khai báo phòng mới.</span>
+        </div>
+      )}
+
       {/* VIEW 1: SƠ ĐỒ MA TRẬN TẦNG (UC15 Luồng A) */}
       {viewMode === 'matrix' && (
         <BuildingOverviewMatrix
           overview={overview}
           loading={overviewLoading}
+          readOnly={isBuildingInactive}
           onOpenAddFloor={handleOpenAddFloor}
           onOpenEditFloor={handleOpenEditFloor}
           onOpenAddRoom={handleOpenAddRoom}
