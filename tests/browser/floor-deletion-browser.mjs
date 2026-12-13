@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import { existsSync } from 'node:fs';
+
+const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(path => path && existsSync(path));
+const browser = await puppeteer.launch({ executablePath, headless: true });
+const url = (process.env.UC13_URL || 'http://127.0.0.1:5178') + '/tests/fixtures/floor-deletion-preview.html';
+const errors = [];
+async function layout(page) {
+  const fits = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('dialog[open], .floor-actions, .prop-dialog-body')]
+    .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => [el.className, el.scrollWidth, el.clientWidth]));
+  assert.deepEqual(fits, [], 'Horizontal overflow at ' + page.viewport().width + JSON.stringify(fits));
+}
+const save = 'dialog[open] button[type=submit]';
+async function remove(page, level) {
+  await page.bringToFront();
+  await page.click('[aria-label="Thao tác khác cho Tầng ' + level + '"]');
+  await page.click('.floor-more-panel button');
+  await page.waitForSelector('#floor-delete-title');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Hủy');
+  await layout(page);
+  await page.click('dialog .prop-btn--danger');
+  await page.waitForSelector('#floor-delete-title', { hidden: true });
+}
+try {
+  const [a,b] = await Promise.all([browser.newPage(), browser.newPage()]);
+  for (const page of [a,b]) {
+    page.on('pageerror', err => errors.push(err.message));
+    page.setDefaultNavigationTimeout(45000);
+    page.setDefaultTimeout(12000);
+  }
+  for (const width of [390,768,1366,1440]) {
+    for (const page of [a,b]) {
+      await page.setViewport({ width, height: 850 });
+      await page.goto(url, {waitUntil:'domcontentloaded'});
+      if (page === a) {
+        await page.evaluate(() => { localStorage.removeItem('uc13-floors'); sessionStorage.clear(); });
+        await page.reload();
+      }
+      await page.waitForSelector('.floor-more');
+      await layout(page);
+    }
+    await a.bringToFront();
+    await a.click('.floor-section:last-child .floor-actions .prop-btn--primary');
+    await a.waitForSelector('#room-floor');
+    assert.equal(await a.$eval('#room-floor', el => el.value), 'f4');
+    for (const [id, value] of Object.entries({code:'P401',name:'Phòng 401',area:'22',rent:'4000000',deposit:'4000000'})) {
+      await a.click('#room-' + id, {clickCount:3});
+      await a.keyboard.down('Control');
+      await a.keyboard.press('a');
+      await a.keyboard.up('Control');
+      await a.keyboard.press('Backspace');
+      await a.type('#room-' + id, value);
+    }
+    await remove(b,4);
+    if (width === 390) await remove(b,1);
+    await a.bringToFront();
+    if (width === 768) await a.evaluate(() => sessionStorage.setItem('uc13-offline','1'));
+    await a.click(save);
+    if (width === 768) {
+      await a.waitForFunction(() => document.body.innerText.includes('Không tải được danh sách tầng'));
+      await a.evaluate(() => sessionStorage.removeItem('uc13-offline'));
+      await a.click('#room-floor-error + button');
+    }
+    await a.waitForFunction(() => document.querySelector('#room-floor-error')?.textContent.includes('Tầng được chọn không hợp lệ')
+      && !document.querySelector('#room-floor-error').textContent.includes('Đang tải'));
+    assert.equal(await a.$eval(save, el => el.disabled), true);
+    assert.equal(await a.evaluate(() => sessionStorage.getItem('uc13-saves')), null);
+    await layout(a);
+    if (width === 390) {
+      await a.click('.prop-link-action');
+      await a.waitForSelector('#floor-name');
+      await a.type('#floor-name','Tầng 4');
+      await a.click('#floor-level', {clickCount:3});
+      await a.keyboard.down('Control');
+      await a.keyboard.press('a');
+      await a.keyboard.up('Control');
+      await a.keyboard.press('Backspace');
+      await a.type('#floor-level','4');
+      await a.click('dialog:has(#floor-name) button[type=submit]');
+      await a.waitForFunction(() => document.querySelector('#room-floor')?.value === 'new');
+    } else {
+      assert.equal(await a.$eval('#room-floor', el => el.value), '');
+      assert.equal(await a.evaluate(() => document.activeElement.id), 'room-floor');
+      assert.equal(await a.$('#room-floor option[value=f4]'), null);
+      await a.select('#room-floor','f1');
+    }
+    assert.equal(await a.$('#room-floor-error'), null);
+    await a.click(save);
+    await a.waitForSelector('#room-code', {hidden:true});
+    assert.deepEqual(await a.evaluate(() => JSON.parse(sessionStorage.getItem('uc13-saves'))),
+      [{floorId:width === 390 ? 'new' : 'f1',code:'P401',name:'Phòng 401',area:22,defaultRent:4000000,defaultDeposit:4000000}]);
+    console.log('PASS UC13_EXC_009',width);
+  }
+  assert.deepEqual(errors,[]);
+} catch (err) {
+  for (const page of await browser.pages()) console.log((await page.evaluate(() => document.body.innerText)).slice(-450));
+  console.log(errors);
+  throw err;
+} finally { await browser.close(); }

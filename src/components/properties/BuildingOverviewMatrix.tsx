@@ -1,12 +1,41 @@
 import React from 'react';
 import type { BuildingOverview, Floor, RoomOverviewItem } from '../../types/properties';
 
+function FloorActions({ floor, onDelete }: { floor: Floor; onDelete: (floor: Floor) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  return (
+    <div className="floor-more" onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }}>
+      <button ref={trigger} type="button" className="prop-btn prop-btn--sm prop-btn--outline"
+        aria-label={'Thao tác khác cho ' + floor.name} aria-expanded={open}
+        onClick={() => setOpen(!open)}>⋯</button>
+      {open && <div className="floor-more-panel">
+        {floor.roomCount > 0
+          ? <span role="status">Không thể xóa tầng vì tầng này có {floor.roomCount} phòng.</span>
+          : <button type="button" className="prop-btn prop-btn--danger" onClick={() => {
+            setOpen(false);
+            trigger.current?.focus();
+            onDelete(floor);
+          }}>Xóa tầng</button>}
+      </div>}
+    </div>
+  );
+}
+
 interface BuildingOverviewMatrixProps {
   overview: BuildingOverview | null;
   loading: boolean;
   readOnly?: boolean;
   onOpenAddFloor: () => void;
   onOpenEditFloor: (floor: Floor) => void;
+  onDeleteFloor: (floor: Floor) => void;
   onOpenAddRoom: (floorId?: string) => void;
   onSelectRoom: (roomId: string, action: 'detail' | 'history' | 'edit') => void;
 }
@@ -17,6 +46,7 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
   readOnly = false,
   onOpenAddFloor,
   onOpenEditFloor,
+  onDeleteFloor,
   onOpenAddRoom,
   onSelectRoom,
 }) => {
@@ -95,6 +125,7 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
                 >
                   Sửa tầng
                 </button>
+                {!readOnly && <FloorActions floor={floorObj} onDelete={onDeleteFloor} />}
                 <button
                   type="button"
                   className="prop-btn prop-btn--sm prop-btn--primary"

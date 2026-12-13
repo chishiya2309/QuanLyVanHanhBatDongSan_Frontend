@@ -213,3 +213,66 @@ describe('property requests follow the current page and drawer', () => {
     expect(screen.getByText('P202', { selector: 'strong' })).toBeTruthy();
   });
 });
+
+describe('UC13 floor actions', () => {
+  function showMatrix(outcome: 'conflict' | 'missing' | 'inactive') {
+    let changed = false;
+    const writes: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.endsWith('/csrf')) return ok({ headerName: 'X-CSRF', token: 'test' });
+      if (path.endsWith('/buildings')) return ok([{ ...building, active: outcome !== 'inactive' }]);
+      if (path.endsWith('/floors/f1')) {
+        changed = true;
+        writes.push(String(init?.method));
+        return outcome === 'missing'
+          ? Response.json({ message: 'Tầng được chọn không hợp lệ', fieldErrors: { floorId: 'Tầng được chọn không hợp lệ' } }, { status: 404 })
+          : Response.json({ message: 'Không thể xóa tầng vì tầng này có 1 phòng.' }, { status: 409 });
+      }
+      const removed = changed && outcome === 'missing';
+      if (path.endsWith('/floors')) return ok(removed ? [] : [floor]);
+      if (path.endsWith('/overview')) return ok({
+        buildingId: building.id, buildingName: building.name, address: '',
+        floors: removed ? [] : [{ floorId: floor.id, floorName: floor.name, floorLevel: 0,
+          rooms: changed ? [{ id: 'r1', name: 'Phòng 401', code: 'P401', status: 'VACANT' }] : [] }],
+      });
+      return ok([]);
+    }));
+    render(<RoomsPage route={{ view: 'matrix', buildingId: building.id }} onNavigate={vi.fn()} onSessionExpired={vi.fn()} />);
+    return writes;
+  }
+
+  it('cancels safely, then handles a new room added before confirmation', async () => {
+    const writes = showMatrix('conflict');
+    const open = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: /Thao tác khác cho/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa tầng' }));
+    };
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(writes).toEqual([]);
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa tầng' }));
+    await screen.findByText('P401', { selector: '.room-card-code' });
+    expect(writes).toEqual(['DELETE']);
+    fireEvent.click(screen.getByRole('button', { name: /Thao tác khác cho/ }));
+    expect(screen.queryByRole('button', { name: 'Xóa tầng' })).toBeNull();
+    expect(screen.getAllByText(/Không thể xóa tầng vì tầng này có 1 phòng/).length).toBeGreaterThan(0);
+  });
+
+  it('closes a stale floor editor and refreshes the matrix', async () => {
+    const writes = showMatrix('missing');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa tầng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await screen.findByText('Tòa nhà chưa có tầng nào');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(writes).toEqual(['PUT']);
+  });
+
+  it('does not offer deletion in a read-only building', async () => {
+    showMatrix('inactive');
+    await screen.findByText(/bạn chỉ có thể xem sơ đồ hiện có/);
+    await screen.findByRole('button', { name: 'Sửa tầng' });
+    expect(screen.queryByRole('button', { name: /Thao tác khác cho/ })).toBeNull();
+  });
+});
