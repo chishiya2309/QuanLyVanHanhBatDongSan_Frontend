@@ -35,14 +35,41 @@ describe('property forms preserve drafts and reset between editing sessions', ()
   it('keeps floor level zero and resets the floor form when reopened or switched to create', () => {
     const props = { ...formProps(), buildingId: building.id, floor };
     const view = render(<FloorModal {...props} />);
-    expect(value('Cấp tầng (Level số nguyên) (*)')).toBe('0');
+    expect(value('Cấp tầng (*)')).toBe('0');
     change('Tên tầng (*)', 'Bản nháp');
     view.rerender(<FloorModal {...props} isOpen={false} />);
     view.rerender(<FloorModal {...props} />);
     expect(value('Tên tầng (*)')).toBe(floor.name);
     view.rerender(<FloorModal {...props} floor={null} />);
     expect(value('Tên tầng (*)')).toBe('');
-    expect(value('Cấp tầng (Level số nguyên) (*)')).toBe('1');
+    expect(value('Cấp tầng (*)')).toBe('1');
+  });
+
+  it.each([null, floor])('rejects invalid levels before submit for %o', (current) => {
+    const props = { ...formProps(), buildingId: building.id, floor: current };
+    render(<FloorModal {...props} />);
+    const level = screen.getByLabelText('Cấp tầng (*)');
+    const submit = screen.getByRole('button', { name: current ? 'Lưu thay đổi' : 'Thêm tầng' }) as HTMLButtonElement;
+    change('Tên tầng (*)', '   ');
+    expect(submit.disabled).toBe(true);
+    change('Tên tầng (*)', ' Tầng 2 ');
+    for (const raw of ['2.5', '-1.5', '2,5', 'hai', '2a', '1e3', '2.0', '2147483648', '-2147483649', '', '-']) {
+      change('Cấp tầng (*)', raw);
+      if (raw === '-') expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.blur(level);
+      expect(value('Cấp tầng (*)')).toBe(raw);
+      expect(submit.disabled).toBe(true);
+      expect(screen.getByRole('alert').textContent).toBe(!raw ? 'Vui lòng nhập cấp tầng.'
+        : raw.includes('21474836') ? 'Cấp tầng ngoài phạm vi cho phép.' : 'Cấp tầng phải là số nguyên.');
+      fireEvent.submit(submit.form!);
+    }
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    for (const raw of ['-2', '-1', '0', '01', ' 2 ', '2147483647', '-2147483648']) {
+      change('Cấp tầng (*)', raw);
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(submit);
+      expect(props.onSubmit).toHaveBeenLastCalledWith({ name: 'Tầng 2', level: Number(raw) });
+    }
   });
 
   it('selects areas arriving asynchronously without erasing a new building draft', () => {

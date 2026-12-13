@@ -644,6 +644,12 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           setFloorModalError(null);
           setFloorModalFieldErrors({});
         }}
+        onFieldChange={(field) => {
+          setFloorModalError(null);
+          if (floorModalFieldErrors[field]) {
+            setFloorModalFieldErrors(({ [field]: _removed, ...remaining }) => remaining);
+          }
+        }}
         onSubmit={handleSubmitFloor}
       />
 

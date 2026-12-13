@@ -42,6 +42,32 @@ try {
       await layout(page);
     }
     await a.bringToFront();
+    await a.evaluate(() => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === '+ Thêm tầng').click());
+    await a.waitForSelector('#floor-level');
+    await a.type('#floor-name', 'Tầng 2.5');
+    const replaceLevel = async (raw) => {
+      await a.focus('#floor-level');
+      await a.keyboard.down('Control');
+      await a.keyboard.press('a');
+      await a.keyboard.up('Control');
+      await a.keyboard.sendCharacter(raw);
+    };
+    await replaceLevel('2.5');
+    assert.equal(await a.$eval('#floor-level-error', el => el.textContent), 'Cấp tầng phải là số nguyên.');
+    assert.equal(await a.$eval(save, el => el.disabled), true);
+    await a.keyboard.press('Enter');
+    assert.equal(await a.evaluate(() => sessionStorage.getItem('uc13-floor-request')), null);
+    await layout(a);
+    await replaceLevel('01');
+    await a.keyboard.press('Enter');
+    await a.waitForFunction(() => document.querySelector('#floor-level-error')?.textContent.includes('đã tồn tại'));
+    assert.equal(await a.$$eval('dialog [role=alert]', els => els.length), 1);
+    assert.equal(await a.$eval('#floor-name', el => el.value), 'Tầng 2.5');
+    await replaceLevel('-1');
+    assert.equal(await a.$('#floor-level-error'), null);
+    assert.equal(await a.$eval(save, el => el.disabled), false);
+    await a.keyboard.press('Escape');
+    await a.waitForSelector('#floor-level', {hidden:true});
     await a.click('.floor-section:last-child .floor-actions .prop-btn--primary');
     await a.waitForSelector('#room-floor');
     assert.equal(await a.$eval('#room-floor', el => el.value), 'f4');
