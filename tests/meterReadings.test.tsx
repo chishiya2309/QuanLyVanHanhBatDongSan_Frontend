@@ -33,6 +33,14 @@ async function fillBatch() {
   await type(input(initialItem, 'start'), '0'); await confirmInitial(); await type(input(initialItem), '0'); await type(input(inheritedItem), '120.5');
 }
 describe('UC37 frontend flows', () => {
+  it('keeps both meters actionable when arriving from an invoice service', async () => {
+    mount('full', { ...fixtureRoute, periodIds: [initialItem.periodId], roomServiceId: initialItem.roomServiceId });
+    const source = await screen.findByText('Dịch vụ từ hóa đơn');
+    expect(source.closest('tr')?.textContent).toContain('Điện');
+    expect(screen.getByText('Nước (m³)').closest('tr')?.textContent).toContain('Ghi chỉ số');
+    expect(screen.getAllByRole('button', { name: 'Ghi chỉ số' })).toHaveLength(2);
+  });
+
   it('opens without auto-choosing periods and searches only existing periods', async () => {
     const { writes } = mount('full', { ...fixtureRoute, fromDate: '', toDate: '', periodIds: [] });
     await screen.findByRole('button', { name: 'Tìm kỳ đã có' });

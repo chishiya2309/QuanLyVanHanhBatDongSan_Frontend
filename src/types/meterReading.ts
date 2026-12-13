@@ -38,7 +38,7 @@ export interface MeterDraft {
 }
 export const meterKey = (item: { periodId: string; roomServiceId: string }) => item.periodId + ':' + item.roomServiceId;
 export const meterMessages = {
-  empty: 'Không có dữ liệu cần ghi chỉ số trong phạm vi đã chọn',
+  empty: 'Không có dữ liệu cần ghi chỉ số trong phạm vi đã chọn. Hãy kiểm tra lại kỳ và thời gian áp dụng dịch vụ đo đếm của phòng.',
   readFailure: 'Không thể tải dữ liệu chỉ số. Vui lòng thử lại.',
   sessionInvalid: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
   forbidden: 'Bạn không có quyền truy cập chức năng hoặc phạm vi này.',
