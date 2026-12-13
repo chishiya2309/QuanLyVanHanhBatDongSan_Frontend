@@ -9,6 +9,9 @@ interface RoomModalProps {
   buildingName?: string;
   floors: Floor[];
   defaultFloorId?: string;
+  onRetryFloors?: () => void;
+  onSelectFloor?: () => void;
+  buildingUnavailable?: boolean;
   roomDetail: RoomDetail | null; // null = create mode
   isPending: boolean;
   error: string | null;
@@ -33,6 +36,9 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   buildingName,
   floors,
   defaultFloorId,
+  onRetryFloors,
+  onSelectFloor,
+  buildingUnavailable,
   roomDetail,
   isPending,
   error,
@@ -48,7 +54,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   const [prevDefaultFloorId, setPrevDefaultFloorId] = useState<string | undefined>(defaultFloorId);
   if (defaultFloorId !== prevDefaultFloorId) {
     setPrevDefaultFloorId(defaultFloorId);
-    if (!roomDetail && defaultFloorId) {
+    if (!roomDetail && defaultFloorId !== undefined) {
       setFloorId(defaultFloorId);
     }
   }
@@ -65,10 +71,19 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
     : null;
   const selectedFloorObj = roomDetail
     ? floors.find((floor) => floor.id === roomDetail.floorId) ?? fallbackEditFloor
-    : selectedFloorId === ''
-      ? null
-      : floors.find((floor) => floor.id === selectedFloorId) ?? floors[0] ?? null;
+    : selectedFloorId === null
+      ? floors[0] ?? null
+      : floors.find((floor) => floor.id === selectedFloorId) ?? null;
   const floorId = selectedFloorObj?.id ?? '';
+  const floorControl = React.useRef<HTMLSelectElement>(null);
+  const addFloor = React.useRef<HTMLButtonElement>(null);
+  const retry = React.useRef<HTMLButtonElement>(null);
+  const floorBlocked = buildingUnavailable || Boolean(onRetryFloors);
+  React.useEffect(() => {
+    if (fieldErrors.floorId && !isPending && !roomDetail) {
+      (retry.current ?? floorControl.current ?? addFloor.current)?.focus();
+    }
+  }, [fieldErrors.floorId, isPending, roomDetail]);
   const floorOptions =
     roomDetail && selectedFloorObj && !floors.some((floor) => floor.id === selectedFloorObj.id)
       ? [selectedFloorObj, ...floors]
@@ -121,7 +136,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       onSubmit(input);
     } else {
       // Create mode
-      if (!floorId || !code.trim() || !name.trim() || area === '') return;
+      if (isPending || floorBlocked || !floorId || !code.trim() || !name.trim() || area === '') return;
       onSubmit({
         floorId,
         code: code.trim(),
@@ -173,7 +188,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                       type="button"
                       className="prop-link-action prop-link-action--muted"
                       onClick={() => onOpenEditFloor(selectedFloorObj)}
-                      disabled={isPending}
+                      disabled={isPending || floorBlocked}
                     >
                       Sửa tầng
                     </button>
@@ -182,26 +197,33 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                     <button
                       type="button"
                       className="prop-link-action"
+                      ref={addFloor}
                       onClick={onOpenAddFloor}
-                      disabled={isPending}
+                      disabled={isPending || floorBlocked}
                     >
                       + Thêm tầng mới
                     </button>
                   )}
                 </div>
               </div>
-              {!roomDetail && floorOptions.length === 0 ? (
+              {!roomDetail && floorOptions.length === 0 && !onRetryFloors ? (
                 <div className="prop-banner prop-banner--warn">
                   <p>Tòa nhà chưa có tầng nào. Vui lòng thêm tầng trước khi khai báo phòng.</p>
                 </div>
               ) : (
                 <select
                   id="room-floor"
+                  ref={floorControl}
+                  aria-invalid={Boolean(fieldErrors.floorId)}
+                  aria-describedby={fieldErrors.floorId ? 'room-floor-error' : undefined}
                   className="prop-select"
                   value={floorId}
-                  onChange={(e) => setFloorId(e.target.value)}
+                  onChange={(e) => {
+                    setFloorId(e.target.value);
+                    if (e.target.value) onSelectFloor?.();
+                  }}
                   required={!roomDetail}
-                  disabled={isPending || Boolean(roomDetail)}
+                  disabled={isPending || floorBlocked || Boolean(roomDetail)}
                 >
                   {!roomDetail && <option value="">-- Chọn tầng --</option>}
                   {floorOptions.map((f) => (
@@ -211,7 +233,9 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                   ))}
                 </select>
               )}
-              {fieldErrors.floorId && <p className="prop-field-error">{fieldErrors.floorId}</p>}
+              {fieldErrors.floorId && <p id="room-floor-error" role="alert" className="prop-field-error">{fieldErrors.floorId}</p>}
+              {onRetryFloors && <button ref={retry} type="button" className="prop-btn" disabled={isPending}
+                onClick={onRetryFloors}>Thử lại</button>}
             </div>
 
             {/* Room Code */}
@@ -269,7 +293,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
               {fieldErrors.area && <p className="prop-field-error">{fieldErrors.area}</p>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
+            <div className="room-default-prices">
               {/* Default Rent */}
               <div className="prop-field">
                 <label htmlFor="room-rent">Giá thuê mặc định (VNĐ/tháng) (*)</label>
@@ -321,7 +345,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
             <button
               type="submit"
               className="prop-btn prop-btn--primary"
-              disabled={isPending || (!roomDetail && (!floorId || !code.trim() || !name.trim() || area === ''))}
+              disabled={isPending || floorBlocked || (!roomDetail && (!floorId || !code.trim() || !name.trim() || area === ''))}
             >
               {isPending ? 'Đang lưu...' : roomDetail ? 'Lưu thay đổi' : 'Khai báo phòng'}
             </button>

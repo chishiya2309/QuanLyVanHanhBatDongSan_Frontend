@@ -451,7 +451,41 @@
   border: 1px solid var(--color-rule);
 }
 
+.floor-header-title, .floor-header-title h3, .floor-delete-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-default-prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--space-md);
+}
+
+.room-default-prices .prop-field, .prop-dialog .prop-field { min-width: 0; }
+.prop-dialog .prop-field-header, .prop-dialog .prop-field-actions { flex-wrap: wrap; }
+.prop-dialog .prop-field-error { overflow-wrap: anywhere; }
+
+.floor-more { position: relative; }
+.floor-more-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: max-content;
+  max-width: min(210px, 55vw);
+  padding: var(--space-xs);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
 .floor-actions {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--space-xs);

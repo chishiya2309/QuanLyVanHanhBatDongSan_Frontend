@@ -105,7 +105,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return handleResponse<T>(response);
 }
 
-async function mutate<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', body?: unknown): Promise<T> {
+async function mutate<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): Promise<T> {
   let headerName: string;
   let token: string;
 
@@ -202,6 +202,10 @@ export async function getFloors(buildingId: string): Promise<Floor[]> {
 
 export async function createFloor(buildingId: string, input: CreateFloorInput): Promise<Floor> {
   return mutate<Floor>(`/buildings/${encodeURIComponent(buildingId)}/floors`, 'POST', input);
+}
+
+export async function deleteFloor(buildingId: string, floorId: string): Promise<void> {
+  return mutate<void>('/buildings/' + encodeURIComponent(buildingId) + '/floors/' + encodeURIComponent(floorId), 'DELETE');
 }
 
 export async function updateFloor(buildingId: string, floorId: string, input: UpdateFloorInput): Promise<Floor> {
