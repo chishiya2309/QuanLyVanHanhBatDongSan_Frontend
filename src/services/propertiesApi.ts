@@ -1,4 +1,5 @@
 import { AuthApiError, clearCsrfCache, getCsrfToken } from './authApi';
+import { connectionMessage, connectionMessages, isOffline, isRequestTimeout } from './connectionErrors';
 import { authenticatedFetch } from './sessionClient';
 import type {
   Area,
@@ -25,12 +26,15 @@ const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/,
 
 export class PropertyApiError extends Error {
   status: number;
+  readonly outcomeUnknown: boolean;
   fieldErrors: Record<string, string>;
 
-  constructor(status: number, message: string, fieldErrors: Record<string, string> = {}) {
+  constructor(status: number, message: string, fieldErrors: Record<string, string> = {},
+              outcomeUnknown = false) {
     super(message);
     this.name = 'PropertyApiError';
     this.status = status;
+    this.outcomeUnknown = outcomeUnknown;
     this.fieldErrors = fieldErrors;
   }
 }
@@ -62,8 +66,11 @@ async function handleResponse<T>(response: Response): Promise<T> {
 
     if (status === 401) {
       message = 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại';
-    } else if (status === 403 && message.includes('CSRF')) {
+    } else if (status === 403 && /csrf/i.test(message)) {
       clearCsrfCache();
+      throw new PropertyApiError(status, connectionMessages.verification);
+    } else if (status === 502 || status === 503 || status === 504) {
+      throw new PropertyApiError(status, connectionMessages.unavailable);
     }
 
     throw new PropertyApiError(status, message, fieldErrors);
@@ -81,6 +88,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     response = await authenticatedFetch(
       `${API_BASE_URL}${path}`,
       {
+        signal: AbortSignal.timeout(30000),
         ...options,
         credentials: 'include',
         cache: 'no-store',
@@ -91,7 +99,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       },
       { trackNavigation: false }
     );
+    return await handleResponse<T>(response);
   } catch (error) {
+    if (error instanceof PropertyApiError) throw error;
     if (error instanceof AuthApiError) {
       throw new PropertyApiError(
         error.status,
@@ -100,17 +110,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
           : error.message
       );
     }
+    if (error instanceof TypeError || isRequestTimeout(error)) {
+      const writing = Boolean(options.method && options.method !== 'GET');
+      throw new PropertyApiError(0, writing ? connectionMessages.unconfirmed : connectionMessage(), {}, writing);
+    }
     throw error;
   }
-  return handleResponse<T>(response);
 }
 
 async function mutate<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): Promise<T> {
+  if (isOffline()) throw new PropertyApiError(0, connectionMessages.offline);
   let headerName: string;
   let token: string;
 
   try {
-    const csrf = await getCsrfToken();
+    const csrf = await getCsrfToken(AbortSignal.timeout(15000));
     headerName = csrf.headerName;
     token = csrf.token;
   } catch (error) {
@@ -118,7 +132,12 @@ async function mutate<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELET
       throw new PropertyApiError(401, 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại');
     }
     clearCsrfCache();
-    throw new PropertyApiError(0, 'Không thể xác thực bảo mật CSRF. Vui lòng thử lại sau');
+    const status = error instanceof AuthApiError ? error.status : 0;
+    if (isOffline() || isRequestTimeout(error) || (error instanceof AuthApiError && error.code === 'NETWORK_ERROR')) {
+      throw new PropertyApiError(0, connectionMessage());
+    }
+    if (status >= 500) throw new PropertyApiError(503, connectionMessages.unavailable);
+    throw new PropertyApiError(status, connectionMessages.verification);
   }
 
   const headers: Record<string, string> = {
@@ -200,8 +219,26 @@ export async function getFloors(buildingId: string): Promise<Floor[]> {
   return request<Floor[]>(`/buildings/${encodeURIComponent(buildingId)}/floors`);
 }
 
+async function saveFloor(path: string, method: 'POST' | 'PUT', input: CreateFloorInput): Promise<Floor> {
+  try {
+    const saved = await mutate<Floor>(path, method, input);
+    if (!saved?.id) throw new PropertyApiError(0, connectionMessages.unconfirmed, {}, true);
+    return saved;
+  } catch (error) {
+    if (error instanceof PropertyApiError && error.status === 500) {
+      throw new PropertyApiError(500, method === 'POST'
+        ? 'Thêm tầng không thành công. Vui lòng thử lại sau'
+        : 'Cập nhật tầng không thành công. Vui lòng thử lại sau');
+    }
+    if (error instanceof PropertyApiError && [502, 504].includes(error.status)) {
+      throw new PropertyApiError(error.status, connectionMessages.unavailable, {}, true);
+    }
+    throw error;
+  }
+}
+
 export async function createFloor(buildingId: string, input: CreateFloorInput): Promise<Floor> {
-  return mutate<Floor>(`/buildings/${encodeURIComponent(buildingId)}/floors`, 'POST', input);
+  return saveFloor(`/buildings/${encodeURIComponent(buildingId)}/floors`, 'POST', input);
 }
 
 export async function deleteFloor(buildingId: string, floorId: string): Promise<void> {
@@ -209,7 +246,7 @@ export async function deleteFloor(buildingId: string, floorId: string): Promise<
 }
 
 export async function updateFloor(buildingId: string, floorId: string, input: UpdateFloorInput): Promise<Floor> {
-  return mutate<Floor>(`/buildings/${encodeURIComponent(buildingId)}/floors/${encodeURIComponent(floorId)}`, 'PUT', input);
+  return saveFloor(`/buildings/${encodeURIComponent(buildingId)}/floors/${encodeURIComponent(floorId)}`, 'PUT', input);
 }
 
 // ==========================================

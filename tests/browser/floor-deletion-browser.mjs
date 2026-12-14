@@ -52,6 +52,15 @@ try {
       await a.keyboard.up('Control');
       await a.keyboard.sendCharacter(raw);
     };
+    await replaceLevel('36');
+    await a.setOfflineMode(true);
+    await a.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('Bạn đang mất kết nối Internet'));
+    assert.equal(await a.$eval(save, el => el.disabled), true);
+    assert.equal(await a.$eval('#floor-level', el => el.value), '36');
+    await layout(a);
+    await a.setOfflineMode(false);
+    await a.waitForFunction(() => document.querySelector('dialog')?.innerText.includes('Đã kết nối Internet'));
+    assert.equal(await a.evaluate(() => sessionStorage.getItem('uc13-floor-request')), null);
     await replaceLevel('2.5');
     assert.equal(await a.$eval('#floor-level-error', el => el.textContent), 'Cấp tầng phải là số nguyên.');
     assert.equal(await a.$eval(save, el => el.disabled), true);
@@ -104,6 +113,11 @@ try {
       await a.keyboard.up('Control');
       await a.keyboard.press('Backspace');
       await a.type('#floor-level','4');
+      await a.setOfflineMode(true);
+      await a.waitForSelector('dialog:has(#floor-name) .prop-banner--warn');
+      assert.equal(await a.$eval('#room-code', el => el.value), 'P401');
+      await a.setOfflineMode(false);
+      await a.waitForSelector('dialog:has(#floor-name) button[type=submit]:enabled');
       await a.click('dialog:has(#floor-name) button[type=submit]');
       await a.waitForFunction(() => document.querySelector('#room-floor')?.value === 'new');
     } else {
