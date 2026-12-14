@@ -25,6 +25,6 @@ export async function getCsrfToken(signal?: AbortSignal): Promise<CsrfToken> {
     return data;
   } catch (error) {
     if (signal?.aborted || error instanceof AuthApiError) throw error;
-    throw new AuthApiError(0, 'Lỗi kết nối mạng khi lấy CSRF token');
+    throw new AuthApiError(0, 'Lỗi kết nối mạng khi lấy CSRF token', undefined, 'NETWORK_ERROR');
   }
 }

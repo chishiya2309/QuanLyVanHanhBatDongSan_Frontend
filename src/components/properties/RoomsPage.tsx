@@ -98,6 +98,11 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   const [deletePending, setDeletePending] = useState(false);
   const [floorRetry, setFloorRetry] = useState(false);
   const [buildingUnavailable, setBuildingUnavailable] = useState(false);
+  const [floorRecovery, setFloorRecovery] = useState<
+    | { state: 'check'; input: CreateFloorInput }
+    | { state: 'matched'; floor: Floor }
+    | { state: 'blocked' | 'retry' }
+  >();
   const [floorModalOpen, setFloorModalOpen] = useState(false);
   const [selectedFloor, setSelectedFloor] = useState<Floor | null>(null);
   const [floorModalPending, setFloorModalPending] = useState(false);
@@ -150,52 +155,47 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   }, [onSessionExpired, selectedBuildingId, setBanner]);
 
   // An initial request may still be in flight when another tab changes the floor list.
-  const floorRequest = useRef(0);
-  const overviewRequest = useRef(0);
-  const loadFloors = useCallback(async (buildingId: string) => {
-    const request = ++floorRequest.current;
-    try {
-      const list = await getFloors(buildingId);
-      if (request !== floorRequest.current) return;
+  const requests = useRef({ floors: 0, overview: 0 });
+  const loadFloors = useCallback((buildingId: string) => {
+    const request = ++requests.current.floors;
+    return getFloors(buildingId).then(list => {
+      if (request !== requests.current.floors) return;
       setFloors(list);
       setFloorRetry(false);
       return list;
-    } catch (err) {
-      if (request !== floorRequest.current) return;
-      if (err instanceof PropertyApiError && err.status === 401) {
-        onSessionExpired();
-        return;
-      }
-      setFloorRetry(true);
-    }
+    }).catch((err: unknown) => {
+      if (request !== requests.current.floors) return;
+      if (err instanceof PropertyApiError && err.status === 401) onSessionExpired();
+      else setFloorRetry(true);
+    });
   }, [onSessionExpired]);
 
   useEffect(() => {
+    const active = requests.current;
     if (selectedBuildingId) void loadFloors(selectedBuildingId);
-    return () => { floorRequest.current++; };
+    return () => { active.floors++; };
   }, [selectedBuildingId, loadFloors]);
 
-  const loadOverview = useCallback(async (buildingId: string) => {
-    const request = ++overviewRequest.current;
-    setOverviewLoading(true);
-    try {
-      const data = await getBuildingOverview(buildingId);
-      if (request === overviewRequest.current) setOverview(data);
-    } catch (err) {
-      if (request !== overviewRequest.current) return;
+  const loadOverview = useCallback((buildingId: string) => {
+    const request = ++requests.current.overview;
+    return getBuildingOverview(buildingId).then(data => {
+      if (request === requests.current.overview) setOverview(data);
+    }).catch((err: unknown) => {
+      if (request !== requests.current.overview) return;
       if (err instanceof PropertyApiError && err.status === 401) {
         onSessionExpired();
         return;
       }
       setBanner({ kind: 'error', message: err instanceof Error ? err.message : 'Lỗi khi tải sơ đồ tầng' });
-    } finally {
-      if (request === overviewRequest.current) setOverviewLoading(false);
-    }
+    }).finally(() => {
+      if (request === requests.current.overview) setOverviewLoading(false);
+    });
   }, [onSessionExpired, setBanner]);
 
   useEffect(() => {
+    const active = requests.current;
     if (viewMode === 'matrix' && selectedBuildingId) void loadOverview(selectedBuildingId);
-    return () => { overviewRequest.current++; };
+    return () => { active.overview++; };
   }, [viewMode, selectedBuildingId, loadOverview]);
 
   // 4. Load Search Table Results
@@ -274,6 +274,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   // ==========================================
   const handleOpenAddFloor = () => {
     setSelectedFloor(null);
+    setFloorRecovery(undefined);
     setFloorModalError(null);
     setFloorModalFieldErrors({});
     setFloorModalOpen(true);
@@ -281,14 +282,69 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
 
   const handleOpenEditFloor = (floor: Floor) => {
     setSelectedFloor(floor);
+    setFloorRecovery(undefined);
     setFloorModalError(null);
     setFloorModalFieldErrors({});
     setFloorModalOpen(true);
   };
 
+  const checkFloorSave = async () => {
+    if (floorRecovery?.state !== 'check' || floorModalPending) return;
+    const buildingId = selectedFloor?.buildingId || selectedBuildingId;
+    const { input } = floorRecovery;
+    setFloorModalPending(true);
+    setFloorModalError('Đang kiểm tra danh sách tầng…');
+    try {
+      const list = await getFloors(buildingId);
+      if (!Array.isArray(list)) throw new Error();
+      if (buildingId === selectedBuildingId) {
+        requests.current.floors++;
+        setFloors(list);
+        setFloorRetry(false);
+        if (viewMode === 'matrix') void loadOverview(buildingId);
+      }
+      const current = list.find(item => selectedFloor ? item.id === selectedFloor.id : item.level === input.level);
+      if (current && current.name === input.name && current.level === input.level) {
+        setFloorRecovery({ state: 'matched', floor: current });
+        setFloorModalError('Đã tìm thấy “' + current.name + '” (cấp ' + current.level + ') với đúng thông tin đã nhập. Bạn không cần lưu lại.');
+      } else if (selectedFloor && (!current || current.name !== selectedFloor.name || current.level !== selectedFloor.level)) {
+        setFloorRecovery({ state: 'blocked' });
+        setFloorModalError('Tầng đã bị xóa hoặc thay đổi. Hãy đóng biểu mẫu và kiểm tra lại sơ đồ tầng.');
+      } else if (list.some(item => item.level === input.level && item.id !== selectedFloor?.id)) {
+        setFloorRecovery(undefined);
+        setFloorModalError(null);
+        setFloorModalFieldErrors({ level: 'Cấp tầng đã tồn tại trong tòa nhà này' });
+      } else {
+        setFloorRecovery({ state: 'retry' });
+        setFloorModalError('Chưa thấy thay đổi trong danh sách tầng. Bạn có thể thử lưu lại.');
+      }
+    } catch (err) {
+      if (err instanceof PropertyApiError && err.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setFloorModalError('Chưa kiểm tra được kết quả lưu. Hãy kiểm tra kết nối và thử lại.');
+    } finally {
+      setFloorModalPending(false);
+    }
+  };
+
+  const acceptCheckedFloor = () => {
+    if (floorRecovery?.state !== 'matched') return;
+    const saved = floorRecovery.floor;
+    if (roomModalOpen && !selectedRoomDetail) {
+      setPreselectedFloorId(saved.id);
+      setModalFieldErrors({});
+    }
+    setSelectedRoomDetail(prev => prev?.floorId === saved.id
+      ? { ...prev, floorName: saved.name, floorLevel: saved.level } : prev);
+    setFloorModalOpen(false);
+  };
+
   const handleSubmitFloor = async (input: CreateFloorInput | UpdateFloorInput) => {
     const targetBuildingId = selectedFloor?.buildingId || selectedBuildingId;
-    if (!targetBuildingId) return;
+    if (!targetBuildingId || floorModalPending || (floorRecovery && floorRecovery.state !== 'retry')) return;
+    setFloorRecovery(undefined);
     setFloorModalPending(true);
     setFloorModalError(null);
     setFloorModalFieldErrors({});
@@ -335,6 +391,12 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           }
           return;
         }
+        if (err.outcomeUnknown) {
+          setFloorRecovery({ state: 'check', input });
+          setFloorModalError('Chưa thể xác nhận kết quả lưu. Hãy kiểm tra danh sách tầng trước khi thử lại.');
+          return;
+        }
+        if (err.status === 0 || err.status >= 500) setFloorRecovery({ state: 'retry' });
         setFloorModalError(err.message);
         setFloorModalFieldErrors(err.fieldErrors);
         if (err.status === 404) {
@@ -634,6 +696,9 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       {/* Modal Thêm / Sửa Tầng (UC13) */}
       <FloorModal
         isOpen={floorModalOpen}
+        recovery={floorRecovery?.state}
+        onCheck={checkFloorSave}
+        onAccept={acceptCheckedFloor}
         buildingId={selectedBuildingId}
         floor={selectedFloor}
         isPending={floorModalPending}
@@ -645,9 +710,14 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           setFloorModalFieldErrors({});
         }}
         onFieldChange={(field) => {
+          setFloorRecovery(undefined);
           setFloorModalError(null);
           if (floorModalFieldErrors[field]) {
-            setFloorModalFieldErrors(({ [field]: _removed, ...remaining }) => remaining);
+            setFloorModalFieldErrors(previous => {
+              const next = { ...previous };
+              delete next[field];
+              return next;
+            });
           }
         }}
         onSubmit={handleSubmitFloor}
@@ -673,7 +743,11 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       <RoomModal
         onRetryFloors={floorRetry && !selectedRoomDetail ? recoverFloor : undefined}
         buildingUnavailable={!selectedRoomDetail && (buildingUnavailable || isBuildingInactive)}
-        onSelectFloor={() => setModalFieldErrors(({ floorId: _floor, ...rest }) => rest)}
+        onSelectFloor={() => setModalFieldErrors(previous => {
+          const next = { ...previous };
+          delete next.floorId;
+          return next;
+        })}
         isOpen={roomModalOpen}
         buildingId={selectedBuildingId}
         buildingName={selectedBuildingObj?.name}

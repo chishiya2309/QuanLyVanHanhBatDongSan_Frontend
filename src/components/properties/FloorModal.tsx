@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useConnectionStatus } from '../../hooks/useConnectionStatus';
+import { connectionMessages } from '../../services/connectionErrors';
 import { PropertyDialog } from './PropertyDialog';
 import type { Floor, CreateFloorInput, UpdateFloorInput } from '../../types/properties';
 
@@ -9,6 +11,9 @@ interface FloorModalProps {
   isPending: boolean;
   error: string | null;
   fieldErrors: Record<string, string>;
+  recovery?: 'check' | 'matched' | 'retry' | 'blocked';
+  onCheck?: () => void;
+  onAccept?: () => void;
   onFieldChange?: (field: 'name' | 'level') => void;
   onClose: () => void;
   onSubmit: (input: CreateFloorInput | UpdateFloorInput) => void;
@@ -24,6 +29,9 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
   isPending,
   error,
   fieldErrors,
+  recovery,
+  onCheck,
+  onAccept,
   onFieldChange,
   onClose,
   onSubmit,
@@ -31,11 +39,23 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
   const [name, setName] = useState(floor?.name ?? '');
   const [level, setLevel] = useState(String(floor?.level ?? 1));
   const [levelBlurred, setLevelBlurred] = useState(false);
+  const connection = useConnectionStatus();
+  const offline = connection === 'offline';
+  const checking = recovery === 'check';
+  const locked = checking || recovery === 'matched' || recovery === 'blocked';
+  const showError = Boolean(error && !fieldErrors.name && !fieldErrors.level && error !== connectionMessages.offline);
+  const checkOnReconnect = React.useEffectEvent(() => {
+    if (checking && !isPending) onCheck?.();
+  });
+  React.useEffect(() => {
+    if (connection === 'restored') checkOnReconnect();
+  }, [connection]);
+
   const rawLevel = level.trim();
   const validFormat = /^-?\d+$/.test(rawLevel);
   const number = validFormat ? Number(rawLevel) : NaN;
   const inRange = number >= -2147483648 && number <= 2147483647;
-  const canSave = !isPending && Boolean(name.trim()) && inRange && !fieldErrors.level && !fieldErrors.name;
+  const canSave = !isPending && !offline && !locked && Boolean(name.trim()) && inRange && !fieldErrors.level && !fieldErrors.name;
 
   function levelMessage() {
     if (fieldErrors.level) return fieldErrors.level;
@@ -48,6 +68,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (checking && !offline && !isPending) return onCheck?.();
     if (!canSave) return;
     onSubmit({
       name: name.trim(),
@@ -66,11 +87,19 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
 
         <form onSubmit={handleSubmit}>
           <div className="prop-dialog-body">
-            {error && !fieldErrors.name && !fieldErrors.level && (
-              <div className="prop-banner prop-banner--error" role="alert">
+            {offline ? (
+              <div className="prop-banner prop-banner--warn" role="status">
+                <strong>Bạn đang mất kết nối Internet.</strong>
+                <p>{checking ? 'Chưa thể xác nhận kết quả lưu. Hệ thống sẽ kiểm tra khi có mạng trở lại.'
+                  : 'Thông tin đã nhập vẫn được giữ trong biểu mẫu. Hãy kiểm tra kết nối mạng và thử lại.'}</p>
+              </div>
+            ) : showError ? (
+              <div className={'prop-banner' + (recovery === 'matched' ? '' : checking ? ' prop-banner--warn' : ' prop-banner--error')} role="alert">
                 <p>{error}</p>
               </div>
-            )}
+            ) : connection === 'restored' && !isPending ? (
+              <div className="prop-banner" role="status">Đã kết nối Internet trở lại. Bạn có thể tiếp tục lưu thông tin tầng.</div>
+            ) : null}
 
             <div className="prop-field">
               <label htmlFor="floor-name">Tên tầng (*)</label>
@@ -84,7 +113,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
                 }}
                 placeholder="VD: Tầng Trệt, Tầng 1, Tầng Lửng..."
                 required
-                disabled={isPending}
+                disabled={isPending || locked}
                 autoFocus
               />
               {fieldErrors.name && <p className="prop-field-error">{fieldErrors.name}</p>}
@@ -107,7 +136,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
                 onBlur={() => setLevelBlurred(true)}
                 placeholder="VD: -1 (Hầm), 1, 2, 3..."
                 required
-                disabled={isPending}
+                disabled={isPending || locked}
               />
               {levelError && <p id="floor-level-error" role="alert" className="prop-field-error">{levelError}</p>}
               <p id="floor-level-help" className="prop-help">Ví dụ: -1 là tầng hầm, 0 là tầng trệt, 1 là tầng một.</p>
@@ -118,13 +147,17 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
             <button type="button" className="prop-btn" onClick={onClose} disabled={isPending}>
               Hủy
             </button>
-            <button
+            {recovery === 'matched' ? (
+              <button type="button" className="prop-btn prop-btn--primary" onClick={onAccept}>Xác nhận</button>
+            ) : recovery !== 'blocked' && <button
               type="submit"
               className="prop-btn prop-btn--primary"
-              disabled={!canSave}
+              disabled={checking ? offline || isPending : !canSave}
             >
-              {isPending ? 'Đang lưu...' : floor ? 'Lưu thay đổi' : 'Thêm tầng'}
-            </button>
+              {checking ? (isPending ? 'Đang kiểm tra…' : 'Kiểm tra kết quả')
+                : isPending ? 'Đang lưu...' : recovery === 'retry' || offline || connection === 'restored' ? 'Thử lại'
+                : floor ? 'Lưu thay đổi' : 'Thêm tầng'}
+            </button>}
           </div>
         </form>
       </PropertyDialog>

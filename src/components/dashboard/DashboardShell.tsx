@@ -1,6 +1,7 @@
 import { rentalProfilePath, rentalProfileTitle } from '../../types/rentalProfile';
 import React, { useCallback, useState, useEffect } from 'react';
 import type { UserProfile } from '../../types/dashboard';
+import { useConnectionStatus } from '../../hooks/useConnectionStatus';
 import { Topbar } from './Topbar';
 import { Sidebar } from './Sidebar';
 import { HostNotificationDrawer } from './HostNotificationDrawer';
@@ -347,6 +348,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         />
 
         <main className="dash-canvas" id="main-content">
+          <ConnectionBanner />
           {children || (
             <DashboardOverviewPage user={user} onNavigatePath={onNavigatePath} />
           )}
@@ -355,3 +357,13 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     </div>
   );
 };
+
+function ConnectionBanner() {
+  const status = useConnectionStatus();
+  if (status === 'online') return null;
+  return <div className={'dash-connection dash-connection--' + status} role="status">
+    {status === 'offline'
+      ? 'Bạn đang ngoại tuyến. Một số thao tác cần kết nối Internet.'
+      : 'Đã khôi phục kết nối Internet.'}
+  </div>;
+}
