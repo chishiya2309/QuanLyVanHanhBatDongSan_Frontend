@@ -48,6 +48,7 @@ export interface ChangeBuildingAreaInput {
 }
 
 export interface Floor {
+  version: number;
   id: string;
   buildingId: string;
   name: string;
@@ -63,6 +64,7 @@ export interface CreateFloorInput {
 }
 
 export interface UpdateFloorInput {
+  version: number;
   name: string;
   level: number;
 }
@@ -119,6 +121,9 @@ export interface RoomOverviewItem {
 }
 
 export interface FloorOverview {
+  version: number;
+  createdAt: string;
+  updatedAt: string;
   floorId: string;
   floorName: string;
   floorLevel: number;
@@ -126,6 +131,7 @@ export interface FloorOverview {
 }
 
 export interface BuildingOverview {
+  active: boolean;
   buildingId: string;
   buildingName: string;
   address: string;
@@ -133,6 +139,7 @@ export interface BuildingOverview {
 }
 
 export interface CreateRoomInput {
+  expectedFloorLevel: number;
   floorId: string;
   code: string;
   name: string;

@@ -88,11 +88,35 @@ try {
       await a.keyboard.press('Backspace');
       await a.type('#room-' + id, value);
     }
-    await remove(b,4);
+    for (const [value, expected] of [['999999999','99.999.999,99 m²'],['0','phải lớn hơn 0'],['-15','không được là số âm'],['hai mươi','phải là số hợp lệ'],['@#$%','phải là số hợp lệ']]) {
+      await a.$eval('#room-area', element => element.select());
+      await a.keyboard.type(value);
+      await a.click(save);
+      await a.waitForSelector('#room-area-error');
+      assert.ok((await a.$eval('#room-area-error', el => el.textContent)).includes(expected), value);
+      assert.equal(await a.evaluate(() => document.activeElement.id), 'room-area');
+      assert.equal(await a.evaluate(() => sessionStorage.getItem('uc13-saves')), null);
+      await layout(a);
+    }
+    await a.$eval('#room-area', element => element.select());
+    await a.keyboard.type('22');
+    await a.waitForSelector('#room-area-error', {hidden:true});
+    await b.bringToFront();
+    await b.click('.floor-section:last-child .floor-actions .prop-btn--outline');
+    await b.waitForSelector('#floor-name');
+    await b.focus('#floor-name');
+    await b.keyboard.press('End');
+    await b.type('#floor-name', ' mới');
+    await b.waitForSelector(save + ':enabled');
+    await b.click(save);
+    await b.waitForSelector('#floor-name', { hidden: true });
+    await a.bringToFront();
+    await a.waitForFunction(() => document.querySelector('#room-floor option:checked')?.textContent.includes('Tầng 4 mới'));
+    assert.equal(await a.$eval('#room-code', el => el.value), 'P401');
+    if (width === 768) await a.evaluate(() => sessionStorage.setItem('uc13-offline','1'));
+    await remove(b,'4 mới');
     if (width === 390) await remove(b,1);
     await a.bringToFront();
-    if (width === 768) await a.evaluate(() => sessionStorage.setItem('uc13-offline','1'));
-    await a.click(save);
     if (width === 768) {
       await a.waitForFunction(() => document.body.innerText.includes('Không tải được danh sách tầng'));
       await a.evaluate(() => sessionStorage.removeItem('uc13-offline'));
@@ -130,8 +154,18 @@ try {
     await a.click(save);
     await a.waitForSelector('#room-code', {hidden:true});
     assert.deepEqual(await a.evaluate(() => JSON.parse(sessionStorage.getItem('uc13-saves'))),
-      [{floorId:width === 390 ? 'new' : 'f1',code:'P401',name:'Phòng 401',area:22,defaultRent:4000000,defaultDeposit:4000000}]);
-    console.log('PASS UC13_EXC_009',width);
+      [{expectedFloorLevel:width === 390 ? 4 : 1,floorId:width === 390 ? 'new' : 'f1',code:'P401',name:'Phòng 401',area:22,defaultRent:4000000,defaultDeposit:4000000}]);
+    const decimal = width < 1000 ? '18.5' : '24.75';
+    await a.click('.floor-section:last-child .floor-actions .prop-btn--primary');
+    await a.waitForSelector('#room-floor:enabled');
+    await a.type('#room-code', 'P109');
+    await a.type('#room-name', 'Phòng 109');
+    await a.$eval('#room-area', element => element.select());
+    await a.keyboard.type(decimal);
+    await a.click(save);
+    await a.waitForSelector('#room-code', {hidden:true});
+    assert.equal(await a.evaluate(() => JSON.parse(sessionStorage.getItem('uc13-saves'))[1].area), Number(decimal));
+    console.log('PASS UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
   }
   assert.deepEqual(errors,[]);
 } catch (err) {

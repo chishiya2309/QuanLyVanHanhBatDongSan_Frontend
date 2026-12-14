@@ -9,7 +9,7 @@ const FLOORS: Floor[] = [
     buildingId: 'building-1',
     name: 'Tầng 1',
     level: 1,
-    roomCount: 1,
+    version: 0, roomCount: 1,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   },
@@ -18,7 +18,7 @@ const FLOORS: Floor[] = [
     buildingId: 'building-1',
     name: 'Tầng 2',
     level: 2,
-    roomCount: 0,
+    version: 0, roomCount: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   },
@@ -38,6 +38,57 @@ beforeAll(() => {
 });
 
 describe('RoomModal', () => {
+  function draft() {
+    const props = { isOpen: true, buildingId: 'building-1', floors: FLOORS, roomDetail: null,
+      isPending: false, error: null, fieldErrors: {}, onClose: vi.fn(), onSubmit: vi.fn(), onOpenAddFloor: vi.fn() };
+    const view = render(<RoomModal {...props} />);
+    fireEvent.change(screen.getByLabelText(/Mã phòng/), { target: { value: 'P107' } });
+    fireEvent.change(screen.getByLabelText(/Tên phòng/), { target: { value: 'Phòng 107' } });
+    return { props, view, save: screen.getByRole('button', { name: 'Khai báo phòng' }) };
+  }
+
+  it.each([
+    ['999999999', 'Diện tích vượt quá giới hạn cho phép. Vui lòng nhập tối đa 99.999.999,99 m².'],
+    ['0', 'Diện tích phải lớn hơn 0.'],
+    ['-15', 'Diện tích không được là số âm.'],
+    ['hai mươi', 'Diện tích phải là số hợp lệ, ví dụ 28 hoặc 28,5.'],
+    ['@#$%', 'Diện tích phải là số hợp lệ, ví dụ 28 hoặc 28,5.'],
+    ['', 'Vui lòng nhập diện tích phòng.'],
+    ['0.001', 'Diện tích chỉ được có tối đa 2 chữ số sau dấu thập phân.'],
+  ])('UC13_VAL_001 rejects "%s" and keeps the draft', (value, message) => {
+    const { props, save } = draft();
+    const area = screen.getByLabelText(/Diện tích phòng/);
+    fireEvent.change(area, { target: { value } });
+    fireEvent.click(save);
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(document.activeElement).toBe(area);
+    fireEvent.change(area, { target: { value: '22,5' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ area: 22.5, code: 'P107' }));
+  });
+
+  it.each(['18.5', '24.75', '0.01', '99999999.99'])('UC13_VAL_002 preserves %s m²', value => {
+    const { props, save } = draft();
+    fireEvent.change(screen.getByLabelText(/Diện tích phòng/), { target: { value } });
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ area: Number(value) }));
+  });
+
+  it('UC13_EXC_018 keeps a renamed floor and requires confirmation after a level change', () => {
+    const { props, save, view } = draft();
+    const renamed = { ...FLOORS[0], name: 'Tầng mới', version: 1 };
+    view.rerender(<RoomModal {...props} floors={[renamed]} />);
+    expect(screen.getByRole('status').textContent).toContain('đã đổi tên');
+    view.rerender(<RoomModal {...props} floors={[{ ...renamed, level: 3, version: 2 }]} />);
+    fireEvent.click(save);
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Xác nhận tầng hiện tại'));
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ code: 'P107', expectedFloorLevel: 3 }));
+  });
+
   it('pre-selects defaultFloorId when opened from a specific floor', () => {
     render(
       <RoomModal
@@ -103,7 +154,7 @@ describe('RoomModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Khai báo phòng' }));
 
     expect(onSubmit).toHaveBeenCalledWith({
-      floorId: 'floor-2',
+      floorId: 'floor-2', expectedFloorLevel: 2,
       code: 'P201',
       name: 'Phòng 201',
       area: 28,
@@ -140,7 +191,7 @@ describe('RoomModal', () => {
         buildingId: 'building-1',
         name: 'Tầng 3',
         level: 3,
-        roomCount: 0,
+        version: 0, roomCount: 0,
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       },
@@ -226,7 +277,7 @@ describe('RoomModal', () => {
       buildingId: 'building-1',
       name: 'Tầng 3',
       level: 3,
-      roomCount: 1,
+      version: 0, roomCount: 1,
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     };

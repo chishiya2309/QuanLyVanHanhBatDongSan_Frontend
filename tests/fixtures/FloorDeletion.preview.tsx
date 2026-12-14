@@ -3,7 +3,7 @@ import { RoomsPage } from '../../src/components/properties/RoomsPage';
 import '../../src/index.css';
 
 const building = { id: 'a', name: 'Tòa nhà A', active: true };
-const initial = [1, 4].map(level => ({ id: 'f' + level, name: 'Tầng ' + level, buildingId: 'a', level, roomCount: 0 }));
+const initial = [1, 4].map(level => ({ id: 'f' + level, name: 'Tầng ' + level, buildingId: 'a', level, version: 0, roomCount: 0 }));
 const ok = (data: unknown) => Response.json({ data });
 const invalid = 'Tầng được chọn không hợp lệ';
 window.fetch = async (input, options) => {
@@ -12,15 +12,24 @@ window.fetch = async (input, options) => {
   if (path.endsWith('/csrf')) return ok({ token: 'preview', headerName: 'X-CSRF-TOKEN' });
   if (path.endsWith('/buildings')) return ok([building]);
   if (path.endsWith('/areas')) return ok([]);
+  if (options?.method === 'PUT') {
+    const floor = floors.find(f => path.endsWith('/' + f.id))!;
+    const payload = JSON.parse(String(options.body));
+    if (payload.version !== floor.version) return Response.json({code: 'FLOOR_VERSION_CONFLICT'}, {status:409});
+    Object.assign(floor, payload, {version: floor.version + 1});
+    localStorage.setItem('uc13-floors', JSON.stringify(floors));
+    return ok(floor);
+  }
+  if (path.endsWith('/overview') && sessionStorage.getItem('uc13-offline')) throw new TypeError('offline');
   if (path.endsWith('/overview')) return ok({ buildingId: 'a', buildingName: building.name,
-    floors: floors.map(f => ({ floorId: f.id, floorName: f.name, floorLevel: f.level, rooms: [] })) });
+    floors: floors.map(f => ({ floorId: f.id, floorName: f.name, version: f.version, floorLevel: f.level, rooms: [] })) });
   if (options?.method === 'DELETE' && path.includes('/buildings/a/floors/')) {
     localStorage.setItem('uc13-floors', JSON.stringify(floors.filter(f => !path.endsWith('/' + f.id))));
     return new Response(null, { status: 204 });
   }
   if (path.endsWith('/floors')) {
     if (options?.method === 'POST') {
-      const added = { ...JSON.parse(String(options.body)), id: 'new', buildingId: 'a', roomCount: 0 };
+      const added = { ...JSON.parse(String(options.body)), id: 'new', buildingId: 'a', version: 0, roomCount: 0 };
       sessionStorage.setItem('uc13-floor-request', String(options.body));
       if (floors.some(f => f.level === added.level)) {
         const message = 'Cấp tầng đã tồn tại trong tòa nhà này';

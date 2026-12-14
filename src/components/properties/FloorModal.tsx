@@ -5,6 +5,9 @@ import { PropertyDialog } from './PropertyDialog';
 import type { Floor, CreateFloorInput, UpdateFloorInput } from '../../types/properties';
 
 interface FloorModalProps {
+  syncing?: boolean;
+  syncError?: string;
+  onRefresh?: () => void;
   isOpen: boolean;
   buildingId: string;
   floor: Floor | null; // null = create mode
@@ -25,7 +28,7 @@ export const FloorModal: React.FC<FloorModalProps> = (props) => {
 };
 
 const FloorModalForm: React.FC<FloorModalProps> = ({
-  floor,
+  floor, syncing, syncError, onRefresh,
   isPending,
   error,
   fieldErrors,
@@ -55,7 +58,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
   const validFormat = /^-?\d+$/.test(rawLevel);
   const number = validFormat ? Number(rawLevel) : NaN;
   const inRange = number >= -2147483648 && number <= 2147483647;
-  const canSave = !isPending && !offline && !locked && Boolean(name.trim()) && inRange && !fieldErrors.level && !fieldErrors.name;
+  const canSave = !syncing && !syncError && !isPending && !offline && !locked && Boolean(name.trim()) && inRange && !fieldErrors.level && !fieldErrors.name;
 
   function levelMessage() {
     if (fieldErrors.level) return fieldErrors.level;
@@ -92,6 +95,11 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
                 <strong>Bạn đang mất kết nối Internet.</strong>
                 <p>{checking ? 'Chưa thể xác nhận kết quả lưu. Hệ thống sẽ kiểm tra khi có mạng trở lại.'
                   : 'Thông tin đã nhập vẫn được giữ trong biểu mẫu. Hãy kiểm tra kết nối mạng và thử lại.'}</p>
+              </div>
+            ) : syncError && !checking && recovery !== 'matched' ? (
+              <div className="prop-banner prop-banner--error" role="alert">
+                <p>{syncError}</p>
+                {onRefresh && <button type="button" className="prop-btn" disabled={syncing || isPending} onClick={onRefresh}>Tải lại dữ liệu</button>}
               </div>
             ) : showError ? (
               <div className={'prop-banner' + (recovery === 'matched' ? '' : checking ? ' prop-banner--warn' : ' prop-banner--error')} role="alert">
