@@ -705,12 +705,12 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         syncing={checking || overviewLoading}
         onRetryFloors={floorRetry ? retry : undefined}
         buildingUnavailable={!selectedRoomDetail && (buildingUnavailable || isBuildingInactive)}
-        onAreaChange={() => {
-          if (modalFieldErrors.area) {
+        onFieldChange={field => {
+          if (modalFieldErrors[field]) {
             setModalError(null);
             setModalFieldErrors(previous => {
               const next = { ...previous };
-              delete next.area;
+              delete next[field];
               return next;
             });
           }

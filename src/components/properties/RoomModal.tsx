@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { PropertyDialog } from './PropertyDialog';
 import type { Floor, RoomDetail, CreateRoomInput, UpdateRoomInput } from '../../types/properties';
-import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
+import { caretOffsetForDigitCount, formatVndInput, MAX_ROOM_PRICE, parseVndInput } from '../../utils/vndInput';
+
+function priceError(label: string, digits: string, original?: number) {
+  if (digits === '') return 'Vui lòng nhập ' + label.toLowerCase() + '.';
+  const max = String(MAX_ROOM_PRICE);
+  if (digits === String(original) || digits.length < max.length || (digits.length === max.length && digits <= max)) return '';
+  return label + ' vượt quá giới hạn cho phép. Vui lòng nhập tối đa ' + formatVndInput(MAX_ROOM_PRICE) + ' đồng.';
+}
 
 function validateArea(value: string) {
   if (!value) return 'Vui lòng nhập diện tích phòng.';
@@ -20,7 +27,7 @@ interface RoomModalProps {
   floors: Floor[];
   defaultFloorId?: string;
   onRetryFloors?: () => void;
-  onAreaChange?: () => void;
+  onFieldChange?: (field: 'area' | 'defaultRent' | 'defaultDeposit') => void;
   onSelectFloor?: () => void;
   syncing?: boolean;
   buildingUnavailable?: boolean;
@@ -49,7 +56,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   floors,
   defaultFloorId,
   onRetryFloors,
-  onAreaChange, onSelectFloor,
+  onFieldChange, onSelectFloor,
   syncing, buildingUnavailable,
   roomDetail,
   isPending,
@@ -118,12 +125,16 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   const areaRef = React.useRef<HTMLInputElement>(null);
   const [areaTouched, setAreaTouched] = useState(false);
   const areaError = (areaTouched && validateArea(area)) || fieldErrors.area;
-  const [defaultRent, setDefaultRent] = useState<number | ''>(roomDetail?.defaultRent ?? 4500000);
-  const [defaultDeposit, setDefaultDeposit] = useState<number | ''>(roomDetail?.defaultDeposit ?? 4500000);
+  const [defaultRent, setDefaultRent] = useState(String(roomDetail?.defaultRent ?? 4500000));
+  const [defaultDeposit, setDefaultDeposit] = useState(String(roomDetail?.defaultDeposit ?? 4500000));
+  const rentRef = React.useRef<HTMLInputElement>(null);
+  const depositRef = React.useRef<HTMLInputElement>(null);
+  const rentError = priceError('Giá thuê', defaultRent, roomDetail?.defaultRent);
+  const depositError = priceError('Tiền cọc', defaultDeposit, roomDetail?.defaultDeposit);
 
   const handleCurrencyChange = (
     e: React.ChangeEvent<HTMLInputElement>,
-    setter: React.Dispatch<React.SetStateAction<number | ''>>
+    setter: React.Dispatch<React.SetStateAction<string>>
   ) => {
     const inputEl = e.target;
     const rawValue = inputEl.value;
@@ -133,6 +144,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
     const formatted = formatVndInput(parsed);
 
     setter(parsed);
+    onFieldChange?.(inputEl.id === 'room-rent' ? 'defaultRent' : 'defaultDeposit');
 
     const nextCaret = caretOffsetForDigitCount(formatted, digitsBeforeCaret);
     window.requestAnimationFrame(() => {
@@ -153,7 +165,10 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       areaRef.current?.focus();
       return;
     }
-    if (defaultRent === '' || defaultDeposit === '') return;
+    if (rentError || depositError) {
+      (rentError ? rentRef : depositRef).current?.focus();
+      return;
+    }
 
     if (roomDetail) {
       // Edit mode
@@ -196,7 +211,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
 
         <form onSubmit={handleSubmit}>
           <div className="prop-dialog-body">
-            {error && !fieldErrors.area && (
+            {error && !fieldErrors.area && !fieldErrors.defaultRent && !fieldErrors.defaultDeposit && (
               <div className="prop-banner prop-banner--error" role="alert">
                 <p>{error}</p>
               </div>
@@ -337,7 +352,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                   setArea(value);
                   // Allow a decimal separator while the user is still typing.
                   setAreaTouched(value !== '' && value !== '-' && !/^\d+[.,]$/.test(value));
-                  onAreaChange?.();
+                  onFieldChange?.('area');
                 }}
                 placeholder="VD: 28,5"
                 disabled={isPending || isLocked}
@@ -351,6 +366,10 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 <label htmlFor="room-rent">Giá thuê mặc định (VNĐ/tháng) (*)</label>
                 <input
                   id="room-rent"
+                  ref={rentRef}
+                  aria-required="true"
+                  aria-invalid={Boolean(rentError || fieldErrors.defaultRent)}
+                  aria-describedby={rentError || fieldErrors.defaultRent ? 'room-rent-error' : undefined}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
@@ -358,10 +377,11 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                   value={formatVndInput(defaultRent)}
                   onChange={(e) => handleCurrencyChange(e, setDefaultRent)}
                   placeholder="VD: 5.000.000"
-                  required
                   disabled={isPending}
                 />
-                {fieldErrors.defaultRent && <p className="prop-field-error">{fieldErrors.defaultRent}</p>}
+                {(rentError || fieldErrors.defaultRent) && (
+                  <p role="alert" id="room-rent-error" className="prop-field-error">{rentError || fieldErrors.defaultRent}</p>
+                )}
               </div>
 
               {/* Default Deposit */}
@@ -369,6 +389,10 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 <label htmlFor="room-deposit">Tiền cọc mặc định (VNĐ) (*)</label>
                 <input
                   id="room-deposit"
+                  ref={depositRef}
+                  aria-required="true"
+                  aria-invalid={Boolean(depositError || fieldErrors.defaultDeposit)}
+                  aria-describedby={depositError || fieldErrors.defaultDeposit ? 'room-deposit-error' : undefined}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
@@ -376,10 +400,11 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                   value={formatVndInput(defaultDeposit)}
                   onChange={(e) => handleCurrencyChange(e, setDefaultDeposit)}
                   placeholder="VD: 5.000.000"
-                  required
                   disabled={isPending}
                 />
-                {fieldErrors.defaultDeposit && <p className="prop-field-error">{fieldErrors.defaultDeposit}</p>}
+                {(depositError || fieldErrors.defaultDeposit) && (
+                  <p role="alert" id="room-deposit-error" className="prop-field-error">{depositError || fieldErrors.defaultDeposit}</p>
+                )}
               </div>
             </div>
 

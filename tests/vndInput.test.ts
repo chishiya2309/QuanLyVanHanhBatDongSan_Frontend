@@ -27,16 +27,16 @@ describe('vndInput', () => {
     it('strips non-digit characters and parses integer amount', () => {
       expect(parseVndInput('')).toBe('');
       expect(parseVndInput('abc')).toBe('');
-      expect(parseVndInput('0')).toBe(0);
-      expect(parseVndInput('4.500.000')).toBe(4500000);
-      expect(parseVndInput('5,000,000 đ')).toBe(5000000);
-      expect(parseVndInput('0004500')).toBe(4500);
+      expect(parseVndInput('0')).toBe('0');
+      expect(parseVndInput('4.500.000')).toBe('4500000');
+      expect(parseVndInput('5,000,000 đ')).toBe('5000000');
+      expect(parseVndInput('0004500')).toBe('4500');
     });
 
-    it('caps digit length to stay within safe integer precision', () => {
+    it('preserves all digits beyond safe integer precision', () => {
       const parsed = parseVndInput('999999999999999999');
-      expect(parsed).toBe(999999999999999);
-      expect(Number.isSafeInteger(parsed)).toBe(true);
+      expect(parsed).toBe('999999999999999999');
+      expect(formatVndInput(parsed)).toBe('999.999.999.999.999.999');
     });
   });
 
