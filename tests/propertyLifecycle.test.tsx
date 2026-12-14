@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FloorModal } from '../src/components/properties/FloorModal';
 import { AreaModal, BuildingModal, ChangeBuildingAreaModal } from '../src/components/properties/PropertiesModals';
@@ -11,7 +11,7 @@ import { deferred, failure, ok } from './apiMock';
 
 const area: Area = { id: 'a1', name: 'Khu A', description: null, active: true, createdAt: '', updatedAt: '' };
 const building: Building = { id: 'b1', areaId: area.id, areaName: area.name, name: 'Tòa A', address: 'Địa chỉ A', active: true, createdAt: '', updatedAt: '' };
-const floor: Floor = { id: 'f1', buildingId: building.id, name: 'Tầng trệt', level: 0, roomCount: 1, createdAt: '', updatedAt: '' };
+const floor: Floor = { id: 'f1', buildingId: building.id, name: 'Tầng trệt', level: 0, version: 0, roomCount: 1, createdAt: '', updatedAt: '' };
 const room: RoomDetail = { id: 'r1', buildingId: building.id, floorId: floor.id, code: 'P101', name: 'Phòng A', area: 28, defaultRent: 0, defaultDeposit: 0, maintenance: false, status: 'VACANT', canEditBasicInfo: true, hasActiveContractOrReservation: false };
 const formProps = () => ({ isOpen: true, isPending: false, error: null, fieldErrors: {}, onClose: vi.fn(), onSubmit: vi.fn() });
 const value = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -199,7 +199,7 @@ describe('property requests follow the current page and drawer', () => {
     const oldFloors = deferred<Response>();
     const oldOverview = deferred<Response>();
     const nextFloor = { ...floor, id: 'f2', buildingId: 'b2', name: 'Tầng B' };
-    const overview = (buildingId: string, code: string) => ({ buildingId, buildingName: buildingId, address: '', floors: [{ floorId: buildingId, floorName: buildingId, floorLevel: 1, rooms: [{ id: buildingId, code, name: code, status: 'VACANT', isMaintenance: false }] }] });
+    const overview = (buildingId: string, code: string) => ({ buildingId, buildingName: buildingId, address: '', floors: [{ floorId: 'f2', floorName: nextFloor.name, floorLevel: 1, rooms: [{ id: buildingId, code, name: code, status: 'VACANT', isMaintenance: false }] }] });
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input);
       if (path.endsWith('/buildings')) return ok([building, { ...building, id: 'b2', name: 'Tòa B' }]);
@@ -242,7 +242,7 @@ describe('property requests follow the current page and drawer', () => {
 });
 
 describe('UC13 floor actions', () => {
-  function showMatrix(outcome: 'conflict' | 'missing' | 'inactive') {
+  function showMatrix(outcome: 'stale' | 'conflict' | 'missing' | 'inactive') {
     let changed = false;
     const writes: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -252,6 +252,7 @@ describe('UC13 floor actions', () => {
       if (path.endsWith('/floors/f1')) {
         changed = true;
         writes.push(String(init?.method));
+        if (outcome === 'stale') return Response.json({ code: 'FLOOR_VERSION_CONFLICT', message: 'Tầng đã thay đổi' }, {status:409});
         return outcome === 'missing'
           ? Response.json({ message: 'Tầng được chọn không hợp lệ', fieldErrors: { floorId: 'Tầng được chọn không hợp lệ' } }, { status: 404 })
           : Response.json({ message: 'Không thể xóa tầng vì tầng này có 1 phòng.' }, { status: 409 });
@@ -260,7 +261,7 @@ describe('UC13 floor actions', () => {
       if (path.endsWith('/floors')) return ok(removed ? [] : [floor]);
       if (path.endsWith('/overview')) return ok({
         buildingId: building.id, buildingName: building.name, address: '',
-        floors: removed ? [] : [{ floorId: floor.id, floorName: floor.name, floorLevel: 0,
+        floors: removed ? [] : [{ floorId: floor.id, version: Number(changed), floorName: changed && outcome === 'stale' ? 'Tầng mới nhất' : floor.name, floorLevel: 0,
           rooms: changed ? [{ id: 'r1', name: 'Phòng 401', code: 'P401', status: 'VACANT' }] : [] }],
       });
       return ok([]);
@@ -287,9 +288,25 @@ describe('UC13 floor actions', () => {
     expect(screen.getAllByText(/Không thể xóa tầng vì tầng này có 1 phòng/).length).toBeGreaterThan(0);
   });
 
+  it('requires an explicit reload after a concurrent floor edit', async () => {
+    const writes = showMatrix('stale');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa tầng' }));
+    const save = screen.getByRole('button', { name: 'Lưu thay đổi' }) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText('Tên tầng (*)'), {target:{value:'Bản nháp'}});
+    fireEvent.click(save);
+    const reload = await screen.findByRole('button', {name:'Tải lại dữ liệu'});
+    expect(screen.getByDisplayValue('Bản nháp')).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    fireEvent.click(reload);
+    expect(screen.getByDisplayValue('Tầng mới nhất')).toBeTruthy();
+    expect(writes).toEqual(['PUT']);
+  });
+
   it('closes a stale floor editor and refreshes the matrix', async () => {
     const writes = showMatrix('missing');
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa tầng' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Lưu thay đổi' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     await screen.findByText('Tòa nhà chưa có tầng nào');
     expect(screen.queryByRole('dialog')).toBeNull();

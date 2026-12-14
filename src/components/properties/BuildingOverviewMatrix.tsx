@@ -93,15 +93,15 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
         const occupied = floor.rooms.filter((r) => r.status === 'OCCUPIED' || r.status === 'RESERVED').length;
         const rate = total > 0 ? Math.round((occupied / total) * 100) : 0;
 
-        // Dummy floor object for edit floor modal
         const floorObj: Floor = {
           id: floor.floorId,
           buildingId: overview.buildingId,
           name: floor.floorName,
           level: floor.floorLevel,
           roomCount: floor.rooms.length,
-          createdAt: '',
-          updatedAt: '',
+          version: floor.version,
+          createdAt: floor.createdAt,
+          updatedAt: floor.updatedAt,
         };
 
         return (

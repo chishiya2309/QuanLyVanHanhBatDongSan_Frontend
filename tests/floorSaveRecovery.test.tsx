@@ -44,6 +44,7 @@ async function openForm(edit: boolean, mode: '500' | 'lost' | 'unsent' | 'csrf')
   fireEvent.click(screen.getByRole('button', { name: edit ? 'Sửa tầng' : '+ Thêm tầng' }));
   fireEvent.change(screen.getByLabelText('Tên tầng (*)'), { target: { value: edit ? 'Tầng 1 Mới' : draft.name } });
   if (!edit) fireEvent.change(screen.getByLabelText('Cấp tầng (*)'), { target: { value: '8' } });
+  await waitFor(() => expect((screen.getByRole('dialog').querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBe(false));
   return { writes, rows };
 }
 

@@ -1,5 +1,6 @@
 import { AuthApiError, clearCsrfCache, getCsrfToken } from './authApi';
 import { connectionMessage, connectionMessages, isOffline, isRequestTimeout } from './connectionErrors';
+import { publishPropertyChange } from './propertySync';
 import { authenticatedFetch } from './sessionClient';
 import type {
   Area,
@@ -27,11 +28,13 @@ const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/,
 export class PropertyApiError extends Error {
   status: number;
   readonly outcomeUnknown: boolean;
+  readonly code?: string;
   fieldErrors: Record<string, string>;
 
   constructor(status: number, message: string, fieldErrors: Record<string, string> = {},
-              outcomeUnknown = false) {
+              outcomeUnknown = false, code?: string) {
     super(message);
+    this.code = code;
     this.name = 'PropertyApiError';
     this.status = status;
     this.outcomeUnknown = outcomeUnknown;
@@ -73,7 +76,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
       throw new PropertyApiError(status, connectionMessages.unavailable);
     }
 
-    throw new PropertyApiError(status, message, fieldErrors);
+    throw new PropertyApiError(status, message, fieldErrors, false, typeof json?.code === 'string' ? json.code : undefined);
   }
 
   if (json && typeof json === 'object' && 'data' in json) {
@@ -151,7 +154,9 @@ async function mutate<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELET
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
 
-  return request<T>(path, options);
+  const result = await request<T>(path, options);
+  publishPropertyChange(path, method);
+  return result;
 }
 
 // ==========================================

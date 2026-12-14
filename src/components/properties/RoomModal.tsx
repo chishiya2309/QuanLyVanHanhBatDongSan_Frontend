@@ -3,6 +3,16 @@ import { PropertyDialog } from './PropertyDialog';
 import type { Floor, RoomDetail, CreateRoomInput, UpdateRoomInput } from '../../types/properties';
 import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
 
+function validateArea(value: string) {
+  if (!value) return 'Vui lòng nhập diện tích phòng.';
+  if (!/^-?\d+(?:\.\d+)?$/.test(value)) return 'Diện tích phải là số hợp lệ, ví dụ 28 hoặc 28,5.';
+  if (Number(value) < 0) return 'Diện tích không được là số âm.';
+  if (Number(value) === 0) return 'Diện tích phải lớn hơn 0.';
+  if (Number(value) >= 100000000) return 'Diện tích vượt quá giới hạn cho phép. Vui lòng nhập tối đa 99.999.999,99 m².';
+  if ((value.split('.')[1]?.length ?? 0) > 2) return 'Diện tích chỉ được có tối đa 2 chữ số sau dấu thập phân.';
+  return '';
+}
+
 interface RoomModalProps {
   isOpen: boolean;
   buildingId: string;
@@ -10,7 +20,9 @@ interface RoomModalProps {
   floors: Floor[];
   defaultFloorId?: string;
   onRetryFloors?: () => void;
+  onAreaChange?: () => void;
   onSelectFloor?: () => void;
+  syncing?: boolean;
   buildingUnavailable?: boolean;
   roomDetail: RoomDetail | null; // null = create mode
   isPending: boolean;
@@ -37,8 +49,8 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   floors,
   defaultFloorId,
   onRetryFloors,
-  onSelectFloor,
-  buildingUnavailable,
+  onAreaChange, onSelectFloor,
+  syncing, buildingUnavailable,
   roomDetail,
   isPending,
   error,
@@ -64,6 +76,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
         buildingId: roomDetail.buildingId,
         name: roomDetail.floorName ?? '',
         level: roomDetail.floorLevel ?? 0,
+        version: -1,
         roomCount: 0,
         createdAt: '',
         updatedAt: '',
@@ -74,23 +87,37 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
     : selectedFloorId === null
       ? floors[0] ?? null
       : floors.find((floor) => floor.id === selectedFloorId) ?? null;
+  const [acknowledged, acknowledge] = useState<Floor | null>(null);
+  const ready = !syncing && !onRetryFloors;
+  if (!roomDetail && ready && selectedFloorObj && acknowledged?.id !== selectedFloorObj.id) {
+    acknowledge(selectedFloorObj);
+    setFloorId(selectedFloorObj.id);
+  }
   const floorId = selectedFloorObj?.id ?? '';
+  const previous = !roomDetail && acknowledged?.id === floorId ? acknowledged : null;
+  const moved = previous && selectedFloorObj && previous.level !== selectedFloorObj.level;
+  const missing = ready && !roomDetail && selectedFloorId && !selectedFloorObj;
+  const floorError = fieldErrors.floorId || (missing ? 'Tầng được chọn không hợp lệ. Vui lòng chọn tầng khác để tiếp tục.' : '');
   const floorControl = React.useRef<HTMLSelectElement>(null);
   const addFloor = React.useRef<HTMLButtonElement>(null);
   const retry = React.useRef<HTMLButtonElement>(null);
-  const floorBlocked = buildingUnavailable || Boolean(onRetryFloors);
+  const floorBlocked = syncing || buildingUnavailable || Boolean(onRetryFloors);
   React.useEffect(() => {
-    if (fieldErrors.floorId && !isPending && !roomDetail) {
+    if (floorError && !isPending && !roomDetail) {
       (retry.current ?? floorControl.current ?? addFloor.current)?.focus();
     }
-  }, [fieldErrors.floorId, isPending, roomDetail]);
+  }, [floorError, isPending, roomDetail]);
   const floorOptions =
     roomDetail && selectedFloorObj && !floors.some((floor) => floor.id === selectedFloorObj.id)
       ? [selectedFloorObj, ...floors]
       : floors;
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');
-  const [area, setArea] = useState<number | ''>(roomDetail?.area ?? 28);
+  const [areaText, setArea] = useState(String(roomDetail?.area ?? 28));
+  const area = areaText.trim().replace(',', '.');
+  const areaRef = React.useRef<HTMLInputElement>(null);
+  const [areaTouched, setAreaTouched] = useState(false);
+  const areaError = (areaTouched && validateArea(area)) || fieldErrors.area;
   const [defaultRent, setDefaultRent] = useState<number | ''>(roomDetail?.defaultRent ?? 4500000);
   const [defaultDeposit, setDefaultDeposit] = useState<number | ''>(roomDetail?.defaultDeposit ?? 4500000);
 
@@ -120,6 +147,12 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending || floorBlocked) return;
+    if (!isLocked && validateArea(area)) {
+      setAreaTouched(true);
+      areaRef.current?.focus();
+      return;
+    }
     if (defaultRent === '' || defaultDeposit === '') return;
 
     if (roomDetail) {
@@ -136,9 +169,10 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       onSubmit(input);
     } else {
       // Create mode
-      if (isPending || floorBlocked || !floorId || !code.trim() || !name.trim() || area === '') return;
+      if (moved || !selectedFloorObj || !floorId || !code.trim() || !name.trim()) return;
       onSubmit({
         floorId,
+        expectedFloorLevel: selectedFloorObj.level,
         code: code.trim(),
         name: name.trim(),
         area: Number(area),
@@ -162,7 +196,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
 
         <form onSubmit={handleSubmit}>
           <div className="prop-dialog-body">
-            {error && (
+            {error && !fieldErrors.area && (
               <div className="prop-banner prop-banner--error" role="alert">
                 <p>{error}</p>
               </div>
@@ -183,7 +217,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
               <div className="prop-field-header">
                 <label htmlFor="room-floor">{roomDetail ? 'Tầng trực thuộc' : 'Tầng trực thuộc (*)'}</label>
                 <div className="prop-field-actions">
-                  {selectedFloorObj && onOpenEditFloor && (
+                  {selectedFloorObj && selectedFloorObj.version !== -1 && !moved && onOpenEditFloor && (
                     <button
                       type="button"
                       className="prop-link-action prop-link-action--muted"
@@ -206,7 +240,8 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                   )}
                 </div>
               </div>
-              {!roomDetail && floorOptions.length === 0 && !onRetryFloors ? (
+              {buildingUnavailable && !error && <p role="alert" className="prop-field-error">Tòa nhà hoặc khu vực đã ngừng hoạt động.</p>}
+              {syncing && !acknowledged && !roomDetail ? <p role="status">Đang kiểm tra danh sách tầng…</p> : !roomDetail && floorOptions.length === 0 && !onRetryFloors ? (
                 <div className="prop-banner prop-banner--warn">
                   <p>Tòa nhà chưa có tầng nào. Vui lòng thêm tầng trước khi khai báo phòng.</p>
                 </div>
@@ -214,11 +249,12 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 <select
                   id="room-floor"
                   ref={floorControl}
-                  aria-invalid={Boolean(fieldErrors.floorId)}
-                  aria-describedby={fieldErrors.floorId ? 'room-floor-error' : undefined}
+                  aria-invalid={Boolean(floorError || moved)}
+                  aria-describedby={floorError ? 'room-floor-error' : undefined}
                   className="prop-select"
                   value={floorId}
                   onChange={(e) => {
+                    acknowledge(floors.find(item => item.id === e.target.value) ?? null);
                     setFloorId(e.target.value);
                     if (e.target.value) onSelectFloor?.();
                   }}
@@ -233,7 +269,14 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                   ))}
                 </select>
               )}
-              {fieldErrors.floorId && <p id="room-floor-error" role="alert" className="prop-field-error">{fieldErrors.floorId}</p>}
+              {floorError && <p id="room-floor-error" role="alert" className="prop-field-error">{floorError}</p>}
+              {ready && previous && selectedFloorObj && (moved ?
+                <div role="alert" className="prop-banner prop-banner--warn">
+                  <p>“{selectedFloorObj.name}” đã chuyển từ cấp {previous.level} sang cấp {selectedFloorObj.level}. Hãy xác nhận hoặc chọn tầng khác.</p>
+                  <button className="prop-btn" type="button" disabled={isPending || buildingUnavailable}
+                    onClick={() => acknowledge(selectedFloorObj)}>Xác nhận tầng hiện tại</button>
+                </div> : previous.name !== selectedFloorObj.name &&
+                <p role="status">“{previous.name}” đã đổi tên thành “{selectedFloorObj.name}”.</p>)}
               {onRetryFloors && <button ref={retry} type="button" className="prop-btn" disabled={isPending}
                 onClick={onRetryFloors}>Thử lại</button>}
             </div>
@@ -280,17 +323,26 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
               </label>
               <input
                 id="room-area"
-                type="number"
-                step="any"
-                min="0.01"
+                ref={areaRef}
+                type="text"
+                inputMode="decimal"
+                aria-required={!isLocked}
+                aria-invalid={Boolean(areaError)}
+                aria-describedby={areaError ? 'room-area-error' : undefined}
+                onBlur={() => setAreaTouched(true)}
                 className="prop-input"
-                value={area}
-                onChange={(e) => setArea(e.target.value === '' ? '' : Number(e.target.value))}
-                placeholder="VD: 28.5"
-                required={!isLocked}
+                value={areaText}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setArea(value);
+                  // Allow a decimal separator while the user is still typing.
+                  setAreaTouched(value !== '' && value !== '-' && !/^\d+[.,]$/.test(value));
+                  onAreaChange?.();
+                }}
+                placeholder="VD: 28,5"
                 disabled={isPending || isLocked}
               />
-              {fieldErrors.area && <p className="prop-field-error">{fieldErrors.area}</p>}
+              {areaError && <p id="room-area-error" role="alert" className="prop-field-error">{areaError}</p>}
             </div>
 
             <div className="room-default-prices">
@@ -345,7 +397,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
             <button
               type="submit"
               className="prop-btn prop-btn--primary"
-              disabled={isPending || floorBlocked || (!roomDetail && (!floorId || !code.trim() || !name.trim() || area === ''))}
+              disabled={isPending || floorBlocked || Boolean(moved) || (!roomDetail && (!floorId || !code.trim() || !name.trim()))}
             >
               {isPending ? 'Đang lưu...' : roomDetail ? 'Lưu thay đổi' : 'Khai báo phòng'}
             </button>
