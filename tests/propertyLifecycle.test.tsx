@@ -45,6 +45,39 @@ describe('property forms preserve drafts and reset between editing sessions', ()
     expect(value('Cấp tầng (*)')).toBe('1');
   });
 
+  it.each([null, floor])('UC13_VAL_007 checks floor names for %o', current => {
+    const props = { ...formProps(), buildingId: building.id, floor: current };
+    render(<FloorModal {...props} />);
+    const save = screen.getByRole('button', { name: current ? 'Lưu thay đổi' : 'Thêm tầng' });
+    change('Tên tầng (*)', 'Đ'.repeat(101));
+    fireEvent.click(save);
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('100 ký tự. Vui lòng bớt 1 ký tự.');
+    expect(value('Tên tầng (*)')).toHaveLength(101);
+    change('Tên tầng (*)', 'Đ'.repeat(100));
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Đ'.repeat(100) }));
+  });
+
+  it.each([null, room])('UC13_VAL_007 checks both room fields for %o', current => {
+    const props = { ...formProps(), buildingId: building.id, roomDetail: current, floors: [floor], onOpenAddFloor: vi.fn() };
+    render(<RoomModal {...props} />);
+    const save = screen.getByRole('button', { name: current ? 'Lưu thay đổi' : 'Khai báo phòng' });
+    const code = 'A'.repeat(50);
+    const name = 'ệ'.repeat(150);
+    change('Mã phòng (*)', code + 'X');
+    change('Tên phòng (*)', name + 'XY');
+    fireEvent.click(save);
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(document.activeElement?.id).toBe('room-code');
+    change('Mã phòng (*)', code);
+    expect(screen.getByRole('alert').textContent).toContain('150 ký tự. Vui lòng bớt 2 ký tự.');
+    change('Tên phòng (*)', name);
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({code, name}));
+  });
+
   it.each([null, floor])('rejects invalid levels before submit for %o', (current) => {
     const props = { ...formProps(), buildingId: building.id, floor: current };
     render(<FloorModal {...props} />);

@@ -1,3 +1,4 @@
+import { textLimit } from './textLimit';
 import React, { useState } from 'react';
 import { PropertyDialog } from './PropertyDialog';
 import type { Floor, RoomDetail, CreateRoomInput, UpdateRoomInput } from '../../types/properties';
@@ -27,7 +28,7 @@ interface RoomModalProps {
   floors: Floor[];
   defaultFloorId?: string;
   onRetryFloors?: () => void;
-  onFieldChange?: (field: 'area' | 'defaultRent' | 'defaultDeposit') => void;
+  onFieldChange?: (field: 'code' | 'name' | 'area' | 'defaultRent' | 'defaultDeposit') => void;
   onSelectFloor?: () => void;
   syncing?: boolean;
   buildingUnavailable?: boolean;
@@ -120,6 +121,8 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       : floors;
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');
+  const codeLimit = textLimit('room-code', code, fieldErrors.code);
+  const nameLimit = textLimit('room-name', name, fieldErrors.name);
   const [areaText, setArea] = useState(String(roomDetail?.area ?? 28));
   const area = areaText.trim().replace(',', '.');
   const areaRef = React.useRef<HTMLInputElement>(null);
@@ -160,6 +163,10 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isPending || floorBlocked) return;
+    if (!isLocked && (codeLimit.error || nameLimit.error)) {
+      e.currentTarget.querySelector<HTMLInputElement>(codeLimit.error ? '#room-code' : '#room-name')?.focus();
+      return;
+    }
     if (!isLocked && validateArea(area)) {
       setAreaTouched(true);
       areaRef.current?.focus();
@@ -211,7 +218,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
 
         <form onSubmit={handleSubmit}>
           <div className="prop-dialog-body">
-            {error && !fieldErrors.area && !fieldErrors.defaultRent && !fieldErrors.defaultDeposit && (
+            {error && !fieldErrors.code && !fieldErrors.name && !fieldErrors.area && !fieldErrors.defaultRent && !fieldErrors.defaultDeposit && (
               <div className="prop-banner prop-banner--error" role="alert">
                 <p>{error}</p>
               </div>
@@ -303,15 +310,19 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
               </label>
               <input
                 id="room-code"
+                {...codeLimit.input}
                 className="prop-input"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  onFieldChange?.('code');
+                }}
                 placeholder="VD: P101, A202, Studio-1..."
                 required={!isLocked}
                 disabled={isPending || isLocked}
                 autoFocus={!isLocked}
               />
-              {fieldErrors.code && <p className="prop-field-error">{fieldErrors.code}</p>}
+              <p {...codeLimit.description}>{codeLimit.hint}</p>
             </div>
 
             {/* Room Name */}
@@ -321,14 +332,18 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
               </label>
               <input
                 id="room-name"
+                {...nameLimit.input}
                 className="prop-input"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  onFieldChange?.('name');
+                }}
                 placeholder="VD: Phòng Studio Ban Công 101..."
                 required={!isLocked}
                 disabled={isPending || isLocked}
               />
-              {fieldErrors.name && <p className="prop-field-error">{fieldErrors.name}</p>}
+              <p {...nameLimit.description}>{nameLimit.hint}</p>
             </div>
 
             {/* Room Area */}

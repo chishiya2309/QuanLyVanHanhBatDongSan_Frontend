@@ -1,3 +1,4 @@
+import { textLimit } from './textLimit';
 import React, { useState } from 'react';
 import { useConnectionStatus } from '../../hooks/useConnectionStatus';
 import { connectionMessages } from '../../services/connectionErrors';
@@ -40,6 +41,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
   onSubmit,
 }) => {
   const [name, setName] = useState(floor?.name ?? '');
+  const nameLimit = textLimit('floor-name', name, fieldErrors.name);
   const [level, setLevel] = useState(String(floor?.level ?? 1));
   const [levelBlurred, setLevelBlurred] = useState(false);
   const connection = useConnectionStatus();
@@ -58,7 +60,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
   const validFormat = /^-?\d+$/.test(rawLevel);
   const number = validFormat ? Number(rawLevel) : NaN;
   const inRange = number >= -2147483648 && number <= 2147483647;
-  const canSave = !syncing && !syncError && !isPending && !offline && !locked && Boolean(name.trim()) && inRange && !fieldErrors.level && !fieldErrors.name;
+  const canSave = !syncing && !syncError && !isPending && !offline && !locked && Boolean(name.trim()) && inRange && !fieldErrors.level && !nameLimit.error;
 
   function levelMessage() {
     if (fieldErrors.level) return fieldErrors.level;
@@ -113,6 +115,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
               <label htmlFor="floor-name">Tên tầng (*)</label>
               <input
                 id="floor-name"
+                {...nameLimit.input}
                 className="prop-input"
                 value={name}
                 onChange={(e) => {
@@ -124,7 +127,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
                 disabled={isPending || locked}
                 autoFocus
               />
-              {fieldErrors.name && <p className="prop-field-error">{fieldErrors.name}</p>}
+              <p {...nameLimit.description}>{nameLimit.hint}</p>
             </div>
 
             <div className="prop-field">

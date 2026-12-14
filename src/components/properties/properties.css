@@ -515,7 +515,16 @@
   border-color: var(--color-accent-primary);
 }
 
+.prop-length-hint {
+  margin: 0;
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
 .room-card-code {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--text-md);
@@ -525,9 +534,7 @@
 .room-card-name {
   font-size: var(--text-xs);
   color: var(--color-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .room-card-pricing {
