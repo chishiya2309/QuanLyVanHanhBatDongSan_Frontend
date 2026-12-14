@@ -21,6 +21,11 @@ window.fetch = async (input, options) => {
   if (path.endsWith('/floors')) {
     if (options?.method === 'POST') {
       const added = { ...JSON.parse(String(options.body)), id: 'new', buildingId: 'a', roomCount: 0 };
+      sessionStorage.setItem('uc13-floor-request', String(options.body));
+      if (floors.some(f => f.level === added.level)) {
+        const message = 'Cấp tầng đã tồn tại trong tòa nhà này';
+        return Response.json({ message, fieldErrors: { level: message } }, { status: 409 });
+      }
       localStorage.setItem('uc13-floors', JSON.stringify([...floors, added]));
       return ok(added);
     }
