@@ -1,15 +1,13 @@
-const MAX_VND_DIGITS = 15;
+export const MAX_ROOM_PRICE = 999_999_999_999;
 
-export function formatVndInput(value: number | ''): string {
-  if (value === '' || !Number.isFinite(value)) return '';
-  const normalized = Math.max(0, Math.trunc(value));
-  return String(normalized).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export function formatVndInput(value: number | string): string {
+  if (typeof value === 'number' && !Number.isFinite(value)) return '';
+  const digits = typeof value === 'string' ? value : String(Math.max(0, Math.trunc(value)));
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-export function parseVndInput(raw: string): number | '' {
-  const digits = raw.replace(/\D/g, '').slice(0, MAX_VND_DIGITS);
-  if (digits === '') return '';
-  return Number(digits);
+export function parseVndInput(raw: string): string {
+  return raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
 }
 
 export function caretOffsetForDigitCount(formatted: string, digitCount: number): number {

@@ -47,6 +47,35 @@ describe('RoomModal', () => {
     return { props, view, save: screen.getByRole('button', { name: 'Khai báo phòng' }) };
   }
 
+  it.each(['Giá thuê', 'Tiền cọc'])('UC13_VAL_005 validates %s before converting to a number', label => {
+    const { props, save } = draft();
+    const input = screen.getByLabelText(new RegExp(label)) as HTMLInputElement;
+    for (const value of ['1000000000000', '999999999999999999']) {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.click(save);
+      expect(input.value.replaceAll('.', '')).toBe(value);
+      expect(document.activeElement).toBe(input);
+      expect(screen.getByRole('alert').textContent).toBe(label + ' vượt quá giới hạn cho phép. Vui lòng nhập tối đa 999.999.999.999 đồng.');
+      expect(props.onSubmit).not.toHaveBeenCalled();
+    }
+    fireEvent.change(input, { target: { value: '999999999999' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      [label === 'Giá thuê' ? 'defaultRent' : 'defaultDeposit']: 999999999999,
+    }));
+  });
+
+  it('UC13_VAL_005 formats and saves large prices', () => {
+    const { props, save } = draft();
+    fireEvent.change(screen.getByLabelText(/Giá thuê/), {target: {value:'150000000'}});
+    fireEvent.change(screen.getByLabelText(/Tiền cọc/), {target: {value:'450000000'}});
+    expect(screen.getByDisplayValue('150.000.000')).toBeTruthy();
+    expect(screen.getByDisplayValue('450.000.000')).toBeTruthy();
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ defaultRent: 150000000, defaultDeposit: 450000000 }));
+  });
+
   it.each([
     ['999999999', 'Diện tích vượt quá giới hạn cho phép. Vui lòng nhập tối đa 99.999.999,99 m².'],
     ['0', 'Diện tích phải lớn hơn 0.'],

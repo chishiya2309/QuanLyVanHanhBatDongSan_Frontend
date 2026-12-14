@@ -162,10 +162,26 @@ try {
     await a.type('#room-name', 'Phòng 109');
     await a.$eval('#room-area', element => element.select());
     await a.keyboard.type(decimal);
+    for (const [id, value] of [['rent','150000000'], ['deposit','450000000']]) {
+      const input = '#room-' + id;
+      await a.$eval(input, el => el.select());
+      await a.keyboard.type('999999999999999999');
+      assert.equal(await a.$eval(input, el => el.value), '999.999.999.999.999.999');
+      await a.click(save);
+      assert.equal(await a.evaluate(() => document.activeElement.id), 'room-' + id);
+      assert.ok((await a.$eval(input + '-error', el => el.textContent)).includes('999.999.999.999 đồng'));
+      await layout(a);
+      await a.$eval(input, el => el.select());
+      await a.keyboard.type(value);
+    }
     await a.click(save);
     await a.waitForSelector('#room-code', {hidden:true});
     assert.equal(await a.evaluate(() => JSON.parse(sessionStorage.getItem('uc13-saves'))[1].area), Number(decimal));
-    console.log('PASS UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
+    const saved = await a.evaluate(() => JSON.parse(sessionStorage.getItem('uc13-saves')));
+    assert.equal(saved.length, 2);
+    assert.equal(saved[1].defaultRent, 150000000);
+    assert.equal(saved[1].defaultDeposit, 450000000);
+    console.log('PASS UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
   }
   assert.deepEqual(errors,[]);
 } catch (err) {

@@ -123,6 +123,20 @@ describe('property forms preserve drafts and reset between editing sessions', ()
     expect(value('Mã phòng (*)')).toBe('');
   });
 
+  it('keeps an unchanged legacy rent but rejects a new over-limit rent', () => {
+    const props = { ...formProps(), buildingId: building.id, floors: [floor],
+      roomDetail: { ...room, defaultRent: 999999999999999 }, onOpenAddFloor: vi.fn() };
+    render(<RoomModal {...props} />);
+    const save = screen.getByRole('button', { name: 'Lưu thay đổi' });
+    fireEvent.change(screen.getByLabelText(/Tên phòng/), {target:{value:'Phòng A mới'}});
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledWith(expect.objectContaining({defaultRent:999999999999999, name:'Phòng A mới'}));
+    fireEvent.change(screen.getByLabelText(/Giá thuê/), {target:{value:'1000000000000'}});
+    fireEvent.click(save);
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toContain('999.999.999.999 đồng');
+  });
+
   it('preserves zero prices and submits only allowed fields for a locked room', () => {
     const props = { ...formProps(), buildingId: building.id, floors: [floor], roomDetail: { ...room, canEditBasicInfo: false }, onOpenAddFloor: vi.fn() };
     render(<RoomModal {...props} />);
