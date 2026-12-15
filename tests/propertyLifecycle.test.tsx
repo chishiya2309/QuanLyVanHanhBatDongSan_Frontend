@@ -32,6 +32,21 @@ describe('property forms preserve drafts and reset between editing sessions', ()
     expect(value('Tên khu vực (*)')).toBe('');
   });
 
+  it('closes with one Escape and ignores held Escape or a pending save', () => {
+    const props = { ...formProps(), buildingId: building.id, floor: null };
+    const view = render(<FloorModal {...props} />);
+    const name = screen.getByLabelText('Tên tầng (*)');
+    fireEvent.keyDown(name, {key:'Escape', repeat:true});
+    expect(props.onClose).not.toHaveBeenCalled();
+    view.rerender(<FloorModal {...props} isPending />);
+    fireEvent.keyDown(screen.getByRole('dialog'), {key:'Escape'});
+    expect(props.onClose).not.toHaveBeenCalled();
+    view.rerender(<FloorModal {...props} />);
+    fireEvent.keyDown(name, {key:'Escape'});
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(props.onSubmit).not.toHaveBeenCalled();
+  });
+
   it('keeps floor level zero and resets the floor form when reopened or switched to create', () => {
     const props = { ...formProps(), buildingId: building.id, floor };
     const view = render(<FloorModal {...props} />);

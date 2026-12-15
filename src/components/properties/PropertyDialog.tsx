@@ -17,6 +17,7 @@ export function PropertyDialog({ children, labelledBy, onClose, pending = false,
     const overflow = document.body.style.overflowY;
     document.body.style.overflowY = 'hidden';
     dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-initial-focus]:enabled')?.focus({ preventScroll: true });
     return () => {
       dialog.close();
       document.body.style.overflowY = overflow;
@@ -27,6 +28,13 @@ export function PropertyDialog({ children, labelledBy, onClose, pending = false,
   return <dialog ref={ref} className={className ?? (drawer ? 'prop-drawer' : 'prop-dialog')} aria-labelledby={labelledBy}
     aria-busy={pending || undefined}
     onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!pending && !event.repeat) onClose();
+        return;
+      }
       if (event.key !== 'Tab') return;
       const dialog = event.currentTarget;
       const controls = [...dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]

@@ -332,7 +332,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 placeholder="VD: P101, A202, Studio-1..."
                 required={!isLocked}
                 disabled={isPending || isLocked}
-                autoFocus={!isLocked}
+                data-initial-focus={!isLocked || undefined}
               />
               <p {...codeLimit.description}>{codeLimit.hint}</p>
             </div>
