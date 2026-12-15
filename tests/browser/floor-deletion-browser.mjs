@@ -198,7 +198,34 @@ try {
     assert.equal(saved.length, 2);
     assert.equal(saved[1].defaultRent, 150000000);
     assert.equal(saved[1].defaultDeposit, 450000000);
-    console.log('PASS UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
+    await a.click('.floor-section:last-child .floor-actions .prop-btn--primary');
+    await a.waitForSelector('#room-floor:enabled');
+    const floorId = await a.$eval('#room-floor', el => el.value);
+    const draft = {code:'P101', name:'Phòng 101 Ban Công Rộng', area:'28.5', rent:'5200000', deposit:'10400000'};
+    for (const [field, value] of Object.entries(draft)) {
+      await a.$eval('#room-' + field, el => el.select());
+      await a.keyboard.sendCharacter(value);
+    }
+    await a.click(save);
+    await a.waitForFunction(() => document.activeElement?.id === 'room-code' && document.querySelector('#room-code-hint[role=alert]'));
+    assert.match(await a.$eval('#room-code-hint', el => el.textContent), /Mã phòng đã tồn tại trong tầng này/);
+    assert.equal(await a.$('dialog .prop-banner--error'), null);
+    assert.ok(await a.$eval('#room-code-hint', el => {
+      const bounds = el.getBoundingClientRect();
+      const dialog = el.closest('dialog').getBoundingClientRect();
+      return bounds.top >= dialog.top && bounds.bottom <= dialog.bottom;
+    }));
+    await layout(a);
+    await a.$eval('#room-code', el => el.select());
+    await a.keyboard.sendCharacter('P102');
+    assert.equal(await a.$('#room-code-hint[role=alert]'), null);
+    await a.click(save);
+    await a.waitForSelector('#room-code', {hidden:true});
+    const records = await a.evaluate(() => JSON.parse(sessionStorage.getItem('uc13-saves')));
+    assert.equal(records.length, 3);
+    assert.deepEqual(records[2], {floorId, expectedFloorLevel: width === 390 ? 4 : 1,
+      code:'P102', name:draft.name, area:28.5, defaultRent:5200000, defaultDeposit:10400000});
+    console.log('PASS UC13_UX_002 UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
   }
   assert.deepEqual(errors,[]);
 } catch (err) {

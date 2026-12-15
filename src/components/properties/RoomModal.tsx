@@ -121,6 +121,18 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
       : floors;
   const [code, setCode] = useState(roomDetail?.code ?? '');
   const [name, setName] = useState(roomDetail?.name ?? '');
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const firstError = fieldErrors.code ? 'room-code' : fieldErrors.name ? 'room-name'
+    : fieldErrors.area ? 'room-area' : fieldErrors.defaultRent ? 'room-rent'
+    : fieldErrors.defaultDeposit ? 'room-deposit' : null;
+  React.useEffect(() => {
+    if (isPending || floorError || !firstError) return;
+    const input = formRef.current?.querySelector<HTMLInputElement>('#' + firstError);
+    if (!input || input.disabled) return;
+    input.focus({ preventScroll: true });
+    input.closest('.prop-field')?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+  }, [isPending, floorError, firstError]);
+
   const codeLimit = textLimit('room-code', code, fieldErrors.code);
   const nameLimit = textLimit('room-name', name, fieldErrors.name);
   const [areaText, setArea] = useState(String(roomDetail?.area ?? 28));
@@ -216,7 +228,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form ref={formRef} onSubmit={handleSubmit}>
           <div className="prop-dialog-body">
             {error && !fieldErrors.code && !fieldErrors.name && !fieldErrors.area && !fieldErrors.defaultRent && !fieldErrors.defaultDeposit && (
               <div className="prop-banner prop-banner--error" role="alert">
