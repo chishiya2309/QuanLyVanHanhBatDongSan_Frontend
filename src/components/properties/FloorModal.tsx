@@ -125,7 +125,7 @@ const FloorModalForm: React.FC<FloorModalProps> = ({
                 placeholder="VD: Tầng Trệt, Tầng 1, Tầng Lửng..."
                 required
                 disabled={isPending || locked}
-                autoFocus
+                data-initial-focus
               />
               <p {...nameLimit.description}>{nameLimit.hint}</p>
             </div>

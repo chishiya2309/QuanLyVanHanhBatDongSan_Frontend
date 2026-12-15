@@ -42,6 +42,33 @@ try {
       await layout(page);
     }
     await a.bringToFront();
+    const addRoom = '.floor-section:last-child .floor-actions .prop-btn--primary';
+    await a.click(addRoom);
+    await a.waitForSelector('#room-floor:enabled');
+    assert.equal(await a.evaluate(() => document.activeElement.id), 'room-code');
+    await a.type('#room-code', 'DRAFT');
+    await a.keyboard.press('Tab');
+    assert.equal(await a.evaluate(() => document.activeElement.id), 'room-name');
+    await a.keyboard.down('Shift');
+    await a.keyboard.press('Tab');
+    await a.keyboard.up('Shift');
+    assert.equal(await a.evaluate(() => document.activeElement.id), 'room-code');
+    const addFloor = 'dialog[open] .prop-link-action:not(.prop-link-action--muted)';
+    await a.waitForSelector(addFloor + ':enabled');
+    await a.focus(addFloor);
+    await a.keyboard.press('Enter');
+    await a.waitForSelector('#floor-name');
+    assert.equal(await a.evaluate(() => document.activeElement.id), 'floor-name');
+    await a.keyboard.type('Draft');
+    await a.keyboard.press('Escape');
+    await a.waitForSelector('#floor-name', {hidden:true});
+    assert.equal(await a.$eval('#room-code', el => el.value), 'DRAFT');
+    assert.ok(await a.$eval(addFloor, el => document.activeElement === el));
+    await a.keyboard.press('Escape');
+    await a.waitForSelector('dialog[open]', {hidden:true});
+    assert.ok(await a.$eval(addRoom, el => document.activeElement === el));
+    assert.equal(await a.evaluate(() => sessionStorage.getItem('uc13-saves')), null);
+    assert.equal(await a.evaluate(() => sessionStorage.getItem('uc13-floor-request')), null);
     await a.evaluate(() => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === '+ Thêm tầng').click());
     await a.waitForSelector('#floor-level');
     await a.focus('#floor-name');
@@ -225,7 +252,7 @@ try {
     assert.equal(records.length, 3);
     assert.deepEqual(records[2], {floorId, expectedFloorLevel: width === 390 ? 4 : 1,
       code:'P102', name:draft.name, area:28.5, defaultRent:5200000, defaultDeposit:10400000});
-    console.log('PASS UC13_UX_002 UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
+    console.log('PASS UC13_UX_006 UC13_UX_002 UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
   }
   assert.deepEqual(errors,[]);
 } catch (err) {
