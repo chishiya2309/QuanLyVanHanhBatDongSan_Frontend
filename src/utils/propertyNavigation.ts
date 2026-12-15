@@ -34,10 +34,15 @@ export function parseRoomsRoute(pathname: string, search: string): RoomsRoute | 
     : null;
   const floorId = params.get('floorId') || null;
 
-  return { view, buildingId, roomId, action, floorId, keyword: params.get('keyword') || undefined, areaId: params.get('areaId') || undefined, status: params.get('status') || undefined };
+  const page = Number(params.get('page'));
+  const size = Number(params.get('size'));
+  return { ...(Number.isSafeInteger(page) && page > 1 ? { page } : {}),
+    ...([50, 100].includes(size) ? { size } : {}),
+    ...(params.get('sort') ? { sort: params.get('sort')! } : {}), view, buildingId, roomId, action, floorId, keyword: params.get('keyword') || undefined, areaId: params.get('areaId') || undefined, status: params.get('status') || undefined };
 }
 
 export function roomsUrl(params: {
+  page?: number; size?: number; sort?: string;
   view?: 'matrix' | 'table';
   buildingId?: string | null;
   roomId?: string | null;
@@ -56,6 +61,9 @@ export function roomsUrl(params: {
   if (params.keyword) q.set('keyword', params.keyword);
   if (params.areaId) q.set('areaId', params.areaId);
   if (params.status) q.set('status', params.status);
+  if (params.page && params.page > 1) q.set('page', String(params.page));
+  if (params.size && params.size !== 20) q.set('size', String(params.size));
+  if (params.sort && params.sort !== 'location') q.set('sort', params.sort);
   const qs = q.toString();
   return `/rooms${qs ? `?${qs}` : ''}`;
 }

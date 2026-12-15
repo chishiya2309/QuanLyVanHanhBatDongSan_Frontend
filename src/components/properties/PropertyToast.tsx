@@ -4,6 +4,7 @@ export interface PropertyToastNotice {
   id: number;
   kind: 'success' | 'error';
   message: string;
+  action?: {label: string; run: () => void};
 }
 
 interface PropertyToastProps {
@@ -92,7 +93,12 @@ const PropertyToastItem: React.FC<PropertyToastItemProps> = ({
         )}
       </div>
 
-      <p className="prop-toast-message">{notice.message}</p>
+      <p className="prop-toast-message">{notice.message}
+        {notice.action && <button type="button" className="prop-link-action" onClick={() => {
+          notice.action?.run();
+          onDismiss();
+        }}>{notice.action.label}</button>}
+      </p>
 
       <button
         type="button"

@@ -1,3 +1,5 @@
+import { compareCode, matchesRoom, revealItem, statusLabels } from './roomList';
+import type { RoomFilterParams } from '../../types/properties';
 import React from 'react';
 import type { BuildingOverview, Floor, RoomOverviewItem } from '../../types/properties';
 
@@ -30,6 +32,9 @@ function FloorActions({ floor, onDelete }: { floor: Floor; onDelete: (floor: Flo
 }
 
 interface BuildingOverviewMatrixProps {
+  filter: RoomFilterParams;
+  onFloor: (id?: string) => void;
+  target?: string;
   overview: BuildingOverview | null;
   loading: boolean;
   readOnly?: boolean;
@@ -41,7 +46,7 @@ interface BuildingOverviewMatrixProps {
 }
 
 export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
-  overview,
+  overview, filter, onFloor, target,
   loading,
   readOnly = false,
   onOpenAddFloor,
@@ -50,6 +55,23 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
   onOpenAddRoom,
   onSelectRoom,
 }) => {
+  const storageKey = 'rentops:folds:' + overview?.buildingId;
+  const [folds, setFolds] = React.useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem(storageKey) || '{}') ?? {}; } catch { return {}; }
+  });
+  function remember(next: Record<string, boolean>) {
+    setFolds(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Session only. */ }
+  }
+  const [lastTarget, setLastTarget] = React.useState<string>();
+  if (lastTarget !== target) {
+    setLastTarget(target);
+    const floor = overview?.floors.find(f => target === 'floor-' + f.floorId || f.rooms.some(r => target === 'room-' + r.id));
+    if (floor) setFolds({ ...folds, [floor.floorId]: false, ['search-' + floor.floorId]: false });
+  }
+  React.useEffect(() => {
+    if (target) revealItem(target);
+  }, [target]);
   if (loading) {
     return <p className="prop-loading-state">Đang tải sơ đồ tầng và phòng...</p>;
   }
@@ -77,7 +99,7 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
       case 'OCCUPIED':
         return <span className="prop-badge prop-badge--occupied">Đang thuê {item.isMaintenance ? '· Bảo trì' : ''}</span>;
       case 'RESERVED':
-        return <span className="prop-badge prop-badge--reserved">Đang cọc {item.isMaintenance ? '· Bảo trì' : ''}</span>;
+        return <span className="prop-badge prop-badge--reserved">Đã đặt cọc {item.isMaintenance ? '· Bảo trì' : ''}</span>;
       case 'MAINTENANCE':
         return <span className="prop-badge prop-badge--maint">Bảo trì</span>;
       case 'VACANT':
@@ -86,13 +108,42 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
     }
   };
 
+  const floors = overview.floors.map(floor => ({
+    ...floor,
+    rooms: Array.from(new Map(floor.rooms.map(room => [room.id, room])).values()),
+  })).sort((a, b) => a.floorLevel - b.floorLevel);
+  const searching = Boolean(filter.keyword?.trim() || filter.status);
+  const sections = floors.filter(f => !filter.floorId || filter.floorId === f.floorId)
+    .map(floor => ({ floor, rooms: floor.rooms.filter(room => matchesRoom(room, filter)).sort(compareCode) }))
+    .filter(section => !searching || section.rooms.length);
+  const foldKey = (id: string) => searching ? 'search-' + id : id;
+  const expanded = (id: string) => !folds[foldKey(id)];
+  const collapse = sections.some(({floor, rooms}) => rooms.length && expanded(floor.floorId));
   return (
     <div className="matrix-container">
-      {overview.floors.map((floor) => {
+      <nav className="room-jumps" aria-label="Chọn tầng">
+        <div>
+          <button type="button" aria-pressed={!filter.floorId} onClick={() => onFloor()}>Tất cả</button>
+          {floors.map(f => <button type="button" key={f.floorId} title={f.floorName} aria-label={'Chọn ' + f.floorName}
+            aria-pressed={filter.floorId === f.floorId} onClick={() => {
+              remember({...folds, [foldKey(f.floorId)]: false});
+              onFloor(f.floorId);
+            }}>{f.floorLevel < 0 ? 'B' + -f.floorLevel : f.floorLevel || 'Trệt'}</button>)}
+        </div>
+        {sections.some(s => s.rooms.length > 0) && <button type="button" onClick={() =>
+          remember({...folds, ...Object.fromEntries(sections.map(s => [foldKey(s.floor.floorId), collapse]))})}>
+          {collapse ? 'Thu gọn tất cả' : 'Mở rộng tất cả'}</button>}
+      </nav>
+      {searching && <p role="status">{sections.reduce((n, s) => n + s.rooms.length, 0)} phòng phù hợp</p>}
+      {!sections.length && <p className="prop-empty">Không có phòng phù hợp. Hãy đổi tầng hoặc xóa bộ lọc.</p>}
+      {sections.map(({floor, rooms}) => {
         const total = floor.rooms.length;
-        const occupied = floor.rooms.filter((r) => r.status === 'OCCUPIED' || r.status === 'RESERVED').length;
-        const rate = total > 0 ? Math.round((occupied / total) * 100) : 0;
-
+        const open = expanded(floor.floorId);
+        const stats = Object.entries(statusLabels).map(([status, label]) => {
+          const count = floor.rooms.filter(room => status === 'MAINTENANCE'
+            ? room.isMaintenance || room.status === status : room.status === status).length;
+          return count ? count + ' ' + label.toLowerCase() : '';
+        }).filter(Boolean);
         const floorObj: Floor = {
           id: floor.floorId,
           buildingId: overview.buildingId,
@@ -105,15 +156,14 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
         };
 
         return (
-          <section key={floor.floorId} className="floor-section" aria-label={`Tầng ${floor.floorName}`}>
+          <section key={floor.floorId} id={'floor-' + floor.floorId} className={target === 'floor-' + floor.floorId ? 'floor-section room-highlight' : 'floor-section'} aria-label={`Tầng ${floor.floorName}`}>
             <header className="floor-header">
               <div className="floor-header-title">
-                <h3>
-                  {floor.floorName} (Cấp {floor.floorLevel})
-                </h3>
-                <span className="floor-occupancy">
-                  {total} phòng, {occupied} đã ở/cọc ({rate}%)
-                </span>
+                <h3>{total ? <button type="button" className="floor-toggle" aria-expanded={open}
+                  onClick={() => remember({...folds, [foldKey(floor.floorId)]: open})}>
+                  <span aria-hidden="true">{open ? '▾' : '▸'} </span>{floor.floorName} (Cấp {floor.floorLevel})
+                </button> : floor.floorName + ' (Cấp ' + floor.floorLevel + ')'}</h3>
+                <span className="floor-occupancy">{total ? [searching ? rooms.length + '/' + total + ' phòng' : total + ' phòng', ...stats].join(' · ') : 'Chưa có phòng'}</span>
               </div>
               <div className="floor-actions">
                 <button
@@ -138,27 +188,17 @@ export const BuildingOverviewMatrix: React.FC<BuildingOverviewMatrixProps> = ({
               </div>
             </header>
 
-            {floor.rooms.length === 0 ? (
-              <div className="floor-empty">
-                <p>Tầng này chưa có phòng nào.</p>
-                <button
-                  type="button"
-                  className="prop-link-action"
-                  onClick={() => onOpenAddRoom(floor.floorId)}
-                >
-                  + Khai báo phòng vào tầng này
-                </button>
-              </div>
-            ) : (
+            {rooms.length > 0 && open && (
               <div className="floor-rooms-grid">
-                {floor.rooms.map((room) => (
+                {rooms.map((room) => (
                   <article
                     key={room.id}
-                    className="room-card"
+                    id={'room-' + room.id}
+                    className={target === 'room-' + room.id ? 'room-card room-highlight' : 'room-card'}
                     onClick={() => onSelectRoom(room.id, 'detail')}
                     title="Nhấn để xem chi tiết phòng"
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="room-card-head">
                       <span className="room-card-code">{room.code}</span>
                       {renderBadge(room)}
                     </div>

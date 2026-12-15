@@ -7,7 +7,7 @@ interface RoomDetailDrawerProps {
   isOpen: boolean;
   roomId: string | null;
   buildingId?: string | null;
-  initialTab?: 'detail' | 'history';
+  initialTab?: 'detail' | 'history' | 'tenancy';
   onClose: () => void;
   onEditRoom: (room: RoomDetail) => void;
   onConfigureServices?: (room: RoomDetail) => void;
@@ -31,7 +31,7 @@ const RoomDetailDrawerContent: React.FC<RoomDetailDrawerProps & { roomId: string
   onSessionExpired,
 }) => {
   const [activeTab, setActiveTab] = useState<'detail' | 'tenancy' | 'state'>(
-    initialTab === 'history' ? 'state' : 'detail'
+    initialTab === 'history' ? 'state' : initialTab
   );
   const [detail, setDetail] = useState<RoomDetail | null>(null);
   const [history, setHistory] = useState<RoomHistory | null>(null);

@@ -9,6 +9,17 @@ const invalid = 'Tầng được chọn không hợp lệ';
 window.fetch = async (input, options) => {
   const path = String(input);
   const floors: typeof initial = JSON.parse(localStorage.getItem('uc13-floors') ?? JSON.stringify(initial));
+  const examples = Array.from({length: 25}, (_, i) => ({
+    code: i === 0 ? 'A'.repeat(50) : 'P' + i,
+    name: i === 0 ? 'ệ'.repeat(150) : 'Phòng Đẹp ' + i, floorId:'f1', area: 30 + i, defaultRent: 5000000 - i, defaultDeposit:0,
+  }));
+  const rows = [...(location.search.includes('demo') ? examples : []),
+    ...JSON.parse(sessionStorage.getItem('uc13-saves') ?? '[]')].map((row,i) => ({
+      ...row, id:'r'+i, buildingId:'a', buildingName:building.name, areaName:'Khu A',
+      floorName: floors.find(f => f.id === row.floorId)?.name, floorLevel:1,
+      status:i === 0 ? 'OCCUPIED' : 'VACANT', isMaintenance:i === 0,
+    }));
+  if (path.includes('/rooms/search')) return ok(rows);
   if (path.endsWith('/csrf')) return ok({ token: 'preview', headerName: 'X-CSRF-TOKEN' });
   if (path.endsWith('/buildings')) return ok([building]);
   if (path.endsWith('/areas')) return ok([]);
@@ -22,7 +33,7 @@ window.fetch = async (input, options) => {
   }
   if (path.endsWith('/overview') && sessionStorage.getItem('uc13-offline')) throw new TypeError('offline');
   if (path.endsWith('/overview')) return ok({ buildingId: 'a', buildingName: building.name,
-    floors: floors.map(f => ({ floorId: f.id, floorName: f.name, version: f.version, floorLevel: f.level, rooms: [] })) });
+    floors: floors.map(f => ({ floorId: f.id, floorName: f.name, version: f.version, floorLevel: f.level, rooms: rows.filter(row => row.floorId === f.id) })) });
   if (options?.method === 'DELETE' && path.includes('/buildings/a/floors/')) {
     localStorage.setItem('uc13-floors', JSON.stringify(floors.filter(f => !path.endsWith('/' + f.id))));
     return new Response(null, { status: 204 });
@@ -51,7 +62,7 @@ window.fetch = async (input, options) => {
     }
     const saves = JSON.parse(sessionStorage.getItem('uc13-saves') ?? '[]');
     sessionStorage.setItem('uc13-saves', JSON.stringify([...saves, draft]));
-    return ok(draft);
+    return ok({...draft, id:'r'+rows.length});
   }
   throw new Error(path);
 };

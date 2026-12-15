@@ -604,6 +604,7 @@ function AuthenticatedDashboard({
           />
         ) : roomsRoute ? (
           <RoomsPage
+            key={JSON.stringify(roomsRoute)}
             route={roomsRoute}
             onNavigate={onNavigateRooms}
             onSessionExpired={() =>
