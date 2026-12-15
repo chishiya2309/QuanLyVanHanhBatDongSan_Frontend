@@ -616,6 +616,10 @@
   color: var(--color-ink-2);
 }
 
+.prop-dialog .prop-input[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
 .prop-field-error {
   color: var(--color-error);
   font-size: var(--text-xs);

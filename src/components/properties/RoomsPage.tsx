@@ -115,6 +115,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   );
 
   const [modalPending, setModalPending] = useState(false);
+  const duplicateCodeMessage = 'Mã phòng đã tồn tại trong tầng này. Vui lòng nhập mã khác hoặc chọn tầng khác.';
   const [modalError, setModalError] = useState<string | null>(null);
   const [modalFieldErrors, setModalFieldErrors] = useState<Record<string, string>>({});
 
@@ -425,6 +426,14 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           }
           setBuildingUnavailable(true);
         }
+        if (err.code === 'ROOM_CODE_DUPLICATE' ||
+            (err.status === 409 && err.message === 'Mã phòng đã tồn tại trong tầng này')) {
+          setModalFieldErrors({
+            ...err.fieldErrors,
+            code: selectedRoomDetail ? 'Mã phòng đã tồn tại trong tầng này. Vui lòng nhập mã khác.' : duplicateCodeMessage,
+          });
+          return;
+        }
         setModalError(err.message);
         setModalFieldErrors(err.fieldErrors);
         if (err.status === 404) {
@@ -718,6 +727,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         onSelectFloor={() => setModalFieldErrors(previous => {
           const next = { ...previous };
           delete next.floorId;
+          if (next.code === duplicateCodeMessage) delete next.code;
           return next;
         })}
         isOpen={roomModalOpen}

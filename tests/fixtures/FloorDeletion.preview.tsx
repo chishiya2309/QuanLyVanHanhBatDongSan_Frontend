@@ -46,6 +46,9 @@ window.fetch = async (input, options) => {
     if (!floors.some(f => f.id === draft.floorId)) {
       return Response.json({ message: invalid, fieldErrors: { floorId: invalid } }, { status: 404 });
     }
+    if (draft.code === 'P101') {
+      return Response.json({ code: 'ROOM_CODE_DUPLICATE', message: 'Mã phòng đã tồn tại trong tầng này' }, { status: 409 });
+    }
     const saves = JSON.parse(sessionStorage.getItem('uc13-saves') ?? '[]');
     sessionStorage.setItem('uc13-saves', JSON.stringify([...saves, draft]));
     return ok(draft);
