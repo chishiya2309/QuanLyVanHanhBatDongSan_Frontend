@@ -37,7 +37,9 @@ interface RoomModalProps {
   error: string | null;
   fieldErrors: Record<string, string>;
   onClose: () => void;
-  onSubmit: (input: CreateRoomInput | UpdateRoomInput) => void;
+  continueCount?: number;
+  savedCode?: string;
+  onSubmit: (input: CreateRoomInput | UpdateRoomInput, again?: boolean) => void;
   onOpenAddFloor: () => void;
   onOpenEditFloor?: (floor: Floor) => void;
 }
@@ -64,7 +66,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
   error,
   fieldErrors,
   onClose,
-  onSubmit,
+  onSubmit, continueCount = 0, savedCode,
   onOpenAddFloor,
   onOpenEditFloor,
 }) => {
@@ -133,6 +135,18 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
     input.closest('.prop-field')?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
   }, [isPending, floorError, firstError]);
 
+  const previousSave = React.useRef(continueCount);
+  const [lastSave, setLastSave] = useState(continueCount);
+  if (lastSave !== continueCount) {
+    setLastSave(continueCount);
+    setCode('');
+    setName('');
+  }
+  React.useEffect(() => {
+    if (isPending || previousSave.current === continueCount) return;
+    previousSave.current = continueCount;
+    formRef.current?.querySelector<HTMLInputElement>('#room-code')?.focus();
+  }, [continueCount, isPending]);
   const codeLimit = textLimit('room-code', code, fieldErrors.code);
   const nameLimit = textLimit('room-name', name, fieldErrors.name);
   const [areaText, setArea] = useState(String(roomDetail?.area ?? 28));
@@ -204,7 +218,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
     } else {
       // Create mode
       if (moved || !selectedFloorObj || !floorId || !code.trim() || !name.trim()) return;
-      onSubmit({
+      const input: CreateRoomInput = {
         floorId,
         expectedFloorLevel: selectedFloorObj.level,
         code: code.trim(),
@@ -212,7 +226,9 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
         area: Number(area),
         defaultRent: Number(defaultRent),
         defaultDeposit: Number(defaultDeposit),
-      });
+      };
+      if ((e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'continue') onSubmit(input, true);
+      else onSubmit(input);
     }
   };
 
@@ -334,6 +350,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
                 disabled={isPending || isLocked}
                 data-initial-focus={!isLocked || undefined}
               />
+              {savedCode && !roomDetail && !code && <p className="prop-help" role="status">Đã lưu {savedCode}. Nhập mã phòng tiếp theo.</p>}
               <p {...codeLimit.description}>{codeLimit.hint}</p>
             </div>
 
@@ -442,7 +459,7 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
             )}
           </div>
 
-          <div className="prop-dialog-footer">
+          <div className="prop-dialog-footer room-save-actions">
             <button type="button" className="prop-btn" onClick={onClose} disabled={isPending}>
               Hủy
             </button>
@@ -453,6 +470,10 @@ const RoomModalForm: React.FC<RoomModalProps> = ({
             >
               {isPending ? 'Đang lưu...' : roomDetail ? 'Lưu thay đổi' : 'Khai báo phòng'}
             </button>
+            {!roomDetail && <button value="continue" className="prop-btn"
+              disabled={isPending || floorBlocked || Boolean(moved) || !floorId || !code.trim() || !name.trim()}>
+              Lưu và thêm tiếp
+            </button>}
           </div>
         </form>
       </PropertyDialog>

@@ -289,12 +289,14 @@ describe('property requests follow the current page and drawer', () => {
     const filtered = deferred<Response>();
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), window.location.origin);
-      if (url.pathname.endsWith('/rooms/search')) return url.searchParams.has('keyword') ? filtered.promise : initial.promise;
+      if (url.pathname.endsWith('/rooms/search')) return url.searchParams.has('buildingId') ? filtered.promise : initial.promise;
+      if (url.pathname.endsWith('/buildings')) return ok([building]);
       return ok([]);
     }));
     render(<RoomsPage route={{ view: 'table' }} onNavigate={vi.fn()} onSessionExpired={vi.fn()} />);
     expect(screen.getByText('Đang tra cứu danh sách phòng...')).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText('Tìm theo mã hoặc tên phòng...'), { target: { value: 'P202' } });
+    await screen.findByRole('option', {name: building.name});
+    fireEvent.change(screen.getByLabelText('Tòa nhà'), { target: { value: building.id } });
     await act(async () => filtered.resolve(ok([{ ...room, code: 'P202' }])));
     await screen.findByText('P202', { selector: 'strong' });
     await act(async () => initial.resolve(ok([room])));

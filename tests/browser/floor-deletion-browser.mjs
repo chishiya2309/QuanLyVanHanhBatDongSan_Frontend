@@ -252,7 +252,51 @@ try {
     assert.equal(records.length, 3);
     assert.deepEqual(records[2], {floorId, expectedFloorLevel: width === 390 ? 4 : 1,
       code:'P102', name:draft.name, area:28.5, defaultRent:5200000, defaultDeposit:10400000});
-    console.log('PASS UC13_UX_006 UC13_UX_002 UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
+    await a.evaluate(() => { sessionStorage.clear(); localStorage.removeItem('uc13-floors'); localStorage.removeItem('rentops:folds:a'); });
+    await a.goto(url + '?demo', {waitUntil:'domcontentloaded'});
+    if (width >= 1366) await a.addStyleTag({content: '.rooms-page { max-width: calc(100vw - 316px); }'});
+    await a.waitForSelector('#room-r0');
+    const labels = () => a.$$eval('.room-card-code', nodes => nodes.map(el => el.textContent));
+    assert.deepEqual((await labels()).slice(1,4), ['P1','P2','P3']);
+    assert.ok(await a.$eval('#room-r0', card => {
+      const badge = card.querySelector('.prop-badge').getBoundingClientRect();
+      const box = card.getBoundingClientRect();
+      return badge.right <= box.right && badge.left >= box.left && card.scrollWidth <= card.clientWidth;
+    }));
+    await a.click('.floor-toggle');
+    await a.waitForSelector('#room-r0', {hidden:true});
+    await a.click('#floor-f1 .floor-actions .prop-btn--primary');
+    await a.waitForSelector('#room-floor:enabled');
+    await a.type('#room-code','P999');
+    await a.type('#room-name','Moi');
+    await a.click('dialog button[value=continue]');
+    await a.waitForFunction(() => document.activeElement.id === 'room-code' && !document.activeElement.value);
+    assert.deepEqual(await a.$$eval('dialog input', els => els.map(el => el.value)), ['', '', '28', '4.500.000', '4.500.000']);
+    assert.equal(await a.$eval('#room-floor', el => el.value), 'f1');
+    await a.type('#room-code','P1000');
+    await a.type('#room-name','Next');
+    await a.click(save);
+    await a.waitForSelector('#room-r26.room-highlight');
+    assert.equal((await labels()).filter(code => code === 'P999').length, 1);
+    await a.click('.prop-segmented-btn:last-child');
+    await a.waitForSelector('.room-results-table');
+    assert.equal(await a.$eval('[aria-label="Tòa nhà"]', el => el.value), 'a');
+    assert.equal(await a.$$eval('tbody tr', rows => rows.length), 20);
+    assert.ok(await a.$eval('.prop-table-wrap', el => el.scrollWidth <= el.clientWidth + 1));
+    await a.select('.room-results select','area');
+    await a.select('.room-pages label:first-of-type select','50');
+    assert.equal(await a.$$eval('tbody tr', rows => rows.length), 27);
+    await a.type('.room-find input','phong dep 21');
+    await a.keyboard.press('Enter');
+    await a.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
+    assert.equal(await a.$eval('tbody strong', el => el.textContent), 'P21');
+    await a.click('.room-row-actions summary');
+    await a.waitForSelector('details[open] button');
+    await layout(a);
+    await a.click('.prop-segmented-btn:first-child');
+    await a.waitForSelector('.room-card-code');
+    assert.deepEqual(await labels(), ['P21']);
+    console.log('PASS UC13_UX_009 UC13_UX_006 UC13_UX_002 UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
   }
   assert.deepEqual(errors,[]);
 } catch (err) {

@@ -1,3 +1,4 @@
+import { sortOptions, revealItem } from './roomList';
 import React from 'react';
 import type { Area, Building, Floor, RoomSearchItem, RoomFilterParams } from '../../types/properties';
 
@@ -9,8 +10,9 @@ interface RoomSearchTableProps {
   floors: Floor[];
   filterParams: RoomFilterParams;
   onFilterChange: (params: RoomFilterParams) => void;
-  onApplyFilter: () => void;
-  onResetFilter: () => void;
+  target?: string;
+  onServices: (id: string) => void;
+  onTenancy: (id: string) => void;
   onSelectRoom: (roomId: string, action: 'detail' | 'history' | 'edit') => void;
   onConfigurePaymentPolicy?: (roomId: string) => void;
 }
@@ -23,8 +25,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
   floors,
   filterParams,
   onFilterChange,
-  onApplyFilter,
-  onResetFilter,
+  target, onServices, onTenancy,
   onSelectRoom,
   onConfigurePaymentPolicy,
 }) => {
@@ -33,7 +34,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
       case 'OCCUPIED':
         return <span className="prop-badge prop-badge--occupied">Đang thuê {isMaintenance ? '· Bảo trì' : ''}</span>;
       case 'RESERVED':
-        return <span className="prop-badge prop-badge--reserved">Đang cọc {isMaintenance ? '· Bảo trì' : ''}</span>;
+        return <span className="prop-badge prop-badge--reserved">Đã đặt cọc {isMaintenance ? '· Bảo trì' : ''}</span>;
       case 'MAINTENANCE':
         return <span className="prop-badge prop-badge--maint">Bảo trì</span>;
       case 'VACANT':
@@ -42,23 +43,21 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
     }
   };
 
+  const size = filterParams.size || 20;
+  const pages = Math.max(1, Math.ceil(rooms.length / size));
+  const page = Math.min(filterParams.page || 1, pages);
+  const start = (page - 1) * size;
+  const changePage = (next: number) => {
+    onFilterChange({ ...filterParams, page: next });
+    document.getElementById('room-results')?.scrollIntoView?.({ block: 'start' });
+  };
+  React.useEffect(() => {
+    if (target && !loading) revealItem(target);
+  }, [target, loading, page]);
   return (
     <div>
-      {/* Multi-criteria filter toolbar */}
-      <div className="prop-toolbar rooms-filter-toolbar">
-        <div className="rooms-filter-grid">
-          <input
-            className="prop-input"
-            placeholder="Tìm theo mã hoặc tên phòng..."
-            value={filterParams.keyword || ''}
-            onChange={(e) => onFilterChange({ ...filterParams, keyword: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') onApplyFilter();
-            }}
-          />
-
-          <select
-            className="prop-select"
+      <div className="room-scopes">
+          <select className="prop-select" aria-label="Khu vực"
             value={filterParams.areaId || ''}
             onChange={(e) => onFilterChange({ ...filterParams, areaId: e.target.value || undefined, buildingId: undefined, floorId: undefined })}
           >
@@ -72,7 +71,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
 
           <select
             className="prop-select"
-            value={filterParams.buildingId || ''}
+            aria-label="Tòa nhà" value={filterParams.buildingId || ''}
             onChange={(e) => onFilterChange({ ...filterParams, buildingId: e.target.value || undefined, floorId: undefined })}
           >
             <option value="">Tất cả tòa nhà</option>
@@ -87,7 +86,7 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
 
           <select
             className="prop-select"
-            value={filterParams.floorId || ''}
+            disabled={!filterParams.buildingId} aria-label="Tầng" value={filterParams.floorId || ''}
             onChange={(e) => onFilterChange({ ...filterParams, floorId: e.target.value || undefined })}
           >
             <option value="">Tất cả tầng</option>
@@ -98,110 +97,87 @@ export const RoomSearchTable: React.FC<RoomSearchTableProps> = ({
             ))}
           </select>
 
-          <select
-            className="prop-select"
-            value={filterParams.status || ''}
-            onChange={(e) => onFilterChange({ ...filterParams, status: e.target.value || undefined })}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="VACANT">Đang trống (VACANT)</option>
-            <option value="OCCUPIED">Đang thuê (OCCUPIED)</option>
-            <option value="RESERVED">Đang cọc (RESERVED)</option>
-            <option value="MAINTENANCE">Bảo trì (MAINTENANCE)</option>
-          </select>
-        </div>
-
-        <div className="rooms-filter-actions">
-          <button type="button" className="prop-btn" onClick={onResetFilter}>
-            Xóa bộ lọc
-          </button>
-          <button type="button" className="prop-btn prop-btn--primary" onClick={onApplyFilter} disabled={loading}>
-            {loading ? 'Đang tìm...' : 'Áp dụng / Tìm kiếm'}
-          </button>
-        </div>
       </div>
-
-      {/* Results Table */}
-      {loading && rooms.length === 0 ? (
+      <div className="room-results" id="room-results">
+        <strong role="status">{loading ? 'Đang tải…' : rooms.length + ' phòng phù hợp'}</strong>
+        <label>Sắp xếp <select className="prop-select" value={filterParams.sort || 'location'}
+          onChange={e => onFilterChange({...filterParams, sort:e.target.value, page:1})}>
+          {Object.entries(sortOptions).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+      </div>
+      {loading ? (
         <p className="prop-loading-state">Đang tra cứu danh sách phòng...</p>
       ) : rooms.length === 0 ? (
         <div className="prop-empty">
           <h3>Không tìm thấy phòng phù hợp</h3>
           <p>Thử điều chỉnh lại từ khóa hoặc xóa bớt tiêu chí lọc.</p>
-          <button type="button" className="prop-btn" onClick={onResetFilter}>
-            Xóa bộ lọc
-          </button>
         </div>
       ) : (
         <div className={`prop-table-wrap${loading ? ' is-loading' : ''}`} aria-busy={loading}>
-          <table className="prop-table">
+          <table className="prop-table room-results-table">
             <thead>
               <tr>
-                <th>Mã phòng</th>
-                <th>Tên phòng</th>
-                <th>Vị trí phân cấp</th>
+                <th>Phòng</th>
+                <th>Vị trí</th>
                 <th>Diện tích</th>
-                <th>Giá thuê mặc định</th>
+                <th>Giá thuê & tiền cọc</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {rooms.map((room) => (
-                <tr key={room.id}>
-                  <td>
-                    <strong>{room.code}</strong>
+              {rooms.slice(start, start + size).map((room) => (
+                <tr key={room.id} id={'room-' + room.id} className={target === 'room-' + room.id ? 'room-highlight' : undefined}>
+                  <td><strong>{room.code}</strong><small>{room.name}</small></td>
+                  <td data-label="Vị trí">{!filterParams.buildingId && <strong>{room.buildingName}</strong>}
+                    <small>{room.floorName}{!filterParams.buildingId && ' · ' + room.areaName}</small>
                   </td>
-                  <td>{room.name}</td>
-                  <td style={{ color: 'var(--color-muted)', fontSize: 'var(--text-xs)' }}>
-                    {room.buildingName} &gt; {room.floorName} ({room.areaName})
-                  </td>
-                  <td>{room.area} m²</td>
-                  <td>
+                  <td data-label="Diện tích">{room.area} m²</td>
+                  <td data-label="Giá thuê">
                     <strong>{room.defaultRent?.toLocaleString('vi-VN')} đ</strong>
                     <div style={{ color: 'var(--color-muted)', fontSize: 'var(--text-xs)' }}>
                       Cọc: {room.defaultDeposit?.toLocaleString('vi-VN')} đ
                     </div>
                   </td>
-                  <td>{renderBadge(room.status, room.isMaintenance)}</td>
+                  <td data-label="Trạng thái">{renderBadge(room.status, room.isMaintenance)}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button
-                        type="button"
-                        className="prop-link-action"
-                        onClick={() => onSelectRoom(room.id, 'detail')}
-                      >
-                        Chi tiết
-                      </button>
-                      <button
-                        type="button"
-                        className="prop-link-action"
-                        onClick={() => onSelectRoom(room.id, 'history')}
-                      >
-                        Lịch sử
-                      </button>
-                      <button
-                        type="button"
-                        className="prop-link-action"
-                        onClick={() => onSelectRoom(room.id, 'edit')}
-                      >
-                        Sửa
-                      </button>
-                      {onConfigurePaymentPolicy && (
-                        <button
-                          type="button"
-                          className="prop-link-action"
-                          onClick={() => onConfigurePaymentPolicy(room.id)}
-                        >
-                          Cấu hình thanh toán
-                        </button>
-                      )}
+                    <div className="room-row-actions">
+                      <button type="button" className="prop-link-action" onClick={() => onSelectRoom(room.id, 'detail')}>Chi tiết</button>
+                      <button type="button" className="prop-link-action" onClick={() => onSelectRoom(room.id, 'edit')}>Sửa</button>
+                      <details onBlur={e => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+                      }} onKeyDown={e => {
+                        if (e.key === 'Escape') {
+                          e.currentTarget.open = false;
+                          e.currentTarget.querySelector('summary')?.focus();
+                        }
+                      }}>
+                        <summary aria-label={'Thao tác khác cho phòng ' + room.code}>⋯</summary>
+                        <div onClick={e => { if (e.currentTarget.parentElement) e.currentTarget.parentElement.removeAttribute('open'); }}>
+                          <button type="button" onClick={() => onTenancy(room.id)}>Lịch sử lưu trú</button>
+                          <button type="button" onClick={() => onSelectRoom(room.id, 'history')}>Biến động trạng thái</button>
+                          <button type="button" onClick={() => onServices(room.id)}>Cấu hình dịch vụ</button>
+                          {onConfigurePaymentPolicy && <button type="button" onClick={() => onConfigurePaymentPolicy(room.id)}>Cấu hình thanh toán</button>}
+                        </div>
+                      </details>
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <div className="room-pages">
+            <span>{start + 1}–{Math.min(start + size, rooms.length)} trong {rooms.length} phòng</span>
+            <label>Số dòng <select className="prop-select" value={size}
+              onChange={e => onFilterChange({...filterParams, size:Number(e.target.value), page:1})}>
+              {[20,50,100].map(n => <option key={n}>{n}</option>)}
+            </select></label>
+            <button className="prop-btn" disabled={page <= 1} onClick={() => changePage(page - 1)}>Trước</button>
+            <label>Trang <select className="prop-select" value={page} onChange={e => changePage(Number(e.target.value))}>
+              {Array.from({length:pages}, (_,i) => <option key={i}>{i+1}</option>)}
+            </select> / {pages}</label>
+            <button className="prop-btn" disabled={page >= pages} onClick={() => changePage(page + 1)}>Sau</button>
+          </div>
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { listRooms, matchesRoom, statusLabels } from './roomList';
 import { useBuildingFloorSync } from '../../hooks/useBuildingFloorSync';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type {
@@ -62,20 +63,24 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     floorId: route.floorId || undefined,
     keyword: route.keyword,
     areaId: route.areaId,
-    status: route.status,
+    status: route.status, page: route.page, size: route.size, sort: route.sort,
   });
-  const [appliedFilterParams, setAppliedFilterParams] = useState<RoomFilterParams>({
-    buildingId: route.buildingId || undefined,
-    floorId: route.floorId || undefined,
-    keyword: route.keyword,
-    areaId: route.areaId,
-    status: route.status,
-  });
+  const [keyword, setKeyword] = useState(route.keyword ?? '');
+  const [target, setTarget] = useState<string>();
+  const [savedCode, setSavedCode] = useState<string>();
+  const [continueCount, setContinueCount] = useState(0);
+  const sortedRooms = React.useMemo(() => listRooms(searchResults, filterParams), [searchResults, filterParams]);
+
+  useEffect(() => {
+    if (!target) return;
+    const timer = window.setTimeout(() => setTarget(undefined), 4500);
+    return () => window.clearTimeout(timer);
+  }, [target]);
 
   // Banners & Notifications
   const noticeSeqRef = useRef(0);
   const [banner, setBannerState] = useState<PropertyToastNotice | null>(null);
-  const setBanner = useCallback((next: { kind: 'success' | 'error'; message: string } | null) => {
+  const setBanner = useCallback((next: Omit<PropertyToastNotice, 'id'> | null) => {
     if (!next) {
       setBannerState(null);
       return;
@@ -110,7 +115,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     (route.action === 'detail' || route.action === 'history') && !!route.roomId
   );
   const [drawerRoomId, setDrawerRoomId] = useState<string | null>(route.roomId || null);
-  const [drawerInitialTab, setDrawerInitialTab] = useState<'detail' | 'history'>(
+  const [drawerInitialTab, setDrawerInitialTab] = useState<'detail' | 'history' | 'tenancy'>(
     route.action === 'history' ? 'history' : 'detail'
   );
 
@@ -128,7 +133,8 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         setAreas(areasRes);
         setBuildings(buildingsRes);
         if (viewMode === 'matrix' && !selectedBuildingId && buildingsRes.length > 0) {
-          setSelectedBuildingId(buildingsRes[0].id);
+          const first = buildingsRes.find(b => !filterParams.areaId || b.areaId === filterParams.areaId);
+          if (first) setSelectedBuildingId(first.id);
         }
       })
       .catch((err) => {
@@ -143,7 +149,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [onSessionExpired, selectedBuildingId, setBanner, viewMode]);
+  }, [onSessionExpired, selectedBuildingId, setBanner, viewMode, filterParams.areaId]);
 
   const searchSeq = useRef(0);
 
@@ -151,10 +157,14 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   const executeSearch = useCallback(async (params: RoomFilterParams, signal?: AbortSignal) => {
     const sequence = ++searchSeq.current;
     const current = () => !signal?.aborted && sequence === searchSeq.current;
-    return searchRooms(params).then(results => {
-      if (current()) setSearchResults(results);
+    return searchRooms({areaId: params.areaId, buildingId: params.buildingId}).then(results => {
+      if (current()) {
+        setSearchResults(results);
+        return results;
+      }
     }).catch((err: unknown) => {
       if (!current()) return;
+      setSearchResults([]);
       if (err instanceof PropertyApiError && err.status === 401) {
         onSessionExpired();
         return;
@@ -166,50 +176,60 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   }, [onSessionExpired, setBanner]);
 
   useEffect(() => {
-    if (viewMode !== 'table') return;
-    if (
-      filterParams.keyword === appliedFilterParams.keyword &&
-      filterParams.areaId === appliedFilterParams.areaId &&
-      filterParams.buildingId === appliedFilterParams.buildingId &&
-      filterParams.floorId === appliedFilterParams.floorId &&
-      filterParams.status === appliedFilterParams.status
-    ) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setSearchLoading(true);
-      setAppliedFilterParams(filterParams);
-    }, 300);
+    if (keyword === (filterParams.keyword ?? '')) return;
+    const timer = window.setTimeout(() => setFilterParams(old => ({...old, keyword, page:1})), 300);
     return () => window.clearTimeout(timer);
-  }, [viewMode, filterParams, appliedFilterParams]);
+  }, [keyword, filterParams.keyword]);
 
   useEffect(() => {
     if (viewMode !== 'table') return;
     const controller = new AbortController();
-    void executeSearch(appliedFilterParams, controller.signal);
+    void executeSearch({buildingId: selectedBuildingId || undefined, areaId: filterParams.areaId}, controller.signal);
     return () => controller.abort();
-  }, [viewMode, appliedFilterParams, executeSearch]);
+  }, [viewMode, selectedBuildingId, filterParams.areaId, executeSearch]);
+
+  const currentUrl = roomsUrl({...filterParams, buildingId: selectedBuildingId, view:viewMode});
+  useEffect(() => {
+    if (/^\/rooms\/?$/.test(location.pathname) && !roomModalOpen && !drawerOpen)
+      window.history.replaceState(window.history.state, '', currentUrl);
+  }, [currentUrl, roomModalOpen, drawerOpen]);
 
   const syncId = roomModalOpen && selectedRoomDetail ? selectedRoomDetail.buildingId : selectedBuildingId;
   const { floors, overview, loading: overviewLoading, failed: floorRetry, checking, refresh, verify } =
     useBuildingFloorSync(syncId, viewMode === 'matrix', onSessionExpired, () => {
       void getBuildings().then(setBuildings).catch(() => undefined);
-      if (viewMode === 'table') void executeSearch(appliedFilterParams);
+      if (viewMode === 'table') void executeSearch({...filterParams, buildingId: selectedBuildingId || undefined});
     });
 
-  // Change view mode
+  const updateFilters = (params: RoomFilterParams) => {
+    const scopeChanged = params.buildingId !== filterParams.buildingId || params.areaId !== filterParams.areaId;
+    if (scopeChanged && viewMode === 'table') {
+      setBanner(null);
+      setSearchLoading(true);
+      setSelectedBuildingId(params.buildingId ?? '');
+    }
+    const resetPage = scopeChanged || params.floorId !== filterParams.floorId || params.status !== filterParams.status;
+    setFilterParams(resetPage ? {...params, page:1} : params);
+  };
+  const resetFilters = () => {
+    setKeyword('');
+    updateFilters(viewMode === 'table' ? {} : {buildingId:selectedBuildingId});
+  };
   const handleSwitchView = (mode: 'matrix' | 'table') => {
     if (mode === viewMode) return;
+    const next = {...filterParams, keyword, buildingId: selectedBuildingId || undefined};
     if (mode === 'table') setSearchLoading(true);
+    setFilterParams(next);
     setViewMode(mode);
-    onNavigate(`/rooms?view=${mode}${selectedBuildingId ? `&buildingId=${selectedBuildingId}` : ''}`);
+    onNavigate(roomsUrl({...next, view:mode}));
   };
-
-  // Change selected building in Matrix
-  const handleSelectBuilding = (bId: string) => {
-    if (bId === selectedBuildingId) return;
-    setSelectedBuildingId(bId);
-    onNavigate(`/rooms?view=matrix&buildingId=${bId}`);
+  const handleSelectBuilding = (id: string) => {
+    setBanner(null);
+    if (id === selectedBuildingId) return;
+    const next = {...filterParams, keyword, buildingId:id, areaId:undefined, floorId:undefined, page:1};
+    setSelectedBuildingId(id);
+    setFilterParams(next);
+    onNavigate(roomsUrl({...next, view:'matrix'}));
   };
 
   // ==========================================
@@ -305,11 +325,13 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         setBanner({ kind: 'success', message: 'Thêm tầng thành công' });
       }
       if (targetBuildingId === syncId) await refresh(true);
-      if (viewMode === 'table') await executeSearch(appliedFilterParams);
+      if (viewMode === 'table') await executeSearch({...filterParams, buildingId: selectedBuildingId || undefined});
       if (createdFloorId && roomModalOpen && !selectedRoomDetail) {
         setPreselectedFloorId(createdFloorId);
         setModalFieldErrors({});
       }
+      if (!roomModalOpen && viewMode === 'matrix' && (selectedFloor || createdFloorId))
+        setTarget('floor-' + (selectedFloor?.id ?? createdFloorId));
       setFloorModalOpen(false);
     } catch (err) {
       if (err instanceof PropertyApiError) {
@@ -358,7 +380,8 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     void verify();
     setBuildingUnavailable(false);
     setSelectedRoomDetail(null);
-    setPreselectedFloorId(floorId ?? null);
+    setSavedCode(undefined);
+    setPreselectedFloorId(floorId ?? filterParams.floorId ?? null);
     setModalError(null);
     setModalFieldErrors({});
     setRoomModalOpen(true);
@@ -387,11 +410,12 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
     }
   };
 
-  const handleSubmitRoom = async (input: CreateRoomInput | UpdateRoomInput) => {
+  const handleSubmitRoom = async (input: CreateRoomInput | UpdateRoomInput, again = false) => {
     setModalPending(true);
     setModalError(null);
     setModalFieldErrors({});
     try {
+      let savedId = selectedRoomDetail?.id;
       if (selectedRoomDetail) {
         // UC14 Cập nhật phòng
         await updateRoom(selectedRoomDetail.id, input as UpdateRoomInput, selectedRoomDetail.buildingId);
@@ -399,16 +423,38 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       } else {
         // UC13 Khai báo phòng
         const createInput = input as CreateRoomInput;
-        await createRoom(selectedBuildingId, createInput);
-        setBanner({ kind: 'success', message: 'Khai báo phòng thành công' });
+        const saved = await createRoom(selectedBuildingId, createInput);
+        savedId = saved?.id;
+        const floorName = floors.find(f => f.id === createInput.floorId)?.name;
+        if (again) {
+          setSavedCode(createInput.code);
+          setContinueCount(n => n + 1);
+        } else {
+          const hidden = (filterParams.floorId && filterParams.floorId !== createInput.floorId) ||
+            !matchesRoom({...createInput, id:savedId, status:'VACANT', isMaintenance:false}, filterParams);
+          setBanner({
+            kind:'success',
+            message: 'Đã thêm phòng ' + createInput.code + (floorName ? ' vào ' + floorName : '') + '.'
+              + (hidden ? ' Phòng nằm ngoài bộ lọc hiện tại.' : ''),
+            action: savedId ? {label:'Xem phòng', run: () => {
+              setDrawerRoomId(saved.id);
+              setDrawerInitialTab('detail');
+              setDrawerOpen(true);
+            }} : undefined,
+          });
+        }
       }
-      setRoomModalOpen(false);
-
-      if (viewMode === 'matrix' && selectedBuildingId) {
+      if (!again) setRoomModalOpen(false);
+      if (viewMode === 'matrix') {
         await refresh(true);
-      } else if (viewMode === 'table') {
-        await executeSearch(filterParams);
+      } else {
+        const rows = await executeSearch(filterParams);
+        if (rows && savedId && !again) {
+          const index = listRooms(rows, filterParams).findIndex(room => room.id === savedId);
+          if (index >= 0) setFilterParams(old => ({...old, page:1 + Math.floor(index / (old.size || 20))}));
+        }
       }
+      if (savedId && !again) setTarget('room-' + savedId);
     } catch (err) {
       if (err instanceof PropertyApiError) {
         if (err.status === 401) {
@@ -450,7 +496,6 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   async function refreshMatrix(buildingId: string, removedId?: string) {
     if (removedId) {
       setFilterParams(old => old.floorId === removedId ? { ...old, floorId: undefined } : old);
-      setAppliedFilterParams(old => old.floorId === removedId ? { ...old, floorId: undefined } : old);
     }
     if (buildingId === syncId) await refresh(true);
   }
@@ -504,6 +549,39 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   const isBuildingInactive = overview?.active === false || Boolean(selectedBuildingObj && !selectedBuildingObj.active);
   const latestFloor = selectedFloor && floors.find(item => item.id === selectedFloor.id);
   const stale = selectedFloor && !overviewLoading && !floorRetry && latestFloor?.version !== selectedFloor.version;
+  const scrollReady = viewMode === 'matrix' ? !!overview : !searchLoading;
+  const restored = useRef(false);
+  React.useLayoutEffect(() => {
+    if (!scrollReady || restored.current) return;
+    restored.current = true;
+    const saved = window.history.state?.roomScroll;
+    if (saved?.url !== currentUrl) return;
+    const canvas = document.querySelector('.dash-canvas');
+    if (canvas) canvas.scrollTop = saved.canvas;
+    if (saved.top) window.scrollTo(0, saved.top);
+  }, [scrollReady, currentUrl]);
+
+  useEffect(() => {
+    const canvas = document.querySelector('.dash-canvas');
+    let frame = 0;
+    const remember = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!/^\/rooms\/?$/.test(location.pathname)) return;
+        const roomScroll = {url: currentUrl, top: window.scrollY, canvas: canvas?.scrollTop ?? 0};
+        history.replaceState({...history.state, roomScroll}, '');
+      });
+    };
+    window.addEventListener('scroll', remember);
+    canvas?.addEventListener('scroll', remember);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', remember);
+      canvas?.removeEventListener('scroll', remember);
+    };
+  }, [currentUrl]);
+
   const retry = () => { void verify(); };
 
   return (
@@ -543,6 +621,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       {/* View Switcher and Building Picker */}
       <div className="prop-toolbar rooms-toolbar">
         <div className="prop-toolbar-group">
+          {viewMode === 'table' && <strong>Tra cứu phòng</strong>}
           {viewMode === 'matrix' && (
             <div className="rooms-building-picker">
               <label htmlFor="select-building" className="rooms-building-label">
@@ -582,6 +661,21 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
         </div>
       </div>
 
+      <div className="room-find">
+        <input type="search" className="prop-input" aria-label="Tìm mã hoặc tên phòng"
+          placeholder="Tìm theo mã hoặc tên phòng..." value={keyword}
+          onChange={e => setKeyword(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') updateFilters({...filterParams, keyword, page:1});
+          }} />
+        <select aria-label="Trạng thái phòng" className="prop-select" value={filterParams.status || ''}
+          onChange={e => updateFilters({...filterParams, status:e.target.value || undefined})}>
+          <option value="">Tất cả trạng thái</option>
+          {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        {(keyword || filterParams.status || filterParams.floorId || (viewMode === 'table' && (filterParams.areaId || selectedBuildingId))) &&
+          <button className="prop-btn" onClick={resetFilters}>Xóa bộ lọc</button>}
+      </div>
       {/* Floating Toast Notification */}
       <PropertyToast notice={banner} onDismiss={handleDismissBanner} />
 
@@ -594,6 +688,10 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       {/* VIEW 1: SƠ ĐỒ MA TRẬN TẦNG (UC15 Luồng A) */}
       {viewMode === 'matrix' && (
         <BuildingOverviewMatrix
+          key={overview?.buildingId}
+          filter={filterParams}
+          target={target}
+          onFloor={id => updateFilters({...filterParams, floorId:id})}
           overview={overview}
           loading={overviewLoading}
           onDeleteFloor={setDeletingFloor}
@@ -608,37 +706,20 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       {/* VIEW 2: BẢNG TRA CỨU ĐA TIÊU CHÍ (UC15 Luồng chính) */}
       {viewMode === 'table' && (
         <RoomSearchTable
-          rooms={searchResults}
+          rooms={sortedRooms}
+          target={target}
           loading={searchLoading}
           areas={areas}
           buildings={buildings}
           floors={floors}
           filterParams={filterParams}
-          onFilterChange={(params) => {
-            const onlyKeywordChanged =
-              params.areaId === filterParams.areaId &&
-              params.buildingId === filterParams.buildingId &&
-              params.floorId === filterParams.floorId &&
-              params.status === filterParams.status &&
-              params.keyword !== filterParams.keyword;
-            setSelectedBuildingId(params.buildingId ?? '');
-            setFilterParams(params);
-            if (!onlyKeywordChanged) {
-              setSearchLoading(true);
-              setAppliedFilterParams(params);
-            }
+          onFilterChange={updateFilters}
+          onTenancy={id => {
+            setDrawerRoomId(id);
+            setDrawerInitialTab('tenancy');
+            setDrawerOpen(true);
           }}
-          onApplyFilter={() => {
-            setSearchLoading(true);
-            setAppliedFilterParams({ ...filterParams });
-          }}
-          onResetFilter={() => {
-            setSelectedBuildingId('');
-            const emptyParams = {};
-            setSearchLoading(true);
-            setFilterParams(emptyParams);
-            setAppliedFilterParams(emptyParams);
-          }}
+          onServices={id => onNavigate(roomServicesUrl(id, currentUrl))}
           onSelectRoom={handleSelectRoomAction}
           onConfigurePaymentPolicy={(roomId) => {
             const returnTo = roomsUrl({
@@ -711,6 +792,8 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
       </PropertyDialog>}
 
       <RoomModal
+        continueCount={continueCount}
+        savedCode={savedCode}
         syncing={checking || overviewLoading}
         onRetryFloors={floorRetry ? retry : undefined}
         buildingUnavailable={!selectedRoomDetail && (buildingUnavailable || isBuildingInactive)}

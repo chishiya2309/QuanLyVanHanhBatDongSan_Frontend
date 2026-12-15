@@ -182,7 +182,13 @@ export interface RoomHistory {
   stateHistory: RoomStateHistoryItem[];
 }
 
-export interface RoomFilterParams {
+export interface RoomListOptions {
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+export interface RoomFilterParams extends RoomListOptions {
   keyword?: string;
   areaId?: string;
   buildingId?: string;
@@ -196,7 +202,7 @@ export interface PropertiesRoute {
   create?: boolean;
 }
 
-export interface RoomsRoute {
+export interface RoomsRoute extends RoomListOptions {
   services?: boolean;
   paymentPolicy?: boolean;
   returnTo?: string;
