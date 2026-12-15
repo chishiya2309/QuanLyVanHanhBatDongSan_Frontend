@@ -44,6 +44,12 @@ try {
     await a.bringToFront();
     await a.evaluate(() => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === '+ Thêm tầng').click());
     await a.waitForSelector('#floor-level');
+    await a.focus('#floor-name');
+    await a.keyboard.sendCharacter('Đ'.repeat(101));
+    assert.equal(await a.$eval(save, el => el.disabled), true);
+    assert.match(await a.$eval('#floor-name-hint', el => el.textContent), /100 ký tự.*bớt 1 ký tự/);
+    await layout(a);
+    await a.$eval('#floor-name', el => el.select());
     await a.type('#floor-name', 'Tầng 2.5');
     const replaceLevel = async (raw) => {
       await a.focus('#floor-level');
@@ -158,7 +164,18 @@ try {
     const decimal = width < 1000 ? '18.5' : '24.75';
     await a.click('.floor-section:last-child .floor-actions .prop-btn--primary');
     await a.waitForSelector('#room-floor:enabled');
+    for (const [id, limit] of [['room-code', 50], ['room-name', 150]]) {
+      await a.focus('#' + id);
+      await a.keyboard.sendCharacter('A'.repeat(limit + 1));
+      assert.equal(await a.$eval('#' + id, el => el.value.length), limit + 1);
+      assert.match(await a.$eval('#' + id + '-hint', el => el.textContent), /bớt 1 ký tự/);
+    }
+    await layout(a);
+    await a.click(save);
+    assert.equal(await a.evaluate(() => document.activeElement.id), 'room-code');
+    await a.$eval('#room-code', el => el.select());
     await a.type('#room-code', 'P109');
+    await a.$eval('#room-name', el => el.select());
     await a.type('#room-name', 'Phòng 109');
     await a.$eval('#room-area', element => element.select());
     await a.keyboard.type(decimal);
@@ -181,7 +198,7 @@ try {
     assert.equal(saved.length, 2);
     assert.equal(saved[1].defaultRent, 150000000);
     assert.equal(saved[1].defaultDeposit, 450000000);
-    console.log('PASS UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
+    console.log('PASS UC13_VAL_007 UC13_VAL_005 UC13_VAL_001 UC13_VAL_002 UC13_EXC_018 UC13_EXC_009',width);
   }
   assert.deepEqual(errors,[]);
 } catch (err) {
