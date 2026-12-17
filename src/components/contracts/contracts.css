@@ -848,3 +848,21 @@
     transition: none;
   }
 }
+
+.deposit-party-caption {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.deposit-party-current {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--color-surface);
+  border-left: 3px solid var(--color-accent-primary);
+  border-radius: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.deposit-party-current a { color: var(--color-accent-primary); width: fit-content; }

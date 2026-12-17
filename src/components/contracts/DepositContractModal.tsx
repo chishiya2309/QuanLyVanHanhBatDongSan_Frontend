@@ -249,6 +249,9 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     try {
       setSubmitting(true);
       if (isEditing && contractToEdit) {
+        if (customerId !== contractToEdit.customerId && !window.confirm(
+          'Đổi khách thuê đại diện sẽ thay thông tin khách trên hợp đồng bằng hồ sơ vừa chọn. Bạn xác nhận thay đổi?'
+        )) return;
         const updateInput: UpdateDepositContractInput = {
           customerId,
           roomId,
@@ -415,10 +418,12 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
               ) : (
                 <>
                   <CustomerSearchCombobox id="customer-select" customers={customers}
-                    selected={customers.find(c => c.id === customerId) ??
-                      (contractToEdit && customerId === contractToEdit.customerId ? {
-                        id: customerId, fullName: contractToEdit.customerName, phone: contractToEdit.customerPhone,
-                      } : undefined)}
+                    selected={contractToEdit && customerId === contractToEdit.customerId ? {
+                      id: customerId,
+                      fullName: contractToEdit.partySnapshot?.customerName || 'Thiếu thông tin khi lập',
+                      phone: contractToEdit.partySnapshot?.phone,
+                      identityNo: contractToEdit.partySnapshot?.identityNo,
+                    } : customers.find(c => c.id === customerId)}
                     query={query} onQuery={setQuery} onAdd={openQuick}
                     disabled={loadingData || loadFailed || submitting}
                     onSelect={id => { setCustomerId(id); setCustomerError(''); }} />

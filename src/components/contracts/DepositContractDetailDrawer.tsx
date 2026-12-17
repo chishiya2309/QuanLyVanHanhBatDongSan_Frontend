@@ -1,3 +1,4 @@
+import { customerUrl } from '../../utils/customerNavigation';
 import React from 'react';
 import type { DepositContract, DepositStatus } from '../../types/depositContract';
 
@@ -39,6 +40,9 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
 }) => {
   if (!isOpen || !contract) return null;
 
+  const signed = contract.partySnapshot;
+  const nameChanged = (signed?.customerName || '') !== (contract.customerName || '');
+  const phoneChanged = (signed?.phone || '') !== (contract.customerPhone || '');
   const canEdit = contract.status === 'DRAFT' || contract.status === 'RESERVED';
 
   return (
@@ -143,17 +147,32 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
 
           {/* Thông tin khách thuê đại diện */}
           <div className="drawer-section">
-            <h3>Khách thuê đại diện (Customer)</h3>
-            <div className="info-grid">
-              <span className="info-label">Họ và tên:</span>
-              <span className="info-value">{contract.customerName}</span>
-
-              <span className="info-label">Số điện thoại:</span>
-              <span className="info-value">{contract.customerPhone || 'Chưa cập nhật'}</span>
-
-              <span className="info-label">Số định danh:</span>
-              <span className="info-value">{contract.partySnapshot?.identityNo || 'Chưa cập nhật'}</span>
-            </div>
+            <h3>Khách thuê đại diện</h3>
+            {signed ? <>
+              <p className="deposit-party-caption">Thông tin ghi trên hợp đồng</p>
+              <div className="info-grid">
+                <span className="info-label">Họ và tên:</span>
+                <span className="info-value">{signed.customerName || 'Chưa ghi nhận'}</span>
+                <span className="info-label">Số điện thoại:</span>
+                <span className="info-value">{signed.phone || 'Chưa ghi nhận'}</span>
+                <span className="info-label">Số định danh:</span>
+                <span className="info-value">{signed.identityNo || 'Chưa ghi nhận'}</span>
+                {signed.customerAddress && <>
+                  <span className="info-label">Địa chỉ:</span>
+                  <span className="info-value">{signed.customerAddress}</span>
+                </>}
+              </div>
+            </> : <p role="alert">Hợp đồng này thiếu thông tin các bên tại thời điểm lập. Hãy đối chiếu bản đã ký.</p>}
+            {(!signed || nameChanged || phoneChanged) && (
+              <div className="deposit-party-current">
+                <strong>{signed ? 'Thông tin khách thuê đã thay đổi' : 'Hồ sơ khách thuê hiện tại'}</strong>
+                {(!signed || nameChanged) && <span>Họ tên hiện tại: {contract.customerName || 'Chưa cập nhật'}</span>}
+                <span>SĐT hiện tại: {contract.customerPhone || 'Chưa cập nhật'}</span>
+                {contract.customerId && <a href={customerUrl({ q: '', page: 0, size: 20 }, { customerId: contract.customerId })}>
+                  Xem hồ sơ khách thuê →
+                </a>}
+              </div>
+            )}
           </div>
 
           {/* Điều khoản & Tài chính */}
@@ -179,7 +198,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
           {/* Thông tin bên cho thuê (Party Snapshot) */}
           {contract.partySnapshot?.hostName && (
             <div className="drawer-section">
-              <h3>Bên cho thuê (Host Snapshot)</h3>
+              <h3>Bên cho thuê</h3>
               <div className="info-grid">
                 <span className="info-label">Tên đơn vị:</span>
                 <span className="info-value">{contract.partySnapshot.hostName}</span>
