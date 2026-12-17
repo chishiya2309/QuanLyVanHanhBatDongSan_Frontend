@@ -1,3 +1,5 @@
+import { CustomerSearchCombobox } from './CustomerSearchCombobox';
+import { searchTerm } from '../../utils/customerSearch';
 import React, { useState, useEffect } from 'react';
 import type {
   AvailableCustomerForDeposit,
@@ -66,6 +68,27 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
   const [quickCustomerError, setQuickCustomerError] = useState<string | null>(null);
   const [quickSaving, setQuickSaving] = useState(false);
 
+  const [query, setQuery] = useState('');
+  const [customerError, setCustomerError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  const openQuick = () => {
+    const term = searchTerm(query);
+    setQuickPhone(/^0\d{9}$/.test(term) ? term : '');
+    setQuickFullName(/^\p{L}[\p{L}\p{M}\s.'’-]*$/u.test(query.trim()) ? query.trim() : '');
+    setQuickIdentityNo('');
+    setQuickEmail('');
+    setQuickCustomerError(null);
+    setShowQuickCustomer(true);
+  };
+
+  const cancelQuick = () => {
+    if (quickSaving) return;
+    setShowQuickCustomer(false);
+    requestAnimationFrame(() => document.getElementById('customer-select')?.focus());
+  };
+
   // Initialize form
   useEffect(() => {
     let active = true;
@@ -108,6 +131,21 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         setMoveInDate(nextWeekStr);
         setNote('');
       }
+      setQuery('');
+      setCustomerError('');
+      setCustomers([]);
+      setRooms([]);
+    });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, contractToEdit]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setLoadFailed(false);
       setLoadingData(true);
     });
 
@@ -118,15 +156,14 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         setCustomers(custList);
         setRooms(roomList);
       })
-      .catch((err) => {
-        console.error('Lỗi khi tải dữ liệu khởi tạo hợp đồng:', err);
+      .catch(() => {
+        if (active) setLoadFailed(true);
       })
       .finally(() => {
         if (active) setLoadingData(false);
       });
     return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, contractToEdit]);
+  }, [isOpen, retry]);
 
   // Khi chọn phòng lần đầu tiên ở form tạo mới, tự động gợi ý tiền cọc mặc định của phòng đó
   const handleRoomChange = (newRoomId: string) => {
@@ -156,6 +193,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       });
       setCustomers((prev) => [...prev, newCust]);
       setCustomerId(newCust.id);
+      setCustomerError('');
+      setQuery('');
       setShowQuickCustomer(false);
       setQuickFullName('');
       setQuickPhone('');
@@ -180,8 +219,14 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!customerId || !roomId) {
-      setErrorMessage('Vui lòng chọn khách thuê đại diện và phòng đặt cọc');
+    if (submitting || showQuickCustomer || loadingData || loadFailed) return;
+    if (!customerId) {
+      setCustomerError('Vui lòng chọn một khách thuê từ danh sách.');
+      document.getElementById('customer-select')?.focus();
+      return;
+    }
+    if (!roomId) {
+      setErrorMessage('Vui lòng chọn phòng đặt cọc');
       return;
     }
     if (typeof amountRequired !== 'number' || amountRequired <= 0) {
@@ -231,7 +276,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         const created = await createDepositContract(createInput);
         onSuccess(created);
       }
-      onClose();
+      if (isEditing) onClose();
     } catch (err: unknown) {
       if (err instanceof DepositContractApiError) {
         setErrorMessage(err.message);
@@ -267,7 +312,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                   <button
                     type="button"
                     style={{ background: 'none', border: 'none', color: 'var(--color-accent-primary)', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
-                    onClick={() => setShowQuickCustomer(true)}
+                    disabled={loadingData || loadFailed || submitting} onClick={openQuick}
                   >
                     + Thêm khách mới
                   </button>
@@ -281,7 +326,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                     <button
                       type="button"
                       style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'var(--color-muted)' }}
-                      onClick={() => setShowQuickCustomer(false)}
+                      onClick={cancelQuick}
                       disabled={quickSaving}
                     >
                       &times;
@@ -351,7 +396,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                       aria-label="Hủy thêm khách"
                       className="contract-action-btn"
                       style={{ padding: '4px 10px', fontSize: '12px' }}
-                      onClick={() => setShowQuickCustomer(false)}
+                      onClick={cancelQuick}
                       disabled={quickSaving}
                     >
                       Hủy
@@ -369,25 +414,19 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                 </div>
               ) : (
                 <>
-                  <select
-                    id="customer-select"
-                    value={customerId}
-                    onChange={(e) => setCustomerId(e.target.value)}
-                    disabled={loadingData}
-                    required
-                  >
-                    <option value="">-- Chọn khách thuê đại diện --</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.fullName} {c.phone ? `- ${c.phone}` : ''} {c.identityNo ? `(CCCD: ${c.identityNo})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  {customers.length === 0 && (
-                    <p style={{ fontSize: '12px', color: 'var(--color-muted)', marginTop: '4px', marginBottom: 0 }}>
-                      Chưa có khách thuê nào. Bấm <strong>+ Thêm khách mới</strong> ở trên để tạo nhanh.
-                    </p>
-                  )}
+                  <CustomerSearchCombobox id="customer-select" customers={customers}
+                    selected={customers.find(c => c.id === customerId) ??
+                      (contractToEdit && customerId === contractToEdit.customerId ? {
+                        id: customerId, fullName: contractToEdit.customerName, phone: contractToEdit.customerPhone,
+                      } : undefined)}
+                    query={query} onQuery={setQuery} onAdd={openQuick}
+                    disabled={loadingData || loadFailed || submitting}
+                    onSelect={id => { setCustomerId(id); setCustomerError(''); }} />
+                  {loadingData && <small role="status">Đang tải khách thuê và phòng…</small>}
+                  {loadFailed && <div role="alert">Không tải được khách thuê hoặc phòng.{' '}
+                    <button type="button" className="contract-action-btn" onClick={() => setRetry(n => n + 1)}>Thử lại</button>
+                  </div>}
+                  {customerError && <small role="alert">{customerError}</small>}
                 </>
               )}
             </div>
@@ -507,7 +546,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
             <button type="button" className="contract-action-btn" onClick={onClose} disabled={submitting}>
               Hủy
             </button>
-            <button type="submit" className="contract-action-btn btn-primary" disabled={submitting}>
+            <button type="submit" className="contract-action-btn btn-primary" disabled={submitting || showQuickCustomer || loadingData || loadFailed}>
               {submitting ? 'Đang lưu...' : isEditing ? 'Lưu thay đổi' : 'Xác nhận tạo hợp đồng'}
             </button>
           </div>
