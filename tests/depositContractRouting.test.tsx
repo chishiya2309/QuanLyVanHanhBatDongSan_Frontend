@@ -35,6 +35,9 @@ function install() {
     if (url.pathname.endsWith('/auth/csrf')) return ok({ token: 'csrf-token', headerName: 'X-CSRF-TOKEN' });
     if (url.pathname === '/api/v1/deposit-contracts') return contractsData();
     if (url.pathname === '/api/v1/rental-contracts') return rentalContractsData();
+    if (url.pathname === '/api/v1/deposit-contracts/quick-customer') {
+      return ok({ id: 'new', fullName: 'An', phone: '0912345678' });
+    }
     if (url.pathname === '/api/v1/deposit-contracts/available-rooms') return availableRooms();
     if (url.pathname === '/api/v1/deposit-contracts/available-customers') return availableCustomers();
     if (url.pathname === '/api/v1/customers') return new Response(JSON.stringify({
@@ -206,5 +209,28 @@ describe('deposit contract routing and interaction in the application', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hủy thêm khách' }));
     expect(screen.queryByText('Thêm nhanh khách thuê mới')).toBeNull();
   });
-});
 
+  it('retries failed loading and preserves search on quick-create cancellation', async () => {
+    const { availableCustomers } = install();
+    availableCustomers.mockImplementation(async () => failure(500, 'Lỗi'));
+    window.history.replaceState(null, '', '/deposit-contracts?create=true');
+    render(<App />);
+    const retry = await screen.findByRole('button', { name: 'Thử lại' });
+    availableCustomers.mockImplementation(async () => ok([]));
+    fireEvent.click(retry);
+    const field = screen.getByLabelText(/Khách thuê đại diện/);
+    await waitFor(() => expect(field.hasAttribute('disabled')).toBe(false));
+    fireEvent.focus(field);
+    expect(screen.getByText(/Chưa có khách thuê/)).toBeTruthy();
+    fireEvent.change(field, { target: { value: '+84 912 345 678' } });
+    fireEvent.click(screen.getByText(/với SĐT 0912345678/));
+    expect(screen.getByDisplayValue('0912345678')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy thêm khách' }));
+    expect(screen.getByDisplayValue('+84 912 345 678')).toBeTruthy();
+    fireEvent.click(screen.getByText('+ Thêm khách mới'));
+    fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: 'An' } });
+    fireEvent.click(screen.getByText('Lưu & Chọn'));
+    expect(await screen.findByText('Thay đổi')).toBeTruthy();
+    expect(screen.getByText('0912 345 678')).toBeTruthy();
+  });
+});

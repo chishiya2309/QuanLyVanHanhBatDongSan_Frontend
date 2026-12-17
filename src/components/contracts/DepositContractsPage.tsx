@@ -1,3 +1,5 @@
+import { PropertyToast, type PropertyToastNotice } from '../properties/PropertyToast';
+import '../properties/properties.css';
 import React, { useState, useEffect, useCallback } from 'react';
 import type { DepositContract, DepositContractRoute, DepositStatus } from '../../types/depositContract';
 import { getDepositContracts, getDepositContractDetail, DepositContractApiError } from '../../services/depositContractApi';
@@ -242,12 +244,22 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
     }, 4000);
   };
 
+  const [toast, setToast] = useState<PropertyToastNotice | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
+
   const handleSaveSuccess = (saved: DepositContract) => {
-    setSuccessMessage(
-      contractToEdit
-        ? `Cập nhật hợp đồng ${saved.contractNumber} thành công!`
-        : `Tạo hợp đồng đặt cọc ${saved.contractNumber} thành công!`
-    );
+    if (!contractToEdit) {
+      setSuccessMessage(null);
+      setToast({
+        id: Date.now(), kind: 'success',
+        message: `Tạo hợp đồng đặt cọc thành công! ${saved.contractNumber}`,
+        action: { label: 'Xem chi tiết →', run: () => handleOpenDetail(saved) },
+      });
+      handleOpenDetail(saved);
+      loadContracts();
+      return;
+    }
+    setSuccessMessage(`Cập nhật hợp đồng ${saved.contractNumber} thành công!`);
     loadContracts();
     setTimeout(() => {
       setSuccessMessage(null);
@@ -256,6 +268,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
 
   return (
     <div className="contracts-page">
+      <PropertyToast notice={toast} durationMs={4000} onDismiss={dismissToast} />
       {/* Tabs navigation between Deposit Contracts & Rental Contracts */}
       <div className="contracts-tabs">
         <button
@@ -522,7 +535,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
 
       {/* Modal tạo mới / sửa */}
       <DepositContractModal
-        isOpen={modalOpen}
+        isOpen={modalOpen && Boolean(route.create || route.editId)}
         onClose={handleCloseModal}
         onSuccess={handleSaveSuccess}
         contractToEdit={contractToEdit}
