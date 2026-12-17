@@ -423,8 +423,8 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
                         <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>{c.buildingName} - Tầng {c.floorLevel}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 500 }}>{c.customerName}</div>
-                        {c.customerPhone && <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>{c.customerPhone}</div>}
+                        <div style={{ fontWeight: 500 }}>{c.partySnapshot?.customerName || 'Thiếu thông tin khi lập'}</div>
+                        {c.partySnapshot?.phone && <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>{c.partySnapshot.phone}</div>}
                       </td>
                       <td>
                         <span className="contract-amount">{c.amountRequired.toLocaleString('vi-VN')} đ</span>

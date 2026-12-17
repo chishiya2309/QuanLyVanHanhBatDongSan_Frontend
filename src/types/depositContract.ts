@@ -5,6 +5,7 @@ export type DepositStatus = 'DRAFT' | 'RESERVED' | 'CONVERTED' | 'CANCELLED';
 export interface ContractParties {
   hostName?: string;
   hostAddress?: string;
+  customerAddress?: string;
   customerName?: string;
   identityNo?: string;
   phone?: string;
