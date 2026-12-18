@@ -866,3 +866,13 @@
   overflow-wrap: anywhere;
 }
 .deposit-party-current a { color: var(--color-accent-primary); width: fit-content; }
+
+.contract-modal .form-group :is(#amount-required, #reserved-from, #move-in-date)[aria-invalid="true"] {
+  border-color: var(--color-error);
+  outline-color: var(--color-error);
+  box-shadow: 0 0 0 2px var(--color-error-ring);
+}
+#deposit-amount-error, #reserved-from-error, #move-in-date-error {
+  color: var(--color-error);
+  font-size: 13px;
+}

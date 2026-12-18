@@ -1,6 +1,6 @@
 .contracts-page .prop-toast { z-index: 1200; }
 .cs-search { position: relative; }
-.contract-modal .cs-search input { padding-inline: 36px 32px; width: 100%; }
+.contract-modal .form-group .cs-search input { padding-inline: 36px 32px; width: 100%; }
 .cs-clear, .cs-add, .cs-selected {
   cursor: pointer;
   font: inherit;

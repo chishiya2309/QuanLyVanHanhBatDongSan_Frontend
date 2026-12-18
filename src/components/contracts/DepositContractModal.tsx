@@ -1,3 +1,4 @@
+import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
 import { RoomSearchCombobox } from './RoomSearchCombobox';
 import { CustomerSearchCombobox } from './CustomerSearchCombobox';
 import { searchTerm } from '../../utils/customerSearch';
@@ -19,6 +20,16 @@ import {
 } from '../../services/depositContractApi';
 import { useDepositCashForm } from '../../hooks/useDepositCashForm';
 import { DepositCashFields } from './DepositCashFields';
+
+const positiveAmountMessage = 'Số tiền cọc phải lớn hơn 0';
+
+const dateOrderMessage = 'Ngày dự kiến nhận phòng không được trước ngày đặt cọc';
+
+function focusField(id: string) {
+  const input = document.getElementById(id);
+  input?.focus({ preventScroll: true });
+  input?.scrollIntoView?.({ block: 'center' });
+}
 
 interface DepositContractModalProps {
   isOpen: boolean;
@@ -44,14 +55,27 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
   const [customerId, setCustomerId] = useState('');
   const [roomId, setRoomId] = useState('');
   const [manualAmount, setManualAmount] = useState(false);
-  const [previousRoom, setPreviousRoom] = useState<{ id: string; amount: number | ''; manual: boolean }>();
+  const [previousRoom, setPreviousRoom] = useState<{ id: string; amount: string; manual: boolean }>();
   const [roomError, setRoomError] = useState('');
   const selectedRoom = rooms.find(r => r.id === roomId);
   const originalRoom = contractToEdit && roomId === contractToEdit.roomId;
   const suggestion = selectedRoom?.defaultDeposit ?? 0;
-  const [amountRequired, setAmountRequired] = useState<number | ''>('');
+  const [amountDigits, setAmountValue] = useState('');
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [serverAmountError, setServerAmountError] = useState('');
+  const setAmountDigits = (value: string) => {
+    setServerAmountError('');
+    setAmountValue(value);
+  };
+  const amountRequired = amountDigits === '' || amountDigits === '-' ? '' : Number(amountDigits);
+  const amountError = serverAmountError || (amountTouched && (amountRequired === '' || amountRequired <= 0)
+    ? positiveAmountMessage
+    : amountTouched && !Number.isSafeInteger(amountRequired) ? 'Số tiền cọc vượt quá giới hạn cho phép' : '');
   const [reservedFrom, setReservedFrom] = useState('');
   const [moveInDate, setMoveInDate] = useState('');
+  const [dateErrors, setDateErrors] = useState<{ reservedFrom?: string; moveInDate?: string }>({});
+  const moveInError = reservedFrom && moveInDate && moveInDate < reservedFrom
+    ? dateOrderMessage : dateErrors.moveInDate;
   const [note, setNote] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -124,14 +148,14 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       if (contractToEdit) {
         setCustomerId(contractToEdit.customerId);
         setRoomId(contractToEdit.roomId);
-        setAmountRequired(contractToEdit.amountRequired);
+        setAmountDigits(String(contractToEdit.amountRequired));
         setReservedFrom(contractToEdit.reservedFrom);
         setMoveInDate(contractToEdit.moveInDate);
         setNote(contractToEdit.note || '');
       } else {
         setCustomerId('');
         setRoomId('');
-        setAmountRequired('');
+        setAmountDigits('');
         setReservedFrom(todayStr);
         setMoveInDate(nextWeekStr);
         setNote('');
@@ -142,6 +166,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       setRooms([]);
       setPreviousRoom(undefined);
       setManualAmount(!!contractToEdit);
+      setAmountTouched(false);
+      setDateErrors({});
       setRoomError('');
     });
     return () => { active = false; };
@@ -177,19 +203,19 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     setRoomError('');
     if (!room) {
       if (!contractToEdit || !previousRoom) {
-        setPreviousRoom({ id: roomId, amount: amountRequired, manual: manualAmount });
+        setPreviousRoom({ id: roomId, amount: amountDigits, manual: manualAmount });
       }
       setRoomId('');
       return;
     }
     setRoomId(room.id);
-    if (!manualAmount) setAmountRequired(room.defaultDeposit > 0 ? room.defaultDeposit : '');
+    if (!manualAmount) setAmountDigits(room.defaultDeposit > 0 ? String(room.defaultDeposit) : '');
   };
 
   const cancelRoomChange = () => {
     if (!previousRoom) return;
     setRoomId(previousRoom.id);
-    setAmountRequired(previousRoom.amount);
+    setAmountDigits(previousRoom.amount);
     setManualAmount(previousRoom.manual);
     setPreviousRoom(undefined);
     setRoomError('');
@@ -249,20 +275,17 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       document.getElementById('room-select')?.focus();
       return;
     }
-    if (typeof amountRequired !== 'number' || amountRequired <= 0) {
-      setErrorMessage('Số tiền cọc phải lớn hơn 0');
+    if (typeof amountRequired !== 'number' || !Number.isSafeInteger(amountRequired) || amountRequired <= 0) {
+      setAmountTouched(true);
+      focusField('amount-required');
       return;
     }
-    if (!reservedFrom) {
-      setErrorMessage('Vui lòng nhập ngày đặt cọc');
-      return;
-    }
-    if (!moveInDate) {
-      setErrorMessage('Vui lòng nhập ngày dự kiến nhận phòng');
-      return;
-    }
-    if (moveInDate < reservedFrom) {
-      setErrorMessage('Ngày dự kiến nhận phòng không được trước ngày đặt cọc');
+    if (!reservedFrom || !moveInDate || moveInError) {
+      setDateErrors({
+        reservedFrom: reservedFrom ? undefined : 'Vui lòng nhập ngày đặt cọc',
+        moveInDate: moveInDate ? moveInError : 'Vui lòng nhập ngày dự kiến nhận phòng',
+      });
+      focusField(!reservedFrom ? 'reserved-from' : 'move-in-date');
       return;
     }
 
@@ -302,6 +325,18 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       if (isEditing) onClose();
     } catch (err: unknown) {
       if (err instanceof DepositContractApiError) {
+        const dateMessage = err.fieldErrors.moveInDate || (err.message === dateOrderMessage ? err.message : '');
+        if (dateMessage || err.fieldErrors.reservedFrom) {
+          setDateErrors({ reservedFrom: err.fieldErrors.reservedFrom, moveInDate: dateMessage });
+          focusField(err.fieldErrors.reservedFrom ? 'reserved-from' : 'move-in-date');
+          return;
+        }
+        const fieldMessage = err.fieldErrors.amountRequired || (err.message === positiveAmountMessage ? err.message : '');
+        if (fieldMessage) {
+          setServerAmountError(fieldMessage);
+          focusField('amount-required');
+          return;
+        }
         setErrorMessage(err.message);
         if (err.status === 409 && !originalRoom) {
           setLoadingData(true);
@@ -498,21 +533,38 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
               <label htmlFor="amount-required">Số tiền cọc yêu cầu (VNĐ) (*)</label>
               <input
                 id="amount-required"
-                type="number"
-                min="1"
-                step="any"
-                placeholder="Ví dụ: 3000000"
-                value={amountRequired}
+                type="text"
+                inputMode="numeric"
+                placeholder="Ví dụ: 3.000.000"
+                value={formatVndInput(amountDigits)}
+                aria-invalid={!!amountError}
+                aria-describedby={amountError ? 'deposit-amount-error' : undefined}
+                onBlur={() => setAmountTouched(true)}
                 onChange={e => {
-                  setManualAmount(e.target.value !== '');
-                  setAmountRequired(e.target.value === '' ? '' : Number(e.target.value));
+                  const input = e.currentTarget;
+                  const raw = input.value;
+                  // The shared VND parser strips signs. Keep negatives invalid even when pasted.
+                  const sign = /[-−–—]/.test(raw) ? '-' : '';
+                  const digits = sign + parseVndInput(raw);
+                  setAmountTouched(true);
+                  setManualAmount(digits !== '');
+                  setAmountDigits(digits);
+                  const before = parseVndInput(raw.slice(0, input.selectionStart ?? raw.length));
+                  const formatted = formatVndInput(digits);
+                  const caret = sign.length + caretOffsetForDigitCount(formatted, before.length);
+                  requestAnimationFrame(() => {
+                    if (document.activeElement === input && input.value === formatted) {
+                      input.setSelectionRange(caret, caret);
+                    }
+                  });
                 }}
                 required
               />
+              {amountError && <small id="deposit-amount-error" role="alert">{amountError}</small>}
               {suggestion > 0 && suggestion !== amountRequired && <div className="rs-suggestion">
                 Cọc gợi ý của phòng là {suggestion.toLocaleString('vi-VN')} đ.{' '}
                 <button type="button" className="prop-link-action" disabled={submitting}
-                  onClick={() => { setAmountRequired(suggestion); setManualAmount(false); }}>Áp dụng</button>
+                  onClick={() => { setAmountDigits(String(suggestion)); setManualAmount(false); }}>Áp dụng</button>
               </div>}
             </div>
 
@@ -524,9 +576,15 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                   id="reserved-from"
                   type="date"
                   value={reservedFrom}
-                  onChange={(e) => setReservedFrom(e.target.value)}
+                  aria-invalid={!!dateErrors.reservedFrom}
+                  aria-describedby={dateErrors.reservedFrom ? 'reserved-from-error' : undefined}
+                  onChange={e => {
+                    setReservedFrom(e.target.value);
+                    setDateErrors({});
+                  }}
                   required
                 />
+                {dateErrors.reservedFrom && <small id="reserved-from-error" role="alert">{dateErrors.reservedFrom}</small>}
               </div>
 
               <div className="form-group">
@@ -535,9 +593,15 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                   id="move-in-date"
                   type="date"
                   value={moveInDate}
-                  onChange={(e) => setMoveInDate(e.target.value)}
+                  aria-invalid={!!moveInError}
+                  aria-describedby={moveInError ? 'move-in-date-error' : undefined}
+                  onChange={e => {
+                    setMoveInDate(e.target.value);
+                    setDateErrors({});
+                  }}
                   required
                 />
+                {moveInError && <small id="move-in-date-error" role="alert">{moveInError}</small>}
               </div>
             </div>
 
