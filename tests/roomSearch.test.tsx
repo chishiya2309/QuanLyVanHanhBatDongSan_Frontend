@@ -88,3 +88,73 @@ it('groups VND during entry and accepts formatted paste and clearing', async () 
     expect(input.value).toBe(formatted);
   }
 });
+
+it('UC24_EXC_003 rejects empty, zero and negative deposits inline until corrected', async () => {
+  await open();
+  fireEvent.focus(screen.getByLabelText(/Khách thuê đại diện/));
+  fireEvent.click(within(screen.getByRole('listbox', { name: 'Khách thuê' })).getByRole('option'));
+  pick('minh khai');
+  const create = vi.spyOn(api, 'createDepositContract').mockRejectedValue(
+    new api.DepositContractApiError(400, 'Số tiền cọc phải lớn hơn 0'),
+  );
+  const input = screen.getByLabelText(/Số tiền cọc yêu cầu/) as HTMLInputElement;
+  const submit = screen.getByText('Xác nhận tạo hợp đồng');
+  for (const value of ['', '0', '-', '-1000000', '−1.000.000']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.click(submit);
+    expect(document.activeElement).toBe(input);
+    expect(input.nextElementSibling?.textContent).toBe('Số tiền cọc phải lớn hơn 0');
+    expect(create).not.toHaveBeenCalled();
+  }
+  fireEvent.change(input, { target: { value: '4500000' } });
+  expect(input.value).toBe('4.500.000');
+  expect(input.getAttribute('aria-invalid')).toBe('false');
+  expect(screen.queryByText('Số tiền cọc phải lớn hơn 0')).toBeNull();
+  fireEvent.click(submit);
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ amountRequired: 4500000 }));
+  expect(await screen.findByText('Số tiền cọc phải lớn hơn 0')).toBe(input.nextElementSibling);
+});
+
+it.each([false, true])('UC24_EXC_004 validates move-in dates inline (editing %s)', async editing => {
+  const contract = {
+    id: '1', contractNumber: 'HDC-1', status: 'RESERVED' as const, customerId: 'c',
+    customerName: 'An', roomId: 'a', roomCode: 'P101', roomName: '101',
+    buildingName: 'Minh Khai', floorLevel: 1, amountRequired: 3000000,
+    reservedFrom: '2026-12-20', moveInDate: '2026-12-25',
+    createdAt: '2026-12-16', updatedAt: '2026-12-16',
+  };
+  const create = vi.spyOn(api, 'createDepositContract').mockResolvedValue(contract);
+  const update = vi.spyOn(api, 'updateDepositContract').mockResolvedValue(contract);
+  if (editing) {
+    vi.spyOn(api, 'getAvailableRoomsForDeposit').mockResolvedValue([]);
+    vi.spyOn(api, 'getAvailableCustomersForDeposit').mockResolvedValue([]);
+    render(<DepositContractModal isOpen contractToEdit={contract} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await screen.findByDisplayValue('3.000.000');
+  } else {
+    await open();
+    fireEvent.focus(screen.getByLabelText(/Khách thuê đại diện/));
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Khách thuê' })).getByRole('option'));
+    pick('minh khai');
+  }
+  const start = screen.getByLabelText(/Ngày đặt cọc/);
+  const end = screen.getByLabelText(/Ngày dự kiến nhận phòng/);
+  const submit = screen.getByText(editing ? 'Lưu thay đổi' : 'Xác nhận tạo hợp đồng');
+  const message = 'Ngày dự kiến nhận phòng không được trước ngày đặt cọc';
+  fireEvent.change(start, { target: { value: '2026-12-20' } });
+  fireEvent.change(end, { target: { value: '2026-12-19' } });
+  expect(end.nextElementSibling).toBe(screen.getByText(message));
+  expect(end.getAttribute('aria-invalid')).toBe('true');
+  fireEvent.click(submit);
+  expect(document.activeElement).toBe(end);
+  expect(create).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.change(start, { target: { value: '2026-12-19' } });
+  expect(screen.queryByText(message)).toBeNull();
+  fireEvent.change(start, { target: { value: '2026-12-20' } });
+  expect(screen.getByText(message)).toBeTruthy();
+  fireEvent.change(end, { target: { value: '2026-12-25' } });
+  expect(end.getAttribute('aria-invalid')).toBe('false');
+  fireEvent.click(submit);
+  await waitFor(() => expect(editing ? update : create).toHaveBeenCalledTimes(1));
+});
