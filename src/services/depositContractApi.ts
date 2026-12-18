@@ -6,6 +6,7 @@ import type {
   CreateDepositContractInput,
   DepositContract,
   DepositContractFilter,
+  DepositOverview,
   PageResponse,
   QuickCreateCustomerInput,
   UpdateDepositContractInput,
@@ -123,6 +124,10 @@ async function mutate<T>(path: string, method: 'POST' | 'PUT', body?: unknown): 
   });
 
   return handleResponse<T>(response);
+}
+
+export function getDepositOverview(query: string) {
+  return request<DepositOverview>('/deposit-contracts?overview=true&' + query);
 }
 
 export async function getDepositContracts(filter: DepositContractFilter = {}): Promise<PageResponse<DepositContract>> {

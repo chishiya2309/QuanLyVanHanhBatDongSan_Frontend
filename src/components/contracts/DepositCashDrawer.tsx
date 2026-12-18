@@ -98,14 +98,12 @@ export const DepositCashDrawer: React.FC<DepositCashDrawerProps> = ({
           </div>
           <button
             type="button"
-            className="uc59-close-btn"
+            className="contract-action-btn"
             onClick={onClose}
             disabled={form.submitting}
             aria-label="Đóng"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+            Đóng
           </button>
         </div>
 

@@ -1,6 +1,12 @@
+import { formatDateDisplay } from '../../utils/customerValidation';
 import { customerUrl } from '../../utils/customerNavigation';
 import React from 'react';
 import type { DepositContract, DepositStatus } from '../../types/depositContract';
+
+const timestampOptions: Intl.DateTimeFormatOptions = {
+  day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+};
 
 interface DepositContractDetailDrawerProps {
   contract: DepositContract | null;
@@ -10,19 +16,20 @@ interface DepositContractDetailDrawerProps {
   onCancel?: (contract: DepositContract) => void;
   onConvert?: (contract: DepositContract) => void;
   onExport?: (contract: DepositContract) => void;
+  balance?: { received: number; refunded: number };
   onRecordDepositCash?: (contract: DepositContract, mode: 'DEPOSIT_RECEIPT' | 'CANCELLED_DEPOSIT_REFUND') => void;
 }
 
 const renderStatusBadge = (status: DepositStatus) => {
   switch (status) {
     case 'RESERVED':
-      return <span className="badge-status-reserved">Đang giữ chỗ (RESERVED)</span>;
+      return <span className="badge-status-reserved">Đang giữ chỗ</span>;
     case 'DRAFT':
-      return <span className="badge-status-draft">Nháp (DRAFT)</span>;
+      return <span className="badge-status-draft">Nháp</span>;
     case 'CONVERTED':
-      return <span className="badge-status-converted">Đã chuyển thuê (CONVERTED)</span>;
+      return <span className="badge-status-converted">Đã chuyển thuê</span>;
     case 'CANCELLED':
-      return <span className="badge-status-cancelled">Đã hủy (CANCELLED)</span>;
+      return <span className="badge-status-cancelled">Đã hủy</span>;
     default:
       return <span>{status}</span>;
   }
@@ -36,6 +43,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
   onCancel,
   onConvert,
   onExport,
+  balance,
   onRecordDepositCash,
 }) => {
   if (!isOpen || !contract) return null;
@@ -43,6 +51,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
   const signed = contract.partySnapshot;
   const nameChanged = (signed?.customerName || '') !== (contract.customerName || '');
   const phoneChanged = (signed?.phone || '') !== (contract.customerPhone || '');
+  const held = balance ? balance.received - balance.refunded : 0;
   const canEdit = contract.status === 'DRAFT' || contract.status === 'RESERVED';
 
   return (
@@ -71,11 +80,11 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
                 onClick={() => onExport(contract)}
                 title="Xuất hợp đồng đặt cọc"
               >
-                📥 Xuất hợp đồng cọc
+                Xuất hợp đồng cọc
               </button>
             )}
-            <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Đóng">
-              &times;
+            <button type="button" className="contract-modal-close deposit-close" onClick={onClose} aria-label="Đóng">
+              Đóng
             </button>
           </div>
         </div>
@@ -94,7 +103,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
               <div className="info-grid">
                 <span className="info-label" style={{ color: 'var(--color-error)' }}>Thời điểm hủy:</span>
                 <span className="info-value" style={{ fontWeight: 600 }}>
-                  {contract.cancelledAt ? new Date(contract.cancelledAt).toLocaleString('vi-VN') : 'Không rõ'}
+                  {contract.cancelledAt ? new Date(contract.cancelledAt).toLocaleString('vi-VN', timestampOptions) : 'Không rõ'}
                 </span>
 
                 <span className="info-label" style={{ color: 'var(--color-error)' }}>Lý do hủy:</span>
@@ -169,7 +178,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
                 {(!signed || nameChanged) && <span>Họ tên hiện tại: {contract.customerName || 'Chưa cập nhật'}</span>}
                 <span>SĐT hiện tại: {contract.customerPhone || 'Chưa cập nhật'}</span>
                 {contract.customerId && <a href={customerUrl({ q: '', page: 0, size: 20 }, { customerId: contract.customerId })}>
-                  Xem hồ sơ khách thuê →
+                  Xem hồ sơ khách thuê
                 </a>}
               </div>
             )}
@@ -185,10 +194,10 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
               </span>
 
               <span className="info-label">Ngày đặt cọc:</span>
-              <span className="info-value">{contract.reservedFrom}</span>
+              <span className="info-value">{formatDateDisplay(contract.reservedFrom)}</span>
 
               <span className="info-label">Ngày dự kiến nhận:</span>
-              <span className="info-value">{contract.moveInDate}</span>
+              <span className="info-value">{formatDateDisplay(contract.moveInDate)}</span>
 
               <span className="info-label">Ghi chú:</span>
               <span className="info-value">{contract.note || 'Không có ghi chú'}</span>
@@ -211,8 +220,8 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
 
           {/* Thông tin thời gian hệ thống */}
           <div style={{ fontSize: '12px', color: 'var(--color-muted)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div>Thời điểm tạo: {new Date(contract.createdAt).toLocaleString('vi-VN')}</div>
-            {contract.updatedAt && <div>Cập nhật lần cuối: {new Date(contract.updatedAt).toLocaleString('vi-VN')}</div>}
+            <div>Thời điểm tạo: {new Date(contract.createdAt).toLocaleString('vi-VN', timestampOptions)}</div>
+            {contract.updatedAt && <div>Cập nhật lần cuối: {new Date(contract.updatedAt).toLocaleString('vi-VN', timestampOptions)}</div>}
           </div>
         </div>
 
@@ -227,10 +236,10 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
               style={{ color: '#0284c7', borderColor: '#bae6fd', background: '#f0f9ff', fontWeight: 600 }}
               onClick={() => onExport(contract)}
             >
-              📥 Xuất hợp đồng cọc
+              Xuất hợp đồng cọc
             </button>
           )}
-          {canEdit && onRecordDepositCash && (
+          {canEdit && held < contract.amountRequired && onRecordDepositCash && (
             <button
               type="button"
               className="contract-action-btn"
@@ -242,7 +251,7 @@ export const DepositContractDetailDrawer: React.FC<DepositContractDetailDrawerPr
               Thu tiền cọc
             </button>
           )}
-          {contract.status === 'CANCELLED' && onRecordDepositCash && (
+          {contract.status === 'CANCELLED' && (!balance || held > 0) && onRecordDepositCash && (
             <button
               type="button"
               className="contract-action-btn"

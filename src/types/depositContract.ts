@@ -108,7 +108,31 @@ export interface PageResponse<T> {
   empty: boolean;
 }
 
-export interface DepositContractRoute {
+export interface DepositQuery {
+  buildingId?: string;
+  from?: string;
+  to?: string;
+  dateField?: string;
+  payment?: string;
+  focus?: string;
+  sort?: string;
+  direction?: string;
+  size?: number;
+}
+
+export interface DepositOverview {
+  content: DepositContract[];
+  page: number;
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  today: string;
+  balances: Record<string, { received: number; refunded: number }>;
+  buildings: { id: string; name: string }[];
+  summary: Record<string, number>;
+}
+
+export interface DepositContractRoute extends DepositQuery {
   create?: boolean;
   detailId?: string;
   editId?: string;

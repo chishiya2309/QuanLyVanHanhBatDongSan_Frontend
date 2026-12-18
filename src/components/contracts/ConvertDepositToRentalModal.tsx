@@ -172,13 +172,13 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
           </div>
           <button
             type="button"
-            className="contract-modal-close"
+            className="contract-modal-close deposit-close"
             onClick={onClose}
             disabled={submitting}
             aria-label="Đóng"
             style={{ fontSize: '24px', lineHeight: 1, padding: '4px' }}
           >
-            &times;
+            Đóng
           </button>
         </div>
 
@@ -430,10 +430,10 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
               </div>
               <ul style={{ margin: '4px 0 0 18px', padding: 0, color: 'var(--color-status-warn-ink)' }}>
                 <li>
-                  Hợp đồng cọc chuyển sang trạng thái <strong>ĐÃ CHUYỂN THUÊ (CONVERTED)</strong>.
+                  Hợp đồng cọc chuyển sang trạng thái <strong>ĐÃ CHUYỂN THUÊ</strong>.
                 </li>
                 <li>
-                  Phòng <strong>{contract.roomCode}</strong> chuyển sang trạng thái <strong>ĐANG THUÊ (OCCUPIED)</strong>.
+                  Phòng <strong>{contract.roomCode}</strong> chuyển sang trạng thái <strong>ĐANG THUÊ</strong>.
                 </li>
                 <li>Một hợp đồng thuê chính thức sẽ được kích hoạt ngay lập tức.</li>
               </ul>

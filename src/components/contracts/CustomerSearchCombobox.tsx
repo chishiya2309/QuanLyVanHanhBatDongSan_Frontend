@@ -70,7 +70,7 @@ export function CustomerSearchCombobox({ id, customers, selected, query, disable
       autoComplete="off" required disabled={disabled} placeholder="Tìm tên, số điện thoại hoặc 4 số cuối CCCD"
       value={query} onChange={e => reset(e.target.value)} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
       onKeyDown={onKeyDown} />
-    {query && <button type="button" className="cs-clear" aria-label="Xóa từ khóa" onClick={() => { reset(''); input.current?.focus(); }}>×</button>}
+    {query && <button type="button" className="cs-clear" aria-label="Xóa từ khóa" onClick={() => { reset(''); input.current?.focus(); }}>Xóa</button>}
     {visible && createPortal(<div className="cs-popup" ref={popup} onMouseDown={e => e.preventDefault()}
       onClick={e => e.stopPropagation()} onScroll={e => {
         const el = e.currentTarget;
@@ -84,7 +84,7 @@ export function CustomerSearchCombobox({ id, customers, selected, query, disable
           <Profile customer={customer} term={term} />
         </div>)}
       </div>
-      <button type="button" className="cs-add" onClick={onAdd}>+ Thêm khách mới{/^0\d{9}$/.test(term) && ' với SĐT ' + term}</button>
+      <button type="button" className="cs-add" onClick={onAdd}>Thêm khách mới{/^0\d{9}$/.test(term) && ' với SĐT ' + term}</button>
     </div>, document.body)}
   </div>;
 }

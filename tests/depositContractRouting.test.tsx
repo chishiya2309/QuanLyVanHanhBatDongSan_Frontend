@@ -198,7 +198,7 @@ describe('deposit contract routing and interaction in the application', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tạo hợp đồng đặt cọc/i }));
     await screen.findByRole('heading', { name: 'Tạo hợp đồng đặt cọc mới' });
 
-    const addCustBtn = screen.getByRole('button', { name: /\+ Thêm khách mới/i });
+    const addCustBtn = screen.getByRole('button', { name: /Thêm khách mới/i });
     fireEvent.click(addCustBtn);
 
     expect(screen.getByText('Thêm nhanh khách thuê mới')).toBeTruthy();
@@ -227,7 +227,7 @@ describe('deposit contract routing and interaction in the application', () => {
     expect(screen.getByDisplayValue('0912345678')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Hủy thêm khách' }));
     expect(screen.getByDisplayValue('+84 912 345 678')).toBeTruthy();
-    fireEvent.click(screen.getByText('+ Thêm khách mới'));
+    fireEvent.click(screen.getByText('Thêm khách mới'));
     fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: 'An' } });
     fireEvent.click(screen.getByText('Lưu & Chọn'));
     expect(await screen.findByText('Thay đổi')).toBeTruthy();

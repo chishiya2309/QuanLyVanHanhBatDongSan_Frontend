@@ -58,7 +58,7 @@ export const DepositCashFields: React.FC<DepositCashFieldsProps> = ({
       <div className="uc59-grid">
         <div className="uc59-field">
           <label className="uc59-label" htmlFor="uc59-amount">
-            Số tiền {isRefund ? 'hoàn trả' : 'nhận cọc'} (VND) <span className="uc59-req">*</span>
+            Số tiền {isRefund ? 'hoàn trả' : 'nhận cọc'} (VNĐ) <span className="uc59-req">*</span>
           </label>
           <input
             id="uc59-amount"

@@ -1,6 +1,6 @@
 .contracts-page .prop-toast { z-index: 1200; }
 .cs-search { position: relative; }
-.contract-modal .form-group .cs-search input { padding-inline: 36px 32px; width: 100%; }
+.contract-modal .form-group .cs-search input { padding-inline: 36px 44px; width: 100%; }
 .cs-clear, .cs-add, .cs-selected {
   cursor: pointer;
   font: inherit;
@@ -8,7 +8,7 @@
   border: 0;
   background: transparent;
 }
-.cs-clear { position: absolute; right: 4px; top: 0; height: 100%; width: 32px; font-size: 20px; }
+.cs-clear { position: absolute; right: 4px; top: 0; height: 100%; width: 38px; font-size: 13px; }
 .cs-popup, .cs-selected {
   border: 1px solid var(--color-rule-2);
   border-radius: 10px;
