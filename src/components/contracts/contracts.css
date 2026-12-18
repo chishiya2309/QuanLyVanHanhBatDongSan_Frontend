@@ -876,3 +876,26 @@
   color: var(--color-error);
   font-size: 13px;
 }
+
+.deposit-date { position: relative; }
+.contract-modal .form-group .deposit-date input[type="text"] {
+  width: 100%;
+  padding-right: 42px;
+}
+.deposit-calendar {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 40px;
+  display: grid;
+  place-items: center;
+}
+.deposit-calendar:focus-within { outline: 2px solid var(--color-accent-primary); }
+.contract-modal .form-group .deposit-calendar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  padding: 0;
+  cursor: pointer;
+}

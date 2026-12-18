@@ -7,6 +7,7 @@ import { DepositCashFields } from './DepositCashFields';
 interface CancelDepositModalProps {
   isOpen: boolean;
   contract: DepositContract | null;
+  refundable?: number;
   onClose: () => void;
   onSuccess: (updatedContract: DepositContract) => void;
   onSessionExpired?: () => void;
@@ -15,6 +16,7 @@ interface CancelDepositModalProps {
 export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
   isOpen,
   contract,
+  refundable,
   onClose,
   onSuccess,
   onSessionExpired,
@@ -25,11 +27,12 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const refundLimit = refundable ?? contract?.amountRequired;
   const cashForm = useDepositCashForm({
     active: isOpen && recordRefundNow,
     mode: 'CANCELLED_DEPOSIT_REFUND',
-    defaultAmount: contract?.amountRequired,
-    maxAmount: contract?.amountRequired,
+    defaultAmount: refundLimit,
+    maxAmount: refundLimit,
   });
 
   useEffect(() => {
@@ -42,12 +45,12 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
         setValidationError(null);
         setGeneralError(null);
         setSubmitting(false);
-        cashForm.reset(contract?.amountRequired);
+        cashForm.reset(refundLimit);
       });
     }
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, contract?.amountRequired]);
+  }, [isOpen, refundLimit]);
 
   if (!isOpen || !contract) return null;
 
@@ -114,7 +117,7 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
             aria-label="Đóng"
             style={{ fontSize: '20px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-muted)' }}
           >
-            &times;
+            Đóng
           </button>
         </div>
 
@@ -135,7 +138,7 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
                 </div>
                 <div>
                   <span style={{ color: 'var(--color-muted)', display: 'block', marginBottom: '2px' }}>Khách thuê đại diện:</span>
-                  <strong style={{ color: 'var(--color-ink)' }}>{contract.customerName || contract.partySnapshot?.customerName || '—'}</strong>
+                  <strong style={{ color: 'var(--color-ink)' }}>{contract.partySnapshot?.customerName || contract.customerName || '—'}</strong>
                 </div>
                 <div>
                   <span style={{ color: 'var(--color-muted)', display: 'block', marginBottom: '2px' }}>Phòng đặt cọc:</span>
@@ -153,11 +156,11 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
               <div style={{ fontSize: '13px', color: 'var(--color-status-warn-ink)', lineHeight: 1.5 }}>
                 {isReserved ? (
                   <>
-                    <strong>Lưu ý:</strong> Hợp đồng sẽ chuyển sang trạng thái <strong>ĐÃ HỦY (CANCELLED)</strong> và phòng <strong>{contract.roomCode}</strong> sẽ được tự động hoàn trả về trạng thái <strong>ĐANG TRỐNG (VACANT)</strong> để sẵn sàng cho khách khác cọc hoặc thuê.
+                    <strong>Lưu ý:</strong> Hợp đồng sẽ chuyển sang trạng thái <strong>ĐÃ HỦY</strong> và phòng <strong>{contract.roomCode}</strong> sẽ được tự động hoàn trả về trạng thái <strong>ĐANG TRỐNG</strong> để sẵn sàng cho khách khác cọc hoặc thuê.
                   </>
                 ) : (
                   <>
-                    <strong>Lưu ý:</strong> Hợp đồng nháp sẽ được chuyển sang trạng thái <strong>ĐÃ HỦY (CANCELLED)</strong>.
+                    <strong>Lưu ý:</strong> Hợp đồng nháp sẽ được chuyển sang trạng thái <strong>ĐÃ HỦY</strong>.
                   </>
                 )}
               </div>
@@ -198,7 +201,7 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
               )}
             </div>
 
-            <div className="uc59-toggle-box">
+            {refundLimit !== 0 && <div className="uc59-toggle-box">
               <label className="uc59-toggle-label">
                 <input
                   type="checkbox"
@@ -206,10 +209,10 @@ export const CancelDepositModal: React.FC<CancelDepositModalProps> = ({
                   onChange={(e) => setRecordRefundNow(e.target.checked)}
                   disabled={submitting}
                 />
-                Ghi nhận hoàn trả tiền cọc ngay vào Sổ thu chi (UC59)
+                Ghi nhận hoàn trả tiền cọc vào sổ thu chi
               </label>
               {recordRefundNow && <DepositCashFields form={cashForm} isRefund disabled={submitting} />}
-            </div>
+            </div>}
           </div>
 
           <div

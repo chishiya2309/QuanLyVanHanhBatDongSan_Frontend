@@ -1,3 +1,5 @@
+import { formatDateDisplay } from '../../utils/customerValidation';
+import { isValidIsoDate } from '../../utils/dashboardValidation';
 import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
 import { RoomSearchCombobox } from './RoomSearchCombobox';
 import { CustomerSearchCombobox } from './CustomerSearchCombobox';
@@ -25,11 +27,56 @@ const positiveAmountMessage = 'Số tiền cọc phải lớn hơn 0';
 
 const dateOrderMessage = 'Ngày dự kiến nhận phòng không được trước ngày đặt cọc';
 
-function dateInputError(input: HTMLInputElement, label: string) {
-  // A native date input exposes an empty value for both invalid and missing dates.
-  if (input.validity.badInput) return label + ' không hợp lệ';
-  if (!input.value) return 'Vui lòng nhập ' + label.toLowerCase();
-  return undefined;
+function toIsoDate(text: string) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!match) return '';
+  const iso = match[3] + '-' + match[2] + '-' + match[1];
+  return isValidIsoDate(iso) ? iso : '';
+}
+
+function dateInputError(text: string, label: string) {
+  if (!text) return 'Vui lòng nhập ' + label.toLowerCase();
+  return toIsoDate(text) ? undefined : label + ' không hợp lệ';
+}
+
+interface DepositDateProps {
+  id: string;
+  label: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+  onBlur: (error?: string) => void;
+}
+
+function DepositDate({ id, label, value, error, onChange, onBlur }: DepositDateProps) {
+  return <div className="form-group">
+    <label htmlFor={id}>{label} (*)</label>
+    <div className="deposit-date">
+      <input id={id} type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required
+        value={value} aria-invalid={!!error} aria-describedby={error ? id + '-error' : undefined}
+        onChange={e => {
+          const raw = e.target.value.replace(/\/{2,}/g, '/');
+          if (/^\d{8}$/.test(raw)) {
+            onChange(raw.slice(0, 2) + '/' + raw.slice(2, 4) + '/' + raw.slice(4));
+          } else if (raw.length > value.length && /^\d{2}(\/\d{2})?$/.test(raw)) {
+            onChange(raw + '/');
+          } else {
+            onChange(raw);
+          }
+        }}
+        onBlur={e => onBlur(dateInputError(e.target.value, label))} />
+      <span className="deposit-calendar">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M7 3v5M17 3v5M3 10h18M7 14h2m3 0h2m3 0h1M7 17h2m3 0h2" />
+        </svg>
+        <input type="date" aria-label={'Mở lịch chọn ' + label.toLowerCase()} value={toIsoDate(value)}
+          onClick={e => e.currentTarget.showPicker?.()}
+          onChange={e => onChange(e.target.value ? formatDateDisplay(e.target.value) : '')} />
+      </span>
+    </div>
+    {error && <small id={id + '-error'} role="alert">{error}</small>}
+  </div>;
 }
 
 function focusField(id: string) {
@@ -78,10 +125,10 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
   const amountError = serverAmountError || (amountTouched && (amountRequired === '' || amountRequired <= 0)
     ? positiveAmountMessage
     : amountTouched && !Number.isSafeInteger(amountRequired) ? 'Số tiền cọc vượt quá giới hạn cho phép' : '');
-  const reservedInput = React.useRef<HTMLInputElement>(null);
-  const moveInInput = React.useRef<HTMLInputElement>(null);
-  const [reservedFrom, setReservedFrom] = useState('');
-  const [moveInDate, setMoveInDate] = useState('');
+  const [reservedText, setReservedText] = useState('');
+  const [moveInText, setMoveInText] = useState('');
+  const reservedFrom = toIsoDate(reservedText);
+  const moveInDate = toIsoDate(moveInText);
   const [dateErrors, setDateErrors] = useState<{ reservedFrom?: string; moveInDate?: string }>({});
   const moveInError = reservedFrom && moveInDate && moveInDate < reservedFrom
     ? dateOrderMessage : dateErrors.moveInDate;
@@ -158,15 +205,15 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         setCustomerId(contractToEdit.customerId);
         setRoomId(contractToEdit.roomId);
         setAmountDigits(String(contractToEdit.amountRequired));
-        setReservedFrom(contractToEdit.reservedFrom);
-        setMoveInDate(contractToEdit.moveInDate);
+        setReservedText(formatDateDisplay(contractToEdit.reservedFrom));
+        setMoveInText(formatDateDisplay(contractToEdit.moveInDate));
         setNote(contractToEdit.note || '');
       } else {
         setCustomerId('');
         setRoomId('');
         setAmountDigits('');
-        setReservedFrom(todayStr);
-        setMoveInDate(nextWeekStr);
+        setReservedText(formatDateDisplay(todayStr));
+        setMoveInText(formatDateDisplay(nextWeekStr));
         setNote('');
       }
       setQuery('');
@@ -289,8 +336,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       focusField('amount-required');
       return;
     }
-    const startError = dateInputError(reservedInput.current!, 'Ngày đặt cọc');
-    const endError = dateInputError(moveInInput.current!, 'Ngày dự kiến nhận phòng');
+    const startError = dateInputError(reservedText, 'Ngày đặt cọc');
+    const endError = dateInputError(moveInText, 'Ngày dự kiến nhận phòng');
     if (startError || endError || moveInError) {
       setDateErrors({ reservedFrom: startError, moveInDate: endError });
       focusField(startError ? 'reserved-from' : 'move-in-date');
@@ -376,8 +423,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       <div className="contract-modal" onClick={(e) => e.stopPropagation()}>
         <div className="contract-modal-header">
           <h2>{isEditing ? `Chỉnh sửa hợp đồng cọc: ${contractToEdit?.contractNumber}` : 'Tạo hợp đồng đặt cọc mới'}</h2>
-          <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Đóng">
-            &times;
+          <button type="button" className="contract-modal-close deposit-close" onClick={onClose} aria-label="Đóng">
+            Đóng
           </button>
         </div>
 
@@ -395,7 +442,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                     style={{ background: 'none', border: 'none', color: 'var(--color-accent-primary)', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
                     disabled={loadingData || loadFailed || submitting} onClick={openQuick}
                   >
-                    + Thêm khách mới
+                    Thêm khách mới
                   </button>
                 )}
               </div>
@@ -404,14 +451,6 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                 <div style={{ padding: '12px', background: 'var(--color-paper-2)', border: '1px solid var(--color-rule-2)', borderRadius: '6px', marginBottom: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <strong style={{ fontSize: '13px', color: 'var(--color-ink)' }}>Thêm nhanh khách thuê mới</strong>
-                    <button
-                      type="button"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: 'var(--color-muted)' }}
-                      onClick={cancelQuick}
-                      disabled={quickSaving}
-                    >
-                      &times;
-                    </button>
                   </div>
                   {quickCustomerError && (
                     <div style={{ color: 'var(--color-error)', fontSize: '12px', marginBottom: '8px', padding: '6px 8px', background: 'var(--color-error-wash)', borderRadius: '4px' }}>
@@ -578,50 +617,21 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
 
             {/* Thời gian cọc và nhận phòng */}
             <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="reserved-from">Ngày đặt cọc (*)</label>
-                <input
-                  id="reserved-from"
-                  ref={reservedInput}
-                  type="date"
-                  value={reservedFrom}
-                  aria-invalid={!!dateErrors.reservedFrom}
-                  aria-describedby={dateErrors.reservedFrom ? 'reserved-from-error' : undefined}
-                  onChange={e => {
-                    setReservedFrom(e.target.value);
-                    setDateErrors(previous => ({ ...previous, reservedFrom: undefined,
-                      moveInDate: previous.moveInDate === dateOrderMessage ? undefined : previous.moveInDate }));
-                  }}
-                  onBlur={e => {
-                    const error = dateInputError(e.currentTarget, 'Ngày đặt cọc');
-                    setDateErrors(previous => ({ ...previous, reservedFrom: error }));
-                  }}
-                  required
-                />
-                {dateErrors.reservedFrom && <small id="reserved-from-error" role="alert">{dateErrors.reservedFrom}</small>}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="move-in-date">Ngày dự kiến nhận phòng (*)</label>
-                <input
-                  id="move-in-date"
-                  ref={moveInInput}
-                  type="date"
-                  value={moveInDate}
-                  aria-invalid={!!moveInError}
-                  aria-describedby={moveInError ? 'move-in-date-error' : undefined}
-                  onChange={e => {
-                    setMoveInDate(e.target.value);
-                    setDateErrors(previous => ({ ...previous, moveInDate: undefined }));
-                  }}
-                  onBlur={e => {
-                    const error = dateInputError(e.currentTarget, 'Ngày dự kiến nhận phòng');
-                    setDateErrors(previous => ({ ...previous, moveInDate: error }));
-                  }}
-                  required
-                />
-                {moveInError && <small id="move-in-date-error" role="alert">{moveInError}</small>}
-              </div>
+              <DepositDate id="reserved-from" label="Ngày đặt cọc" value={reservedText}
+                error={dateErrors.reservedFrom}
+                onChange={text => {
+                  setReservedText(text);
+                  setDateErrors(previous => ({ reservedFrom: undefined,
+                    moveInDate: previous.moveInDate === dateOrderMessage ? undefined : previous.moveInDate }));
+                }}
+                onBlur={error => setDateErrors(previous => ({ ...previous, reservedFrom: error }))} />
+              <DepositDate id="move-in-date" label="Ngày dự kiến nhận phòng" value={moveInText}
+                error={moveInError}
+                onChange={text => {
+                  setMoveInText(text);
+                  setDateErrors(previous => ({ ...previous, moveInDate: undefined }));
+                }}
+                onBlur={error => setDateErrors(previous => ({ ...previous, moveInDate: error }))} />
             </div>
 
             {/* Ghi chú */}
@@ -651,7 +661,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                     }}
                     disabled={submitting}
                   />
-                  Ghi nhận thu tiền cọc ngay vào Sổ thu chi (UC59)
+                  Ghi nhận thu tiền cọc vào sổ thu chi
                 </label>
                 {recordDepositNow && <DepositCashFields form={cashForm} isRefund={false} disabled={submitting} />}
               </div>

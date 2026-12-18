@@ -42,7 +42,7 @@ describe('CancelDepositModal Component', () => {
     expect(screen.getByText('Nguyễn Văn Test')).toBeDefined();
     expect(screen.getAllByText(/P101/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/3\.000\.000/)).toBeDefined();
-    expect(screen.getByText(/ĐANG TRỐNG \(VACANT\)/)).toBeDefined();
+    expect(screen.getByText(/ĐANG TRỐNG/)).toBeDefined();
   });
 
   it('shows validation error when reason is empty on submit', async () => {
@@ -90,7 +90,8 @@ describe('CancelDepositModal Component', () => {
     await waitFor(() => {
       expect(api.cancelDepositContract).toHaveBeenCalledWith(
         'c1234567-89ab-cdef-0123-456789abcdef',
-        'Khách đổi ý không thuê'
+        'Khách đổi ý không thuê',
+        undefined
       );
       expect(onSuccess).toHaveBeenCalled();
       expect(onClose).toHaveBeenCalled();

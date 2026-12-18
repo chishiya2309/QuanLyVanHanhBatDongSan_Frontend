@@ -7,7 +7,7 @@ const contract: DepositContract = {
   id: '1', contractNumber: 'HDC-1', status: 'RESERVED', customerId: '2',
   customerName: 'Lê Hoàng Nam', customerPhone: '0999888777', roomId: '3',
   roomCode: 'P105', roomName: '105', buildingName: 'A', floorLevel: 1,
-  amountRequired: 3500000, reservedFrom: '2026-12-16', moveInDate: '2026-12-25',
+  amountRequired: 12500000, reservedFrom: '2026-12-16', moveInDate: '2027-01-05',
   createdAt: '2026-12-16', updatedAt: '2026-12-16',
 };
 
@@ -32,4 +32,11 @@ it('warns when the historical record is unavailable', () => {
   show();
   expect(screen.getByRole('alert').textContent).toContain('thiếu thông tin');
   expect(screen.queryByText('0999888777')).toBeNull();
+});
+
+it('UC24_UX_005 displays Vietnamese dates and currency across years', () => {
+  show();
+  expect(screen.getByText('16/12/2026')).toBeTruthy();
+  expect(screen.getByText('05/01/2027')).toBeTruthy();
+  expect(screen.getByText('12.500.000 VNĐ')).toBeTruthy();
 });

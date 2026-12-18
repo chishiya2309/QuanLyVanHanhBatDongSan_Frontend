@@ -141,25 +141,25 @@ it.each([false, true])('UC24_EXC_004 validates move-in dates inline (editing %s)
   const end = screen.getByLabelText(/Ngày dự kiến nhận phòng/);
   const submit = screen.getByText(editing ? 'Lưu thay đổi' : 'Xác nhận tạo hợp đồng');
   const message = 'Ngày dự kiến nhận phòng không được trước ngày đặt cọc';
-  fireEvent.change(start, { target: { value: '2026-12-20' } });
-  fireEvent.change(end, { target: { value: '2026-12-19' } });
-  expect(end.nextElementSibling).toBe(screen.getByText(message));
+  fireEvent.change(start, { target: { value: '20/12/2026' } });
+  fireEvent.change(end, { target: { value: '19/12/2026' } });
+  expect(end.parentElement?.nextElementSibling).toBe(screen.getByText(message));
   expect(end.getAttribute('aria-invalid')).toBe('true');
   fireEvent.click(submit);
   expect(document.activeElement).toBe(end);
   expect(create).not.toHaveBeenCalled();
   expect(update).not.toHaveBeenCalled();
-  fireEvent.change(start, { target: { value: '2026-12-19' } });
+  fireEvent.change(start, { target: { value: '19/12/2026' } });
   expect(screen.queryByText(message)).toBeNull();
-  fireEvent.change(start, { target: { value: '2026-12-20' } });
+  fireEvent.change(start, { target: { value: '20/12/2026' } });
   expect(screen.getByText(message)).toBeTruthy();
-  fireEvent.change(end, { target: { value: '2026-12-25' } });
+  fireEvent.change(end, { target: { value: '25/12/2026' } });
   expect(end.getAttribute('aria-invalid')).toBe('false');
   fireEvent.click(submit);
   await waitFor(() => expect(editing ? update : create).toHaveBeenCalledTimes(1));
 });
 
-it('UC24_VAL_003 distinguishes invalid native dates from empty dates and accepts leap day', async () => {
+it('UC24_VAL_003 distinguishes invalid dates from empty dates and accepts leap day', async () => {
   await open();
   fireEvent.focus(screen.getByLabelText(/Khách thuê đại diện/));
   fireEvent.click(within(screen.getByRole('listbox', { name: 'Khách thuê' })).getByRole('option'));
@@ -177,18 +177,15 @@ it('UC24_VAL_003 distinguishes invalid native dates from empty dates and accepts
   fireEvent.click(submit);
   expect(screen.getByText('Vui lòng nhập ngày đặt cọc')).toBeTruthy();
   expect(screen.getByText('Vui lòng nhập ngày dự kiến nhận phòng')).toBeTruthy();
-  // jsdom cannot enter partial dates through a native calendar.
-  const badStart = vi.spyOn(start.validity, 'badInput', 'get').mockReturnValue(true);
-  const badEnd = vi.spyOn(end.validity, 'badInput', 'get').mockReturnValue(true);
+  fireEvent.change(start, { target: { value: '31/02/2027' } });
+  fireEvent.change(end, { target: { value: '29/02/2027' } });
   fireEvent.click(submit);
-  expect(start.nextElementSibling?.textContent).toBe('Ngày đặt cọc không hợp lệ');
-  expect(end.nextElementSibling?.textContent).toBe('Ngày dự kiến nhận phòng không hợp lệ');
+  expect(start.parentElement?.nextElementSibling?.textContent).toBe('Ngày đặt cọc không hợp lệ');
+  expect(end.parentElement?.nextElementSibling?.textContent).toBe('Ngày dự kiến nhận phòng không hợp lệ');
   expect(create).not.toHaveBeenCalled();
-  badStart.mockRestore();
-  fireEvent.change(start, { target: { value: '2028-02-28' } });
-  expect(end.nextElementSibling?.textContent).toBe('Ngày dự kiến nhận phòng không hợp lệ');
-  badEnd.mockRestore();
-  fireEvent.change(end, { target: { value: '2028-02-29' } });
+  fireEvent.change(start, { target: { value: '28/02/2028' } });
+  expect(end.parentElement?.nextElementSibling?.textContent).toBe('Ngày dự kiến nhận phòng không hợp lệ');
+  fireEvent.change(end, { target: { value: '29/02/2028' } });
   fireEvent.click(submit);
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
     reservedFrom: '2028-02-28', moveInDate: '2028-02-29',

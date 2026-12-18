@@ -1,9 +1,10 @@
+import { DepositGrid } from './DepositGrid';
 import { PropertyToast, type PropertyToastNotice } from '../properties/PropertyToast';
 import '../properties/properties.css';
 import React, { useState, useEffect, useCallback } from 'react';
-import type { DepositContract, DepositContractRoute, DepositStatus } from '../../types/depositContract';
-import { getDepositContracts, getDepositContractDetail, DepositContractApiError } from '../../services/depositContractApi';
-import { buildDepositContractUrl } from '../../utils/depositContractNavigation';
+import type { DepositContract, DepositContractRoute, DepositOverview } from '../../types/depositContract';
+import { getDepositOverview, getDepositContractDetail, DepositContractApiError } from '../../services/depositContractApi';
+import { buildDepositContractUrl, depositListParams } from '../../utils/depositContractNavigation';
 import { DepositContractModal } from './DepositContractModal';
 import { DepositContractDetailDrawer } from './DepositContractDetailDrawer';
 import { DocumentExportModal } from './DocumentExportModal';
@@ -19,34 +20,15 @@ interface DepositContractsPageProps {
   onSessionExpired: () => void;
 }
 
-const renderStatusBadge = (status: DepositStatus) => {
-  switch (status) {
-    case 'RESERVED':
-      return <span className="badge-status-reserved">Đang giữ chỗ</span>;
-    case 'DRAFT':
-      return <span className="badge-status-draft">Nháp</span>;
-    case 'CONVERTED':
-      return <span className="badge-status-converted">Đã chuyển thuê</span>;
-    case 'CANCELLED':
-      return <span className="badge-status-cancelled">Đã hủy</span>;
-    default:
-      return <span>{status}</span>;
-  }
-};
-
 export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
   route,
   onNavigate,
   onSessionExpired,
 }) => {
-  const [contracts, setContracts] = useState<DepositContract[]>([]);
+  const [overview, setOverview] = useState<DepositOverview>();
   const [loading, setLoading] = useState(true);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
-
-  const [keyword, setKeyword] = useState(route.keyword || '');
-  const [statusFilter, setStatusFilter] = useState<DepositStatus | ''>(route.status || '');
-  const currentPage = route.page || 0;
+  const query = depositListParams(route).toString();
+  const requestId = React.useRef(0);
 
   const [modalOpen, setModalOpen] = useState(Boolean(route.create || route.editId));
   const [contractToEdit, setContractToEdit] = useState<DepositContract | null>(null);
@@ -73,19 +55,14 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
 
   // Fetch contracts
   const loadContracts = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       setLoading(true);
       setLoadError(null);
-      const res = await getDepositContracts({
-        keyword: keyword.trim() || undefined,
-        status: statusFilter || undefined,
-        page: currentPage,
-        size: 15,
-      });
-      setContracts(res.content);
-      setTotalPages(res.totalPages);
-      setTotalElements(res.totalElements);
+      const result = await getDepositOverview(query);
+      if (id === requestId.current) setOverview(result);
     } catch (err) {
+      if (id !== requestId.current) return;
       if (err instanceof DepositContractApiError && err.status === 401) {
         onSessionExpired();
       } else {
@@ -94,9 +71,9 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
         console.error('Lỗi khi tải danh sách hợp đồng đặt cọc:', err);
       }
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, [keyword, statusFilter, currentPage, onSessionExpired]);
+  }, [query, onSessionExpired]);
 
   useEffect(() => {
     let active = true;
@@ -162,26 +139,6 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
     return () => { active = false; };
   }, [route.editId, route.create, onSessionExpired]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onNavigate(buildDepositContractUrl({
-      ...route,
-      keyword: keyword.trim() || undefined,
-      status: statusFilter || undefined,
-      page: 0,
-    }));
-  };
-
-  const handleStatusChange = (newStatus: string) => {
-    const val = (newStatus as DepositStatus) || undefined;
-    setStatusFilter(val || '');
-    onNavigate(buildDepositContractUrl({
-      ...route,
-      status: val,
-      page: 0,
-    }));
-  };
-
   const handleOpenCreateModal = () => {
     onNavigate(buildDepositContractUrl({ ...route, create: true, editId: undefined, detailId: undefined }));
   };
@@ -224,7 +181,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
 
   const handleConvertSuccess = (rental: RentalContract) => {
     setSuccessMessage(
-      `Chuyển hợp đồng đặt cọc sang hợp đồng thuê ${rental.contractNumber} thành công! Phòng đã chuyển sang trạng thái Đang thuê (OCCUPIED).`
+      `Chuyển hợp đồng đặt cọc sang hợp đồng thuê ${rental.contractNumber} thành công! Phòng đã chuyển sang trạng thái Đang thuê.`
     );
     loadContracts();
     setTimeout(() => {
@@ -253,11 +210,18 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
     setToast({
       id: Date.now(), kind: 'success',
       message: `${action} hợp đồng đặt cọc thành công! ${saved.contractNumber}`,
-      action: { label: 'Xem chi tiết →', run: () => handleOpenDetail(saved) },
+      action: { label: 'Xem chi tiết', run: () => handleOpenDetail(saved) },
     });
     if (!contractToEdit) handleOpenDetail(saved);
     loadContracts();
   };
+
+  const cancelBalance = contractToCancel && overview?.balances?.[contractToCancel.id];
+  const cash = depositCashTarget && overview?.balances?.[depositCashTarget.contract.id];
+  const held = cash ? cash.received - cash.refunded : 0;
+  const cashLimit = depositCashTarget && cash
+    ? Math.max(0, depositCashTarget.mode === 'DEPOSIT_RECEIPT' ? depositCashTarget.contract.amountRequired - held : held)
+    : depositCashTarget?.contract.amountRequired;
 
   return (
     <div className="contracts-page">
@@ -269,12 +233,6 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
           className="contracts-tab-btn is-active"
           aria-current="page"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-          </svg>
           Hợp đồng đặt cọc
         </button>
         <button
@@ -282,10 +240,6 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
           className="contracts-tab-btn"
           onClick={() => onNavigate('/rental-contracts')}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-          </svg>
           Hợp đồng thuê
         </button>
       </div>
@@ -294,7 +248,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
       <div className="contract-page-heading">
         <div>
           <h1>Hợp đồng đặt cọc</h1>
-          <p>Lập hợp đồng giữ chỗ phòng cho khách thuê, tự động đồng bộ trạng thái phòng sang RESERVED</p>
+          <p>Theo dõi tiền cọc, lịch nhận phòng và chuyển sang hợp đồng thuê.</p>
         </div>
 
         <button
@@ -303,10 +257,6 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
           onClick={handleOpenCreateModal}
           style={{ padding: '8px 16px', fontWeight: 600 }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
           Tạo hợp đồng đặt cọc
         </button>
       </div>
@@ -325,206 +275,11 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
         </div>
       )}
 
-      {/* Filter bar */}
-      <form onSubmit={handleSearchSubmit} className="contract-filter-bar">
-        <input
-          type="text"
-          className="contract-search-input"
-          placeholder="Tìm theo mã HĐ, tên khách, số điện thoại, mã phòng..."
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-        />
-
-        <select
-          className="contract-select"
-          value={statusFilter}
-          onChange={(e) => handleStatusChange(e.target.value)}
-        >
-          <option value="">-- Tất cả trạng thái --</option>
-          <option value="RESERVED">Đang giữ chỗ (RESERVED)</option>
-          <option value="DRAFT">Nháp (DRAFT)</option>
-          <option value="CONVERTED">Đã chuyển thuê (CONVERTED)</option>
-          <option value="CANCELLED">Đã hủy (CANCELLED)</option>
-        </select>
-
-        <button type="submit" className="contract-action-btn" style={{ height: '38px' }}>
-          Tìm kiếm
-        </button>
-
-        {(keyword || statusFilter) && (
-          <button
-            type="button"
-            className="contract-action-btn"
-            style={{ height: '38px', color: 'var(--color-muted)' }}
-            onClick={() => {
-              setKeyword('');
-              setStatusFilter('');
-              onNavigate(buildDepositContractUrl({ ...route, keyword: undefined, status: undefined, page: 0 }));
-            }}
-          >
-            Xóa lọc
-          </button>
-        )}
-      </form>
-
-      {/* Table Card */}
-      <div className="contract-card">
-        <div className="contract-table-container">
-          <table className="contract-table">
-            <thead>
-              <tr>
-                <th>Mã hợp đồng</th>
-                <th>Phòng cọc</th>
-                <th>Khách thuê đại diện</th>
-                <th>Tiền cọc yêu cầu</th>
-                <th>Ngày cọc</th>
-                <th>Ngày nhận dự kiến</th>
-                <th>Trạng thái</th>
-                <th style={{ textAlign: 'right' }}>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: 'var(--color-muted)' }}>
-                    Đang tải danh sách hợp đồng đặt cọc...
-                  </td>
-                </tr>
-              ) : contracts.length === 0 ? (
-                <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '48px', color: 'var(--color-muted)' }}>
-                    <div style={{ fontSize: '15px', fontWeight: 500, marginBottom: '6px' }}>Không có hợp đồng đặt cọc nào</div>
-                    <div style={{ fontSize: '13px' }}>Bấm nút "+ Tạo hợp đồng đặt cọc" ở góc trên để tạo hợp đồng giữ chỗ đầu tiên.</div>
-                  </td>
-                </tr>
-              ) : (
-                contracts.map((c) => {
-                  const canEdit = c.status === 'DRAFT' || c.status === 'RESERVED';
-                  return (
-                    <tr key={c.id}>
-                      <td>
-                        <button
-                          type="button"
-                          className="contract-number-link"
-                          onClick={() => handleOpenDetail(c)}
-                        >
-                          {c.contractNumber}
-                        </button>
-                      </td>
-                      <td>
-                        <strong>{c.roomCode}</strong> - {c.roomName}
-                        <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>{c.buildingName} - Tầng {c.floorLevel}</div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 500 }}>{c.partySnapshot?.customerName || 'Thiếu thông tin khi lập'}</div>
-                        {c.partySnapshot?.phone && <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>{c.partySnapshot.phone}</div>}
-                      </td>
-                      <td>
-                        <span className="contract-amount">{c.amountRequired.toLocaleString('vi-VN')} đ</span>
-                      </td>
-                      <td>{c.reservedFrom}</td>
-                      <td>{c.moveInDate}</td>
-                      <td>{renderStatusBadge(c.status)}</td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button
-                          type="button"
-                          className="contract-action-btn"
-                          style={{ marginRight: '6px' }}
-                          onClick={() => handleOpenDetail(c)}
-                        >
-                          Chi tiết
-                        </button>
-                        <button
-                          type="button"
-                          className="contract-action-btn"
-                          style={{
-                            padding: '4px 10px',
-                            fontSize: '12px',
-                            color: '#0284c7',
-                            borderColor: '#38bdf8',
-                            background: '#f0f9ff',
-                            marginRight: '6px',
-                            fontWeight: 600,
-                          }}
-                          onClick={() => {
-                            setContractToExport(c);
-                            setExportModalOpen(true);
-                          }}
-                          title="Xuất hợp đồng đặt cọc"
-                        >
-                          📄 Xuất HĐ
-                        </button>
-                        {c.status === 'RESERVED' && (
-                          <button
-                            type="button"
-                            className="contract-action-btn"
-                            style={{ color: 'var(--color-accent-primary)', borderColor: 'var(--color-rule)', fontWeight: 600, marginRight: '6px' }}
-                            onClick={() => handleOpenConvert(c)}
-                            title="Chuyển đặt cọc này thành hợp đồng thuê chính thức"
-                          >
-                            Chuyển HĐ thuê
-                          </button>
-                        )}
-                        {canEdit && (
-                          <>
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{ marginRight: '6px' }}
-                              onClick={() => handleOpenEdit(c)}
-                            >
-                              Chỉnh sửa
-                            </button>
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{ color: 'var(--color-error)', borderColor: 'var(--color-error-ring)' }}
-                              onClick={() => handleOpenCancel(c)}
-                            >
-                              Hủy cọc
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination footer */}
-        {totalPages > 1 && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderTop: '1px solid var(--color-rule)' }}>
-            <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
-              Hiển thị {contracts.length} trên tổng số {totalElements} hợp đồng
-            </span>
-
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                className="contract-action-btn"
-                disabled={currentPage === 0}
-                onClick={() => onNavigate(buildDepositContractUrl({ ...route, page: currentPage - 1 }))}
-              >
-                Trước
-              </button>
-              <span style={{ padding: '6px 12px', fontSize: '13px', fontWeight: 600 }}>
-                Trang {currentPage + 1} / {totalPages}
-              </span>
-              <button
-                type="button"
-                className="contract-action-btn"
-                disabled={currentPage >= totalPages - 1}
-                onClick={() => onNavigate(buildDepositContractUrl({ ...route, page: currentPage + 1 }))}
-              >
-                Sau
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      <DepositGrid route={route} result={overview} loading={loading} failed={!!loadError}
+        onRetry={loadContracts} onNavigate={onNavigate} onDetail={handleOpenDetail}
+        onEdit={handleOpenEdit} onCancel={handleOpenCancel} onConvert={handleOpenConvert}
+        onExport={contract => { setContractToExport(contract); setExportModalOpen(true); }}
+        onCash={(contract, mode) => setDepositCashTarget({ contract, mode })} />
 
       {/* Modal tạo mới / sửa */}
       <DepositContractModal
@@ -538,6 +293,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
       <DepositContractDetailDrawer
         isOpen={drawerOpen}
         contract={detailContract}
+        balance={detailContract ? overview?.balances?.[detailContract.id] : undefined}
         onClose={handleCloseDetail}
         onEdit={(c) => {
           handleCloseDetail();
@@ -564,6 +320,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
       <CancelDepositModal
         isOpen={cancelModalOpen}
         contract={contractToCancel}
+        refundable={cancelBalance ? Math.max(0, cancelBalance.received - cancelBalance.refunded) : undefined}
         onClose={handleCloseCancel}
         onSuccess={handleCancelSuccess}
         onSessionExpired={onSessionExpired}
@@ -584,11 +341,11 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
         targetId={depositCashTarget?.contract.id ?? null}
         contractNumber={depositCashTarget?.contract.contractNumber ?? ''}
         roomLabel={depositCashTarget ? `${depositCashTarget.contract.roomCode} - ${depositCashTarget.contract.roomName}` : undefined}
-        defaultAmount={depositCashTarget?.contract.amountRequired}
-        maxAmount={depositCashTarget?.contract.amountRequired}
+        defaultAmount={cashLimit}
+        maxAmount={cashLimit}
         onClose={() => setDepositCashTarget(null)}
         onSuccess={() => {
-          setSuccessMessage('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi (UC59).');
+          setSuccessMessage('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi.');
           void loadContracts();
         }}
       />

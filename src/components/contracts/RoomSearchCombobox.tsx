@@ -97,7 +97,7 @@ export function RoomSearchCombobox({ rooms, selected, disabled, onSelect, onRelo
         onChange={e => reset(e.target.value)} onKeyDown={onKeyDown}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} />
       {(query || building || floor) && <button type="button" className="cs-clear" aria-label="Xóa tìm kiếm và bộ lọc phòng"
-        onClick={() => { setBuilding(''); setFloor(''); reset(); input.current?.focus(); }}>×</button>}
+        onClick={() => { setBuilding(''); setFloor(''); reset(); input.current?.focus(); }}>Xóa</button>}
     </div>
     {visible && createPortal(<div className="cs-popup rs-popup" ref={popup}
       onMouseDown={e => e.preventDefault()} onClick={e => e.stopPropagation()}
@@ -106,7 +106,7 @@ export function RoomSearchCombobox({ rooms, selected, disabled, onSelect, onRelo
         if (el.scrollHeight - el.scrollTop - el.clientHeight < 80 && limit < results.length) setLimit(limit + 8);
       }}>
       <div role="status" className="cs-count">{results.length ? results.length + ' phòng trống' :
-        'Không tìm thấy phòng. Bấm × để xóa từ khóa và bộ lọc.'}</div>
+        'Không tìm thấy phòng. Bấm Xóa để xóa từ khóa và bộ lọc.'}</div>
       <div role="listbox" id={list} aria-label="Phòng trống">
         {results.slice(0, limit).map((r, i) => <Fragment key={r.id}>
           {results[i - 1]?.buildingId !== r.buildingId && <div role="presentation" className="rs-heading">{highlight(r.buildingName, terms)}</div>}
