@@ -248,22 +248,15 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
   const dismissToast = useCallback(() => setToast(null), []);
 
   const handleSaveSuccess = (saved: DepositContract) => {
-    if (!contractToEdit) {
-      setSuccessMessage(null);
-      setToast({
-        id: Date.now(), kind: 'success',
-        message: `Tạo hợp đồng đặt cọc thành công! ${saved.contractNumber}`,
-        action: { label: 'Xem chi tiết →', run: () => handleOpenDetail(saved) },
-      });
-      handleOpenDetail(saved);
-      loadContracts();
-      return;
-    }
-    setSuccessMessage(`Cập nhật hợp đồng ${saved.contractNumber} thành công!`);
+    setSuccessMessage(null);
+    const action = contractToEdit ? 'Cập nhật' : 'Tạo';
+    setToast({
+      id: Date.now(), kind: 'success',
+      message: `${action} hợp đồng đặt cọc thành công! ${saved.contractNumber}`,
+      action: { label: 'Xem chi tiết →', run: () => handleOpenDetail(saved) },
+    });
+    if (!contractToEdit) handleOpenDetail(saved);
     loadContracts();
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 4000);
   };
 
   return (
@@ -535,7 +528,7 @@ export const DepositContractsPage: React.FC<DepositContractsPageProps> = ({
 
       {/* Modal tạo mới / sửa */}
       <DepositContractModal
-        isOpen={modalOpen && Boolean(route.create || route.editId)}
+        isOpen={modalOpen && (route.editId ? contractToEdit?.id === route.editId : !!route.create)}
         onClose={handleCloseModal}
         onSuccess={handleSaveSuccess}
         contractToEdit={contractToEdit}

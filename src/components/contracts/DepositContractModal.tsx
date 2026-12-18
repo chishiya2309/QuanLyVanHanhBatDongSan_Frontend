@@ -1,3 +1,4 @@
+import { RoomSearchCombobox } from './RoomSearchCombobox';
 import { CustomerSearchCombobox } from './CustomerSearchCombobox';
 import { searchTerm } from '../../utils/customerSearch';
 import React, { useState, useEffect } from 'react';
@@ -42,7 +43,12 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
 
   const [customerId, setCustomerId] = useState('');
   const [roomId, setRoomId] = useState('');
-  const [isChangingRoom, setIsChangingRoom] = useState(false);
+  const [manualAmount, setManualAmount] = useState(false);
+  const [previousRoom, setPreviousRoom] = useState<{ id: string; amount: number | ''; manual: boolean }>();
+  const [roomError, setRoomError] = useState('');
+  const selectedRoom = rooms.find(r => r.id === roomId);
+  const originalRoom = contractToEdit && roomId === contractToEdit.roomId;
+  const suggestion = selectedRoom?.defaultDeposit ?? 0;
   const [amountRequired, setAmountRequired] = useState<number | ''>('');
   const [reservedFrom, setReservedFrom] = useState('');
   const [moveInDate, setMoveInDate] = useState('');
@@ -98,7 +104,6 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
         setErrorMessage(null);
         setRecordDepositNow(false);
         cashForm.reset();
-        setIsChangingRoom(false);
         setShowQuickCustomer(false);
         setQuickFullName('');
         setQuickPhone('');
@@ -135,6 +140,9 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       setCustomerError('');
       setCustomers([]);
       setRooms([]);
+      setPreviousRoom(undefined);
+      setManualAmount(!!contractToEdit);
+      setRoomError('');
     });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,15 +173,26 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     return () => { active = false; };
   }, [isOpen, retry]);
 
-  // Khi chọn phòng lần đầu tiên ở form tạo mới, tự động gợi ý tiền cọc mặc định của phòng đó
-  const handleRoomChange = (newRoomId: string) => {
-    setRoomId(newRoomId);
-    if (!isEditing || isChangingRoom) {
-      const selected = rooms.find((r) => r.id === newRoomId);
-      if (selected && selected.defaultDeposit > 0) {
-        setAmountRequired(selected.defaultDeposit);
+  const handleRoomChange = (room?: AvailableRoomForDeposit) => {
+    setRoomError('');
+    if (!room) {
+      if (!contractToEdit || !previousRoom) {
+        setPreviousRoom({ id: roomId, amount: amountRequired, manual: manualAmount });
       }
+      setRoomId('');
+      return;
     }
+    setRoomId(room.id);
+    if (!manualAmount) setAmountRequired(room.defaultDeposit > 0 ? room.defaultDeposit : '');
+  };
+
+  const cancelRoomChange = () => {
+    if (!previousRoom) return;
+    setRoomId(previousRoom.id);
+    setAmountRequired(previousRoom.amount);
+    setManualAmount(previousRoom.manual);
+    setPreviousRoom(undefined);
+    setRoomError('');
   };
 
   const handleQuickCreateCustomer = async (e: React.MouseEvent) => {
@@ -225,8 +244,9 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       document.getElementById('customer-select')?.focus();
       return;
     }
-    if (!roomId) {
-      setErrorMessage('Vui lòng chọn phòng đặt cọc');
+    if (!originalRoom && !selectedRoom) {
+      setRoomError('Vui lòng chọn phòng đặt cọc từ danh sách.');
+      document.getElementById('room-select')?.focus();
       return;
     }
     if (typeof amountRequired !== 'number' || amountRequired <= 0) {
@@ -283,6 +303,21 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     } catch (err: unknown) {
       if (err instanceof DepositContractApiError) {
         setErrorMessage(err.message);
+        if (err.status === 409 && !originalRoom) {
+          setLoadingData(true);
+          try {
+            const available = await getAvailableRoomsForDeposit();
+            setRooms(available);
+            if (!available.some(room => room.id === roomId)) {
+              setRoomId('');
+              setRoomError('Phòng vừa chọn không còn trống. Vui lòng chọn phòng khác.');
+            }
+          } catch {
+            setLoadFailed(true);
+          } finally {
+            setLoadingData(false);
+          }
+        }
       } else {
         setErrorMessage('Đã xảy ra lỗi không xác định. Vui lòng thử lại.');
       }
@@ -440,37 +475,22 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
             <div className="form-group">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <label htmlFor="room-select">Phòng đặt cọc (*)</label>
-                {isEditing && !isChangingRoom && (
-                  <button
-                    type="button"
-                    style={{ background: 'none', border: 'none', color: 'var(--color-accent-primary)', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
-                    onClick={() => setIsChangingRoom(true)}
-                  >
-                    + Đổi sang phòng khác
-                  </button>
-                )}
+                {previousRoom && (previousRoom.id === contractToEdit?.roomId || rooms.some(r => r.id === previousRoom.id)) &&
+                  <button type="button" className="prop-link-action" disabled={submitting} onClick={cancelRoomChange}>
+                    Hủy đổi phòng
+                  </button>}
               </div>
-
-              {isEditing && !isChangingRoom ? (
-                <div style={{ padding: '8px 12px', background: 'var(--color-paper-2)', borderRadius: '4px', border: '1px solid var(--color-rule)' }}>
-                  <strong>{contractToEdit?.roomCode}</strong> - {contractToEdit?.roomName} ({contractToEdit?.buildingName})
-                </div>
+              {originalRoom ? (
+                <button id="room-select" type="button" className="rs-card" disabled={submitting || loadingData}
+                  onClick={() => handleRoomChange()}>
+                  <span className="rs-line"><strong>{contractToEdit.roomCode} · {contractToEdit.roomName}</strong><b>Đổi phòng</b></span>
+                  {contractToEdit.buildingName} · Tầng {contractToEdit.floorLevel}
+                </button>
               ) : (
-                <select
-                  id="room-select"
-                  value={roomId}
-                  onChange={(e) => handleRoomChange(e.target.value)}
-                  disabled={loadingData}
-                  required
-                >
-                  <option value="">-- Chọn phòng đang trống (VACANT) --</option>
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.code} - {r.name} ({r.buildingName} - Tầng {r.floorLevel}) - Cọc gợi ý: {r.defaultDeposit.toLocaleString('vi-VN')} đ
-                    </option>
-                  ))}
-                </select>
+                <RoomSearchCombobox rooms={rooms} selected={selectedRoom} disabled={loadingData || loadFailed || submitting}
+                  onSelect={handleRoomChange} onReload={() => setRetry(n => n + 1)} />
               )}
+              {roomError && <small role="alert">{roomError}</small>}
             </div>
 
             {/* Tiền cọc yêu cầu */}
@@ -483,9 +503,17 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                 step="any"
                 placeholder="Ví dụ: 3000000"
                 value={amountRequired}
-                onChange={(e) => setAmountRequired(e.target.value === '' ? '' : Number(e.target.value))}
+                onChange={e => {
+                  setManualAmount(e.target.value !== '');
+                  setAmountRequired(e.target.value === '' ? '' : Number(e.target.value));
+                }}
                 required
               />
+              {suggestion > 0 && suggestion !== amountRequired && <div className="rs-suggestion">
+                Cọc gợi ý của phòng là {suggestion.toLocaleString('vi-VN')} đ.{' '}
+                <button type="button" className="prop-link-action" disabled={submitting}
+                  onClick={() => { setAmountRequired(suggestion); setManualAmount(false); }}>Áp dụng</button>
+              </div>}
             </div>
 
             {/* Thời gian cọc và nhận phòng */}

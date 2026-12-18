@@ -1,0 +1,28 @@
+.rs-filters, .rs-line, .rs-stats { display: flex; gap: 8px; justify-content: space-between; }
+.rs-filters:empty { display: none; }
+.rs-filters select { min-width: 0; flex: 1; }
+.rs-filters select:first-child:not(:only-child) { flex: 2; }
+.rs-card {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-muted);
+  background: var(--color-paper);
+  border: 1px solid var(--color-rule-2);
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.rs-card strong, .rs-popup { color: var(--color-ink); }
+.rs-line > :last-child { flex: none; text-align: right; color: var(--color-accent-primary); }
+.rs-line > :first-child, .rs-heading { overflow-wrap: anywhere; min-width: 0; }
+.rs-card .rs-line { margin-bottom: 4px; font-size: 14px; }
+.rs-stats { border-top: 1px solid var(--color-rule); margin-top: 10px; padding-top: 8px; flex-wrap: wrap; }
+.rs-stats strong, .rs-line small { display: block; margin-top: 3px; }
+.rs-line small { font-size: 12px; color: var(--color-muted); }
+.rs-heading { font-weight: 600; padding: 7px 12px; background: var(--color-paper); }
+.rs-popup .cs-row { padding-block: 11px; scroll-margin-bottom: 0; }
+.rs-popup mark { background: #ffe2ab; color: #402506; }
+.rs-suggestion { font-size: 13px; color: var(--color-muted); }

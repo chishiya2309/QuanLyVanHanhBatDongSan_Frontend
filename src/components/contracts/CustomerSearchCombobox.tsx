@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContractPicker } from './useContractPicker';
+import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { fold, searchCustomers, searchTerm, phoneDigits, type SearchCustomer } from '../../utils/customerSearch';
 import './customerSearch.css';
@@ -39,65 +40,14 @@ function Profile({ customer, term = '' }: { customer: SearchCustomer; term?: str
 }
 
 export function CustomerSearchCombobox({ id, customers, selected, query, disabled, onQuery, onSelect, onAdd }: Props) {
-  const list = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const popup = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [limit, setLimit] = useState(8);
   const results = useMemo(() => searchCustomers(customers, query), [customers, query]);
   const term = searchTerm(query);
-  const visible = open && !disabled && !selected;
-
-  useLayoutEffect(() => {
-    if (!visible) return;
-    const viewport = window.visualViewport;
-    const position = () => {
-      const field = input.current!.getBoundingClientRect();
-      const bounds = input.current!.closest('.contract-modal-body')?.getBoundingClientRect();
-      if (bounds && (field.bottom < bounds.top || field.top > bounds.bottom)) {
-        setOpen(false);
-        return;
-      }
-      const top = viewport?.offsetTop ?? 0;
-      const below = top + (viewport?.height ?? window.innerHeight) - field.bottom - 10;
-      const above = field.top - top - 10;
-      const up = below < 260 && above > below;
-      Object.assign(popup.current!.style, {
-        left: field.left + 'px', width: field.width + 'px',
-        top: (up ? field.top - 4 : field.bottom + 4) + 'px',
-        transform: up ? 'translateY(-100%)' : '',
-        maxHeight: Math.max(0, Math.min(460, up ? above : below)) + 'px',
-      });
-    };
-    position();
-    const close = (e: Event) => {
-      if (!popup.current?.contains(e.target as Node) && e.target !== input.current) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    window.addEventListener('scroll', position, true);
-    window.addEventListener('resize', position);
-    viewport?.addEventListener('resize', position);
-    viewport?.addEventListener('scroll', position);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      window.removeEventListener('scroll', position, true);
-      window.removeEventListener('resize', position);
-      viewport?.removeEventListener('resize', position);
-      viewport?.removeEventListener('scroll', position);
-    };
-  }, [visible]);
-
-  useLayoutEffect(() => {
-    if (visible) document.getElementById(list + active)?.scrollIntoView?.({ block: 'nearest' });
-  }, [visible, active, list]);
+  const { input, popup, list, active, resetPicker, visible, setOpen, limit, setLimit, onKeyDown } =
+    useContractPicker(results, disabled || !!selected, choose);
 
   function reset(value: string) {
     onQuery(value);
-    setActive(0);
-    setLimit(8);
-    setOpen(true);
-    if (popup.current) popup.current.scrollTop = 0;
+    resetPicker();
   }
 
   function choose(value: string) {
@@ -119,23 +69,7 @@ export function CustomerSearchCombobox({ id, customers, selected, query, disable
       aria-controls={visible ? list : undefined} aria-activedescendant={visible && results[active] ? list + active : undefined}
       autoComplete="off" required disabled={disabled} placeholder="Tìm tên, số điện thoại hoặc 4 số cuối CCCD"
       value={query} onChange={e => reset(e.target.value)} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-      onKeyDown={e => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === 'Escape' || e.key === 'Tab') {
-          if (visible && e.key === 'Escape') e.stopPropagation();
-          setOpen(false);
-        } else if (e.key === 'Enter') {
-          e.preventDefault();
-          if (visible && results[active]) choose(results[active].id);
-          else setOpen(true);
-        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          setOpen(true);
-          const next = Math.max(0, Math.min(results.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1)));
-          setActive(next);
-          setLimit(Math.max(limit, next + 1));
-        }
-      }} />
+      onKeyDown={onKeyDown} />
     {query && <button type="button" className="cs-clear" aria-label="Xóa từ khóa" onClick={() => { reset(''); input.current?.focus(); }}>×</button>}
     {visible && createPortal(<div className="cs-popup" ref={popup} onMouseDown={e => e.preventDefault()}
       onClick={e => e.stopPropagation()} onScroll={e => {
