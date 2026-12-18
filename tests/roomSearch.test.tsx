@@ -37,15 +37,15 @@ it('preserves manual amounts, applies suggestions and restores a cancelled chang
   await open();
   pick('minh khai');
   const amount = screen.getByLabelText(/Số tiền cọc yêu cầu/) as HTMLInputElement;
-  expect(amount.value).toBe('3000000');
+  expect(amount.value).toBe('3.000.000');
   fireEvent.change(amount, { target: { value: '3100000' } });
   fireEvent.click(screen.getByText('Thay đổi'));
   pick('binh an');
-  expect(amount.value).toBe('3100000');
+  expect(amount.value).toBe('3.100.000');
   fireEvent.click(screen.getByText('Áp dụng'));
-  expect(amount.value).toBe('4000000');
+  expect(amount.value).toBe('4.000.000');
   fireEvent.click(screen.getByText('Hủy đổi phòng'));
-  expect(amount.value).toBe('3100000');
+  expect(amount.value).toBe('3.100.000');
   expect(screen.getByText(/Minh Khai/)).toBeTruthy();
 });
 
@@ -69,9 +69,22 @@ it('refreshes stale availability on conflict without discarding the form', async
   load.mockResolvedValue([other]);
   vi.spyOn(api, 'createDepositContract').mockRejectedValue(new api.DepositContractApiError(409, 'Phòng đã có người đặt'));
   fireEvent.click(screen.getByText('Xác nhận tạo hợp đồng'));
+  await waitFor(() => expect(api.createDepositContract).toHaveBeenCalledWith(
+    expect.objectContaining({ amountRequired: 3000000 }),
+  ));
   expect(await screen.findByText(/Phòng vừa chọn không còn trống/)).toBeTruthy();
-  expect(screen.getByDisplayValue('3000000')).toBeTruthy();
+  expect(screen.getByDisplayValue('3.000.000')).toBeTruthy();
   expect(screen.getByText('An')).toBeTruthy();
   pick('binh an');
-  expect(screen.getByDisplayValue('4000000')).toBeTruthy();
+  expect(screen.getByDisplayValue('4.000.000')).toBeTruthy();
+});
+
+
+it('groups VND during entry and accepts formatted paste and clearing', async () => {
+  await open();
+  const input = screen.getByLabelText(/Số tiền cọc yêu cầu/) as HTMLInputElement;
+  for (const [raw, formatted] of [['4000', '4.000'], ['4000000', '4.000.000'], ['12.500.000 đ', '12.500.000'], ['', '']]) {
+    fireEvent.change(input, { target: { value: raw } });
+    expect(input.value).toBe(formatted);
+  }
 });

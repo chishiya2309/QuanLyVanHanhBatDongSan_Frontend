@@ -1,3 +1,4 @@
+import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
 import { RoomSearchCombobox } from './RoomSearchCombobox';
 import { CustomerSearchCombobox } from './CustomerSearchCombobox';
 import { searchTerm } from '../../utils/customerSearch';
@@ -44,12 +45,13 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
   const [customerId, setCustomerId] = useState('');
   const [roomId, setRoomId] = useState('');
   const [manualAmount, setManualAmount] = useState(false);
-  const [previousRoom, setPreviousRoom] = useState<{ id: string; amount: number | ''; manual: boolean }>();
+  const [previousRoom, setPreviousRoom] = useState<{ id: string; amount: string; manual: boolean }>();
   const [roomError, setRoomError] = useState('');
   const selectedRoom = rooms.find(r => r.id === roomId);
   const originalRoom = contractToEdit && roomId === contractToEdit.roomId;
   const suggestion = selectedRoom?.defaultDeposit ?? 0;
-  const [amountRequired, setAmountRequired] = useState<number | ''>('');
+  const [amountDigits, setAmountDigits] = useState('');
+  const amountRequired = amountDigits === '' ? '' : Number(amountDigits);
   const [reservedFrom, setReservedFrom] = useState('');
   const [moveInDate, setMoveInDate] = useState('');
   const [note, setNote] = useState('');
@@ -124,14 +126,14 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       if (contractToEdit) {
         setCustomerId(contractToEdit.customerId);
         setRoomId(contractToEdit.roomId);
-        setAmountRequired(contractToEdit.amountRequired);
+        setAmountDigits(String(contractToEdit.amountRequired));
         setReservedFrom(contractToEdit.reservedFrom);
         setMoveInDate(contractToEdit.moveInDate);
         setNote(contractToEdit.note || '');
       } else {
         setCustomerId('');
         setRoomId('');
-        setAmountRequired('');
+        setAmountDigits('');
         setReservedFrom(todayStr);
         setMoveInDate(nextWeekStr);
         setNote('');
@@ -177,19 +179,19 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
     setRoomError('');
     if (!room) {
       if (!contractToEdit || !previousRoom) {
-        setPreviousRoom({ id: roomId, amount: amountRequired, manual: manualAmount });
+        setPreviousRoom({ id: roomId, amount: amountDigits, manual: manualAmount });
       }
       setRoomId('');
       return;
     }
     setRoomId(room.id);
-    if (!manualAmount) setAmountRequired(room.defaultDeposit > 0 ? room.defaultDeposit : '');
+    if (!manualAmount) setAmountDigits(room.defaultDeposit > 0 ? String(room.defaultDeposit) : '');
   };
 
   const cancelRoomChange = () => {
     if (!previousRoom) return;
     setRoomId(previousRoom.id);
-    setAmountRequired(previousRoom.amount);
+    setAmountDigits(previousRoom.amount);
     setManualAmount(previousRoom.manual);
     setPreviousRoom(undefined);
     setRoomError('');
@@ -249,8 +251,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       document.getElementById('room-select')?.focus();
       return;
     }
-    if (typeof amountRequired !== 'number' || amountRequired <= 0) {
-      setErrorMessage('Số tiền cọc phải lớn hơn 0');
+    if (typeof amountRequired !== 'number' || !Number.isSafeInteger(amountRequired) || amountRequired <= 0) {
+      setErrorMessage('Số tiền cọc phải là số nguyên dương trong giới hạn cho phép');
       return;
     }
     if (!reservedFrom) {
@@ -498,21 +500,31 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
               <label htmlFor="amount-required">Số tiền cọc yêu cầu (VNĐ) (*)</label>
               <input
                 id="amount-required"
-                type="number"
-                min="1"
-                step="any"
-                placeholder="Ví dụ: 3000000"
-                value={amountRequired}
+                type="text"
+                inputMode="numeric"
+                placeholder="Ví dụ: 3.000.000"
+                value={formatVndInput(amountRequired)}
                 onChange={e => {
-                  setManualAmount(e.target.value !== '');
-                  setAmountRequired(e.target.value === '' ? '' : Number(e.target.value));
+                  const input = e.currentTarget;
+                  const raw = input.value;
+                  const digits = parseVndInput(raw);
+                  setManualAmount(digits !== '');
+                  setAmountDigits(digits);
+                  const before = parseVndInput(raw.slice(0, input.selectionStart ?? raw.length));
+                  const formatted = formatVndInput(digits);
+                  const caret = caretOffsetForDigitCount(formatted, before.length);
+                  requestAnimationFrame(() => {
+                    if (document.activeElement === input && input.value === formatted) {
+                      input.setSelectionRange(caret, caret);
+                    }
+                  });
                 }}
                 required
               />
               {suggestion > 0 && suggestion !== amountRequired && <div className="rs-suggestion">
                 Cọc gợi ý của phòng là {suggestion.toLocaleString('vi-VN')} đ.{' '}
                 <button type="button" className="prop-link-action" disabled={submitting}
-                  onClick={() => { setAmountRequired(suggestion); setManualAmount(false); }}>Áp dụng</button>
+                  onClick={() => { setAmountDigits(String(suggestion)); setManualAmount(false); }}>Áp dụng</button>
               </div>}
             </div>
 
