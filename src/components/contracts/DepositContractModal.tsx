@@ -25,6 +25,13 @@ const positiveAmountMessage = 'Số tiền cọc phải lớn hơn 0';
 
 const dateOrderMessage = 'Ngày dự kiến nhận phòng không được trước ngày đặt cọc';
 
+function dateInputError(input: HTMLInputElement, label: string) {
+  // A native date input exposes an empty value for both invalid and missing dates.
+  if (input.validity.badInput) return label + ' không hợp lệ';
+  if (!input.value) return 'Vui lòng nhập ' + label.toLowerCase();
+  return undefined;
+}
+
 function focusField(id: string) {
   const input = document.getElementById(id);
   input?.focus({ preventScroll: true });
@@ -71,6 +78,8 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
   const amountError = serverAmountError || (amountTouched && (amountRequired === '' || amountRequired <= 0)
     ? positiveAmountMessage
     : amountTouched && !Number.isSafeInteger(amountRequired) ? 'Số tiền cọc vượt quá giới hạn cho phép' : '');
+  const reservedInput = React.useRef<HTMLInputElement>(null);
+  const moveInInput = React.useRef<HTMLInputElement>(null);
   const [reservedFrom, setReservedFrom] = useState('');
   const [moveInDate, setMoveInDate] = useState('');
   const [dateErrors, setDateErrors] = useState<{ reservedFrom?: string; moveInDate?: string }>({});
@@ -280,12 +289,11 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
       focusField('amount-required');
       return;
     }
-    if (!reservedFrom || !moveInDate || moveInError) {
-      setDateErrors({
-        reservedFrom: reservedFrom ? undefined : 'Vui lòng nhập ngày đặt cọc',
-        moveInDate: moveInDate ? moveInError : 'Vui lòng nhập ngày dự kiến nhận phòng',
-      });
-      focusField(!reservedFrom ? 'reserved-from' : 'move-in-date');
+    const startError = dateInputError(reservedInput.current!, 'Ngày đặt cọc');
+    const endError = dateInputError(moveInInput.current!, 'Ngày dự kiến nhận phòng');
+    if (startError || endError || moveInError) {
+      setDateErrors({ reservedFrom: startError, moveInDate: endError });
+      focusField(startError ? 'reserved-from' : 'move-in-date');
       return;
     }
 
@@ -574,13 +582,19 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                 <label htmlFor="reserved-from">Ngày đặt cọc (*)</label>
                 <input
                   id="reserved-from"
+                  ref={reservedInput}
                   type="date"
                   value={reservedFrom}
                   aria-invalid={!!dateErrors.reservedFrom}
                   aria-describedby={dateErrors.reservedFrom ? 'reserved-from-error' : undefined}
                   onChange={e => {
                     setReservedFrom(e.target.value);
-                    setDateErrors({});
+                    setDateErrors(previous => ({ ...previous, reservedFrom: undefined,
+                      moveInDate: previous.moveInDate === dateOrderMessage ? undefined : previous.moveInDate }));
+                  }}
+                  onBlur={e => {
+                    const error = dateInputError(e.currentTarget, 'Ngày đặt cọc');
+                    setDateErrors(previous => ({ ...previous, reservedFrom: error }));
                   }}
                   required
                 />
@@ -591,13 +605,18 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                 <label htmlFor="move-in-date">Ngày dự kiến nhận phòng (*)</label>
                 <input
                   id="move-in-date"
+                  ref={moveInInput}
                   type="date"
                   value={moveInDate}
                   aria-invalid={!!moveInError}
                   aria-describedby={moveInError ? 'move-in-date-error' : undefined}
                   onChange={e => {
                     setMoveInDate(e.target.value);
-                    setDateErrors({});
+                    setDateErrors(previous => ({ ...previous, moveInDate: undefined }));
+                  }}
+                  onBlur={e => {
+                    const error = dateInputError(e.currentTarget, 'Ngày dự kiến nhận phòng');
+                    setDateErrors(previous => ({ ...previous, moveInDate: error }));
                   }}
                   required
                 />

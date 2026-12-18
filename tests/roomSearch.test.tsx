@@ -158,3 +158,39 @@ it.each([false, true])('UC24_EXC_004 validates move-in dates inline (editing %s)
   fireEvent.click(submit);
   await waitFor(() => expect(editing ? update : create).toHaveBeenCalledTimes(1));
 });
+
+it('UC24_VAL_003 distinguishes invalid native dates from empty dates and accepts leap day', async () => {
+  await open();
+  fireEvent.focus(screen.getByLabelText(/Khách thuê đại diện/));
+  fireEvent.click(within(screen.getByRole('listbox', { name: 'Khách thuê' })).getByRole('option'));
+  pick('minh khai');
+  const create = vi.spyOn(api, 'createDepositContract').mockResolvedValue({
+    id: '1', contractNumber: 'HDC-1', status: 'RESERVED', customerId: 'c', customerName: 'An',
+    roomId: 'a', roomCode: 'P101', roomName: '101', buildingName: 'Minh Khai', floorLevel: 1,
+    amountRequired: 3000000, reservedFrom: '2028-02-28', moveInDate: '2028-02-29',
+    createdAt: '2028-02-28', updatedAt: '2028-02-28',
+  });
+  const start = screen.getByLabelText(/Ngày đặt cọc/) as HTMLInputElement;
+  const end = screen.getByLabelText(/Ngày dự kiến nhận phòng/) as HTMLInputElement;
+  const submit = screen.getByText('Xác nhận tạo hợp đồng');
+  for (const input of [start, end]) fireEvent.change(input, { target: { value: '' } });
+  fireEvent.click(submit);
+  expect(screen.getByText('Vui lòng nhập ngày đặt cọc')).toBeTruthy();
+  expect(screen.getByText('Vui lòng nhập ngày dự kiến nhận phòng')).toBeTruthy();
+  // jsdom cannot enter partial dates through a native calendar.
+  const badStart = vi.spyOn(start.validity, 'badInput', 'get').mockReturnValue(true);
+  const badEnd = vi.spyOn(end.validity, 'badInput', 'get').mockReturnValue(true);
+  fireEvent.click(submit);
+  expect(start.nextElementSibling?.textContent).toBe('Ngày đặt cọc không hợp lệ');
+  expect(end.nextElementSibling?.textContent).toBe('Ngày dự kiến nhận phòng không hợp lệ');
+  expect(create).not.toHaveBeenCalled();
+  badStart.mockRestore();
+  fireEvent.change(start, { target: { value: '2028-02-28' } });
+  expect(end.nextElementSibling?.textContent).toBe('Ngày dự kiến nhận phòng không hợp lệ');
+  badEnd.mockRestore();
+  fireEvent.change(end, { target: { value: '2028-02-29' } });
+  fireEvent.click(submit);
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    reservedFrom: '2028-02-28', moveInDate: '2028-02-29',
+  })));
+});
