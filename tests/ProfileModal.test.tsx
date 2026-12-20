@@ -116,15 +116,31 @@ describe('profile modal', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     await screen.findByText(adminProfile.email);
   });
-  it('falls back to initials when a stored logo fails to load', async () => {
+  it('falls back to initials when a stored logo fails to load and hints recovery in edit mode', async () => {
     installApi({ ...hostProfile, logoUrl: '/unavailable-logo.png' });
     render(<Harness />);
-    await openProfile();
+    const user = await openProfile();
     const image = document.querySelector('.profile-avatar img');
     expect(image).toBeTruthy();
     fireEvent.error(image!);
     expect(document.querySelector('.profile-avatar img')).toBeNull();
     expect(document.querySelector('.profile-avatar')?.textContent).toBe('EC');
+    await user.click(screen.getByRole('button', { name: 'Chỉnh sửa hồ sơ' }));
+    expect(screen.getByText('Logo hiện tại không tải được — bạn có thể chọn ảnh mới hoặc xóa logo.')).toBeTruthy();
+  });
+  it('keeps change password action available when profile fails to load', async () => {
+    const api = installApi(hostProfile);
+    const onOpenChangePassword = vi.fn();
+    api.getProfile.mockImplementation(async () => failure(500, m.loadFailure));
+    function PasswordHarness() {
+      const c = useProfile(onExpired);
+      return <ProfileModal isOpen controller={c} onClose={() => undefined} onOpenChangePassword={onOpenChangePassword} />;
+    }
+    render(<PasswordHarness />);
+    await screen.findByText(m.loadFailure);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    expect(onOpenChangePassword).toHaveBeenCalledTimes(1);
   });
   it('shows missing optional fields without inventing identity data', async () => {
     installApi({ ...customerProfile, phoneNumber: null, identityType: null, identityNo: null, birthDate: null, address: null });
