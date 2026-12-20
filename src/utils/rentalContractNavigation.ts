@@ -1,5 +1,19 @@
 import type { RentalContractRoute, RentalStatus } from '../types/rentalContract';
 
+const listKeys = ['buildingId', 'from', 'to', 'dateField', 'payment', 'focus', 'sort', 'direction'] as const;
+
+export function rentalListParams(route: RentalContractRoute): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of listKeys) {
+    if (route[key]) params.set(key, route[key]);
+  }
+  if (route.size) params.set('size', String(route.size));
+  if (route.keyword) params.set('keyword', route.keyword);
+  if (route.status) params.set('status', route.status);
+  if (route.page && route.page > 0) params.set('page', String(route.page));
+  return params;
+}
+
 export function parseRentalContractRoute(pathname: string, search: string): RentalContractRoute | null {
   const normalizedPath = pathname.replace(/\/+$/, '');
   if (normalizedPath !== '/rental-contracts') {
@@ -29,6 +43,8 @@ export function parseRentalContractRoute(pathname: string, search: string): Rent
   }
 
   return {
+    ...Object.fromEntries(listKeys.filter((k) => params.get(k)).map((k) => [k, params.get(k)])),
+    size: ['30', '50'].includes(params.get('size') ?? '') ? Number(params.get('size')) : undefined,
     create,
     ...(roomId ? { roomId } : {}),
     detailId,
@@ -47,6 +63,10 @@ export function buildRentalContractUrl(route: RentalContractRoute): string {
   if (route.detailId) params.set('detail', route.detailId);
   if (route.detailId && route.action) params.set('action', route.action);
   if (route.editId) params.set('edit', route.editId);
+  for (const key of listKeys) {
+    if (route[key]) params.set(key, route[key]);
+  }
+  if (route.size) params.set('size', String(route.size));
   if (route.keyword) params.set('keyword', route.keyword);
   if (route.status) params.set('status', route.status);
   if (route.page && route.page > 0) params.set('page', String(route.page));
@@ -54,4 +74,3 @@ export function buildRentalContractUrl(route: RentalContractRoute): string {
   const query = params.toString();
   return `/rental-contracts${query ? `?${query}` : ''}`;
 }
-

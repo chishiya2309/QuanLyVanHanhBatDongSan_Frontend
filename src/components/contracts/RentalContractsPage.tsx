@@ -1,15 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import type {
-  RentalContract,
-  RentalContractRoute,
-  RentalStatus,
-  ExpiringRentalContract,
-} from '../../types/rentalContract';
-import {
-  rentalContractApi,
-  RentalContractApiError,
-} from '../../services/rentalContractApi';
-import { buildRentalContractUrl } from '../../utils/rentalContractNavigation';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { RentalContract, RentalContractRoute, RentalOverview } from '../../types/rentalContract';
+import { rentalContractApi, RentalContractApiError } from '../../services/rentalContractApi';
+import { buildRentalContractUrl, rentalListParams } from '../../utils/rentalContractNavigation';
+import { formatDateDisplay } from '../../utils/customerValidation';
+import { PropertyToast, type PropertyToastNotice } from '../properties/PropertyToast';
+import { RentalGrid } from './RentalGrid';
 import { CreateRentalContractModal } from './CreateRentalContractModal';
 import { UpdateRentalContractModal } from './UpdateRentalContractModal';
 import { ExtendRentalContractModal } from './ExtendRentalContractModal';
@@ -20,8 +15,6 @@ import { MoveOutHandoverModal } from './MoveOutHandoverModal';
 import { RentalContractDetailDrawer } from './RentalContractDetailDrawer';
 import { DepositCashDrawer } from './DepositCashDrawer';
 import { DocumentExportModal } from './DocumentExportModal';
-import { PropertyToast, type PropertyToastNotice } from '../properties/PropertyToast';
-import { formatDateDisplay } from '../../utils/customerValidation';
 import type { HandoverReport } from '../../types/handover';
 import '../properties/properties.css';
 import './contracts.css';
@@ -32,70 +25,23 @@ interface RentalContractsPageProps {
   onSessionExpired: () => void;
 }
 
-const renderStatusBadge = (status: RentalStatus) => {
-  switch (status) {
-    case 'ACTIVE':
-      return <span className="badge-status-active">Đang hiệu lực</span>;
-    case 'DRAFT':
-      return <span className="badge-status-draft">Nháp</span>;
-    case 'TERMINATED':
-      return <span className="badge-status-terminated">Đã thanh lý</span>;
-    default:
-      return <span>{status}</span>;
-  }
-};
-
-const renderUrgencyBadge = (level: string, days: number) => {
-  let badgeClass = 'urgency-info';
-  if (level === 'CRITICAL' || days <= 7) {
-    badgeClass = 'urgency-critical';
-  } else if (level === 'WARNING' || days <= 15) {
-    badgeClass = 'urgency-warning';
-  }
-  return (
-    <span className={`urgency-badge ${badgeClass}`}>
-      {days <= 0 ? 'Hết hạn hôm nay' : `Còn ${days} ngày`}
-    </span>
-  );
-};
-
 export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   route,
   onNavigate,
   onSessionExpired,
 }) => {
-  // Sub-tabs: 'all' or 'expiring' (UC28)
-  const [activeSubtab, setActiveSubtab] = useState<'all' | 'expiring'>('all');
-
-  // Main contracts list state
-  const [contracts, setContracts] = useState<RentalContract[]>([]);
+  const [overview, setOverview] = useState<RentalOverview>();
   const [loading, setLoading] = useState(true);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const query = rentalListParams(route).toString();
+  const requestId = useRef(0);
 
-  // Expiring contracts state (UC28)
-  const [expiringContracts, setExpiringContracts] = useState<ExpiringRentalContract[]>([]);
-  const [loadingExpiring, setLoadingExpiring] = useState(false);
-  const [expiringThreshold, setExpiringThreshold] = useState<number>(30);
-  const [expiringCount30, setExpiringCount30] = useState<number>(0);
-  const [expiringPage, setExpiringPage] = useState<number>(0);
-  const [expiringTotalPages, setExpiringTotalPages] = useState<number>(0);
-  const [expiringTotalElements, setExpiringTotalElements] = useState<number>(0);
-
-  // Search & Filter state
-  const [keyword, setKeyword] = useState(route.keyword || '');
-  const [statusFilter, setStatusFilter] = useState<RentalStatus | ''>(route.status || '');
-  const [showAdvancedDateFilter, setShowAdvancedDateFilter] = useState(false);
-  const [startDateFrom, setStartDateFrom] = useState('');
-  const [startDateTo, setStartDateTo] = useState('');
-  const [endDateFrom, setEndDateFrom] = useState('');
-  const [endDateTo, setEndDateTo] = useState('');
-  const currentPage = route.page || 0;
-
-  // Modal & Drawer state
   const [createModalOpen, setCreateModalOpen] = useState(Boolean(route.create));
   const [editModalOpen, setEditModalOpen] = useState(Boolean(route.editId));
   const [contractToEdit, setContractToEdit] = useState<RentalContract | null>(null);
+
+  const [drawerOpen, setDrawerOpen] = useState(Boolean(route.detailId && !route.action));
+  const [detailContract, setDetailContract] = useState<RentalContract | null>(null);
 
   const [extendModalOpen, setExtendModalOpen] = useState(false);
   const [contractToExtend, setContractToExtend] = useState<RentalContract | null>(null);
@@ -105,16 +51,13 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   const [terminateModalOpen, setTerminateModalOpen] = useState(false);
   const [contractToTerminate, setContractToTerminate] = useState<RentalContract | null>(null);
+  const [initialDeductionReasonForTerminate, setInitialDeductionReasonForTerminate] = useState<string | undefined>(undefined);
 
   const [handoverModalOpen, setHandoverModalOpen] = useState(false);
   const [contractForHandover, setContractForHandover] = useState<RentalContract | null>(null);
 
   const [moveOutModalOpen, setMoveOutModalOpen] = useState(false);
   const [contractForMoveOut, setContractForMoveOut] = useState<RentalContract | null>(null);
-  const [initialDeductionReasonForTerminate, setInitialDeductionReasonForTerminate] = useState<string | undefined>(undefined);
-
-  const [drawerOpen, setDrawerOpen] = useState(Boolean(route.detailId && !route.action));
-  const [detailContract, setDetailContract] = useState<RentalContract | null>(null);
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [contractToExport, setContractToExport] = useState<{ id: string } | null>(null);
@@ -132,117 +75,67 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   const showSuccessToast = useCallback((message: string, action?: PropertyToastNotice['action']) => {
     setToast({ id: Date.now(), kind: 'success', message, action });
   }, []);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Fetch expiring count for badge
-  const fetchExpiringBadge = useCallback(async () => {
-    try {
-      const count = await rentalContractApi.countExpiringRentalContracts(30);
-      setExpiringCount30(count);
-    } catch {
-      // Non-critical background count
-    }
-  }, []);
-
-  // Fetch all contracts (Main Tab)
   const loadContracts = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       setLoading(true);
       setLoadError(null);
-      const res = await rentalContractApi.searchRentalContracts({
-        keyword: keyword.trim() || undefined,
-        status: statusFilter || undefined,
-        startDateFrom: startDateFrom || undefined,
-        startDateTo: startDateTo || undefined,
-        endDateFrom: endDateFrom || undefined,
-        endDateTo: endDateTo || undefined,
-        page: currentPage,
-        size: 15,
+      const data = await rentalContractApi.getRentalOverview(query);
+      if (id === requestId.current) setOverview(data);
+    } catch (err) {
+      if (id !== requestId.current) return;
+      if (err instanceof RentalContractApiError && err.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      const msg = err instanceof Error ? err.message : 'Lỗi khi tải danh sách hợp đồng thuê';
+      setLoadError(msg);
+      console.error('Lỗi khi tải danh sách hợp đồng thuê:', err);
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, [query, onSessionExpired]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadContracts();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadContracts]);
+
+  // Deep-link action (?action=extend|move-out|terminate&detail=id)
+  const pendingAction = route.action;
+  const pendingContractId = route.detailId;
+  useEffect(() => {
+    if (!pendingAction || !pendingContractId) return;
+    let active = true;
+    rentalContractApi
+      .getRentalContractDetail(pendingContractId)
+      .then((contract) => {
+        if (!active) return;
+        if (pendingAction === 'extend') {
+          setContractToExtend(contract);
+          setExtendModalOpen(true);
+        } else if (pendingAction === 'move-out') {
+          setContractForMoveOut(contract);
+          setMoveOutModalOpen(true);
+        } else {
+          setContractToTerminate(contract);
+          setTerminateModalOpen(true);
+        }
+      })
+      .catch(() => {
+        if (active) setLoadError('Không thể tải hợp đồng để thực hiện thao tác.');
+      })
+      .finally(() => {
+        if (!active) return;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('action') !== pendingAction || url.searchParams.get('detail') !== pendingContractId) return;
+        url.searchParams.delete('action');
+        url.searchParams.delete('detail');
+        window.history.replaceState(window.history.state, '', url);
       });
-      setContracts(res.content || []);
-      setTotalPages(res.totalPages || 0);
-      setTotalElements(res.totalElements || 0);
-    } catch (err) {
-      if (err instanceof RentalContractApiError && err.status === 401) {
-        onSessionExpired();
-      } else {
-        const msg = err instanceof Error ? err.message : 'Lỗi khi tải danh sách hợp đồng thuê';
-        setLoadError(msg);
-        console.error('Lỗi khi tải danh sách hợp đồng thuê:', err);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [keyword, statusFilter, startDateFrom, startDateTo, endDateFrom, endDateTo, currentPage, onSessionExpired]);
-
-  // Fetch expiring contracts (Expiring Tab - UC28)
-  const loadExpiringContracts = useCallback(async () => {
-    try {
-      setLoadingExpiring(true);
-      setLoadError(null);
-      const res = await rentalContractApi.getExpiringRentalContracts(expiringThreshold, expiringPage, 15);
-      setExpiringContracts(res.content || []);
-      setExpiringTotalPages(res.totalPages || 0);
-      setExpiringTotalElements(res.totalElements || 0);
-    } catch (err) {
-      if (err instanceof RentalContractApiError && err.status === 401) {
-        onSessionExpired();
-      } else {
-        const msg = err instanceof Error ? err.message : 'Lỗi khi tải danh sách hợp đồng sắp hết hạn';
-        setLoadError(msg);
-        console.error('Lỗi khi tải danh sách hợp đồng sắp hết hạn:', err);
-      }
-    } finally {
-      setLoadingExpiring(false);
-    }
-  }, [expiringThreshold, expiringPage, onSessionExpired]);
-
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (!active) return;
-      if (activeSubtab === 'all') {
-        void loadContracts();
-      } else {
-        void loadExpiringContracts();
-      }
-      void fetchExpiringBadge();
-    });
-    return () => { active = false; };
-  }, [activeSubtab, loadContracts, loadExpiringContracts, fetchExpiringBadge]);
-
-  const { action: pendingAction, detailId: pendingContractId } = route;
-
-  // A report action is consumed once, and the current contract is fetched before opening a form.
-  useEffect(() => {
-    const action = pendingAction;
-    const detailId = pendingContractId;
-    if (!action || !detailId) return;
-    let active = true;
-    rentalContractApi.getRentalContractDetail(detailId).then(contract => {
-      if (!active) return;
-      if (contract.status !== 'ACTIVE') {
-        setLoadError('Hợp đồng không còn ở trạng thái có thể xử lý.');
-      } else if (action === 'extend') {
-        setContractToExtend(contract);
-        setExtendModalOpen(true);
-      } else if (action === 'move-out') {
-        setContractForMoveOut(contract);
-        setMoveOutModalOpen(true);
-      } else {
-        setContractToTerminate(contract);
-        setTerminateModalOpen(true);
-      }
-    }).catch(() => {
-      if (active) setLoadError('Không thể tải hợp đồng để thực hiện thao tác.');
-    }).finally(() => {
-      if (!active) return;
-      const url = new URL(window.location.href);
-      if (url.searchParams.get('action') !== action || url.searchParams.get('detail') !== detailId) return;
-      url.searchParams.delete('action');
-      url.searchParams.delete('detail');
-      window.history.replaceState(window.history.state, '', url);
-    });
     return () => { active = false; };
   }, [pendingAction, pendingContractId]);
 
@@ -260,12 +153,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         .catch((err) => {
           if (!active) return;
           console.error('Không tìm thấy chi tiết hợp đồng thuê:', err);
-          onNavigate(
-            buildRentalContractUrl({
-              ...route,
-              detailId: undefined,
-            })
-          );
+          onNavigate(buildRentalContractUrl({ ...route, detailId: undefined }));
         });
     } else {
       void Promise.resolve().then(() => {
@@ -292,12 +180,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         .catch((err) => {
           if (!active) return;
           console.error('Không thể tải hợp đồng để chỉnh sửa:', err);
-          onNavigate(
-            buildRentalContractUrl({
-              ...route,
-              editId: undefined,
-            })
-          );
+          onNavigate(buildRentalContractUrl({ ...route, editId: undefined }));
         });
     } else {
       void Promise.resolve().then(() => {
@@ -319,93 +202,33 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
     return () => { active = false; };
   }, [route.create]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        keyword: keyword.trim() || undefined,
-        status: statusFilter || undefined,
-        page: 0,
-      })
-    );
-  };
-
-  const handleStatusChange = (val: string) => {
-    const nextStatus = (val as RentalStatus) || undefined;
-    setStatusFilter(val as RentalStatus | '');
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        status: nextStatus,
-        page: 0,
-      })
-    );
-  };
-
-  const handlePageChange = (newPage: number) => {
-    if (newPage < 0 || (totalPages > 0 && newPage >= totalPages)) return;
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        page: newPage,
-      })
-    );
-  };
-
   const handleOpenCreateModal = () => {
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        create: true,
-      })
-    );
+    onNavigate(buildRentalContractUrl({ ...route, create: true, editId: undefined, detailId: undefined }));
   };
 
   const handleCloseCreateModal = () => {
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        create: undefined,
-        roomId: undefined,
-      })
-    );
+    setCreateModalOpen(false);
+    onNavigate(buildRentalContractUrl({ ...route, create: false, roomId: undefined }));
   };
 
   const handleOpenDetail = (contract: { id: string }) => {
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        detailId: contract.id,
-      })
-    );
+    onNavigate(buildRentalContractUrl({ ...route, detailId: contract.id, create: false, editId: undefined }));
   };
 
   const handleCloseDrawer = () => {
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        detailId: undefined,
-      })
-    );
+    setDrawerOpen(false);
+    setDetailContract(null);
+    onNavigate(buildRentalContractUrl({ ...route, detailId: undefined }));
   };
 
-  const handleOpenEdit = (contract: RentalContract) => {
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        editId: contract.id,
-      })
-    );
+  const handleOpenEdit = (contract: { id: string }) => {
+    onNavigate(buildRentalContractUrl({ ...route, editId: contract.id, create: false, detailId: undefined }));
   };
 
   const handleCloseEditModal = () => {
-    onNavigate(
-      buildRentalContractUrl({
-        ...route,
-        editId: undefined,
-      })
-    );
+    setEditModalOpen(false);
+    setContractToEdit(null);
+    onNavigate(buildRentalContractUrl({ ...route, editId: undefined }));
   };
 
   const handleCreateSuccess = (saved: RentalContract) => {
@@ -413,14 +236,12 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
       `Lập hợp đồng thuê ${saved.contractNumber} thành công!`,
       { label: 'Xem chi tiết', run: () => handleOpenDetail(saved) }
     );
-    loadContracts();
-    fetchExpiringBadge();
+    void loadContracts();
   };
 
   const handleUpdateSuccess = (saved: RentalContract) => {
-    showSuccessToast(`Cập nhật hợp đồng thuê ${saved.contractNumber} thành công!`);
-    loadContracts();
-    fetchExpiringBadge();
+    showSuccessToast(`Cập nhật thông tin hợp đồng thuê ${saved.contractNumber} thành công!`);
+    void loadContracts();
   };
 
   const handleOpenExtend = async (contract: { id: string }) => {
@@ -435,11 +256,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   const handleExtendSuccess = (saved: RentalContract) => {
     showSuccessToast(`Gia hạn hợp đồng ${saved.contractNumber} thành công! Ngày kết thúc mới: ${formatDateDisplay(saved.endDate)}`);
-    loadContracts();
-    fetchExpiringBadge();
-    if (activeSubtab === 'expiring') {
-      loadExpiringContracts();
-    }
+    void loadContracts();
     if (detailContract && detailContract.id === saved.id) {
       setDetailContract(saved);
     }
@@ -457,11 +274,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   const handleTransferSuccess = (saved: RentalContract) => {
     showSuccessToast(`Chuyển phòng cho hợp đồng ${saved.contractNumber} thành công! Phòng mới: ${saved.currentRoomCode || ''}`);
-    loadContracts();
-    fetchExpiringBadge();
-    if (activeSubtab === 'expiring') {
-      loadExpiringContracts();
-    }
+    void loadContracts();
     if (detailContract && detailContract.id === saved.id) {
       setDetailContract(saved);
     }
@@ -486,13 +299,10 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           : 'Hai bên đã tất toán đủ tiền cọc và công nợ'
       }`
     );
-    loadContracts();
-    fetchExpiringBadge();
-    if (activeSubtab === 'expiring') {
-      loadExpiringContracts();
-    }
+    void loadContracts();
     if (detailContract && contractToTerminate && detailContract.id === contractToTerminate.id) {
-      rentalContractApi.getRentalContractDetail(contractToTerminate.id)
+      rentalContractApi
+        .getRentalContractDetail(contractToTerminate.id)
         .then((updated) => setDetailContract(updated))
         .catch(() => { });
     }
@@ -514,7 +324,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         ? `Xác nhận biên bản bàn giao nhận phòng thành công cho hợp đồng ${report.contractNumber}!`
         : `Lưu nháp biên bản bàn giao nhận phòng thành công cho hợp đồng ${report.contractNumber}!`
     );
-    loadContracts();
+    void loadContracts();
     if (detailContract && contractForHandover && detailContract.id === contractForHandover.id) {
       rentalContractApi
         .getRentalContractDetail(contractForHandover.id)
@@ -539,7 +349,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         ? `Xác nhận biên bản bàn giao trả phòng thành công cho hợp đồng ${report.contractNumber}!`
         : `Lưu nháp biên bản bàn giao trả phòng thành công cho hợp đồng ${report.contractNumber}!`
     );
-    loadContracts();
+    void loadContracts();
     if (detailContract && contractForMoveOut && detailContract.id === contractForMoveOut.id) {
       rentalContractApi
         .getRentalContractDetail(contractForMoveOut.id)
@@ -559,9 +369,31 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
     }
   };
 
+  const openDepositCashForContract = (
+    contract: RentalContract,
+    mode: 'RENTAL_RECEIPT' | 'SETTLEMENT_REFUND',
+    settlementId?: string,
+    refundDue?: number
+  ) => {
+    const bal = overview?.balances?.[contract.id];
+    const held = bal ? bal.received - bal.refunded : 0;
+    const missing = Math.max(0, (contract.depositRequired ?? 0) - held);
+    const defaultAmount = mode === 'SETTLEMENT_REFUND' ? refundDue : (bal ? missing : contract.depositRequired);
+    const maxAmount = mode === 'SETTLEMENT_REFUND' ? refundDue : (bal ? missing : contract.depositRequired);
+
+    setDepositCashTarget({
+      contract,
+      mode,
+      targetId: mode === 'SETTLEMENT_REFUND' && settlementId ? settlementId : contract.id,
+      defaultAmount,
+      maxAmount,
+    });
+  };
+
   return (
     <div className="contracts-page">
       <PropertyToast notice={toast} durationMs={4500} onDismiss={dismissToast} />
+
       {/* Top tabs navigation between Deposit Contracts & Rental Contracts */}
       <div className="contracts-tabs">
         <button
@@ -584,43 +416,16 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
       <div className="contract-page-heading">
         <div>
           <h1>Hợp đồng thuê</h1>
-          <p>Quản lý hợp đồng thuê phòng, điều khoản chu kỳ thanh toán và theo dõi hợp đồng sắp hết hạn</p>
+          <p>Quản lý hợp đồng thuê phòng, theo dõi hạn thuê, tiền cọc và bàn giao.</p>
         </div>
 
         <button
           type="button"
           className="contract-action-btn btn-primary"
+          style={{ padding: '9px 16px', fontWeight: 600 }}
           onClick={handleOpenCreateModal}
-          style={{ padding: '8px 16px', fontWeight: 600 }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
           Tạo hợp đồng thuê
-        </button>
-      </div>
-
-      {/* Sub-tabs for UC28: "Tất cả hợp đồng" vs "Hợp đồng sắp hết hạn" */}
-      <div className="contracts-subtabs">
-        <button
-          type="button"
-          className={`subtab-btn ${activeSubtab === 'all' ? 'active' : ''}`}
-          onClick={() => setActiveSubtab('all')}
-        >
-          Tất cả hợp đồng
-        </button>
-        <button
-          type="button"
-          className={`subtab-btn ${activeSubtab === 'expiring' ? 'active' : ''}`}
-          onClick={() => setActiveSubtab('expiring')}
-        >
-          Hợp đồng sắp hết hạn
-          {expiringCount30 > 0 && (
-            <span className="subtab-badge" title={`${expiringCount30} hợp đồng sắp hết hạn trong 30 ngày`}>
-              {expiringCount30}
-            </span>
-          )}
         </button>
       </div>
 
@@ -631,608 +436,28 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         </div>
       )}
 
-      {/* Tab 1: Tất cả hợp đồng */}
-      {activeSubtab === 'all' && (
-        <>
-          {/* Filter bar */}
-          <form onSubmit={handleSearchSubmit} className="contract-filter-bar">
-            <input
-              type="text"
-              className="contract-search-input"
-              placeholder="Tìm theo mã HĐ, tên khách, số điện thoại, mã phòng..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
+      <RentalGrid
+        result={overview}
+        route={route}
+        loading={loading}
+        failed={Boolean(loadError && !overview)}
+        onRetry={() => void loadContracts()}
+        onNavigate={onNavigate}
+        onDetail={handleOpenDetail}
+        onEdit={handleOpenEdit}
+        onExport={(contract) => {
+          setContractToExport(contract);
+          setExportModalOpen(true);
+        }}
+        onExtend={(contract) => void handleOpenExtend(contract)}
+        onTransfer={(contract) => void handleOpenTransfer(contract)}
+        onHandover={(contract) => void handleOpenHandover(contract)}
+        onMoveOut={(contract) => void handleOpenMoveOut(contract)}
+        onTerminate={(contract) => void handleOpenTerminate(contract)}
+        onRecordDeposit={(contract) => openDepositCashForContract(contract, 'RENTAL_RECEIPT')}
+      />
 
-            <select
-              className="contract-select"
-              value={statusFilter}
-              onChange={(e) => handleStatusChange(e.target.value)}
-            >
-              <option value="">-- Tất cả trạng thái --</option>
-              <option value="ACTIVE">Đang hiệu lực (ACTIVE)</option>
-              <option value="DRAFT">Nháp (DRAFT)</option>
-              <option value="TERMINATED">Đã thanh lý (TERMINATED)</option>
-            </select>
-
-            <button
-              type="button"
-              className="contract-action-btn"
-              onClick={() => setShowAdvancedDateFilter(!showAdvancedDateFilter)}
-              style={{ background: showAdvancedDateFilter ? '#f3f4f6' : 'white' }}
-            >
-              {showAdvancedDateFilter ? 'Ẩn lọc ngày ▴' : 'Lọc theo ngày ▾'}
-            </button>
-
-            <button type="submit" className="contract-action-btn btn-secondary">
-              Tìm kiếm
-            </button>
-          </form>
-
-          {/* Advanced Date Filters Drawer / Panel */}
-          {showAdvancedDateFilter && (
-            <div
-              style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '14px 16px',
-                marginBottom: '16px',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '12px',
-                alignItems: 'center',
-              }}
-            >
-              <div className="contract-date-filter">
-                <span>Bắt đầu từ:</span>
-                <input
-                  type="date"
-                  value={startDateFrom}
-                  onChange={(e) => setStartDateFrom(e.target.value)}
-                />
-              </div>
-              <div className="contract-date-filter">
-                <span>đến:</span>
-                <input
-                  type="date"
-                  value={startDateTo}
-                  onChange={(e) => setStartDateTo(e.target.value)}
-                />
-              </div>
-              <div className="contract-date-filter">
-                <span>Kết thúc từ:</span>
-                <input
-                  type="date"
-                  value={endDateFrom}
-                  onChange={(e) => setEndDateFrom(e.target.value)}
-                />
-              </div>
-              <div className="contract-date-filter">
-                <span>đến:</span>
-                <input
-                  type="date"
-                  value={endDateTo}
-                  onChange={(e) => setEndDateTo(e.target.value)}
-                />
-              </div>
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="contract-action-btn"
-                  onClick={() => {
-                    setStartDateFrom('');
-                    setStartDateTo('');
-                    setEndDateFrom('');
-                    setEndDateTo('');
-                  }}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
-                >
-                  Xóa lọc ngày
-                </button>
-                <button
-                  type="button"
-                  className="contract-action-btn btn-primary"
-                  onClick={() => loadContracts()}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
-                >
-                  Áp dụng
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Table */}
-          <div className="contract-card">
-            <div className="contract-table-container">
-              <table className="contract-table">
-                <thead>
-                  <tr>
-                    <th>Mã hợp đồng</th>
-                    <th>Phòng thuê</th>
-                    <th>Khách thuê đại diện</th>
-                    <th>Giá thuê</th>
-                    <th>Tiền cọc cam kết</th>
-                    <th>Thời hạn thuê</th>
-                    <th>Trạng thái</th>
-                    <th style={{ textAlign: 'right' }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', padding: '32px' }}>
-                        <div style={{ color: 'var(--color-muted)' }}>Đang tải danh sách hợp đồng thuê...</div>
-                      </td>
-                    </tr>
-                  ) : contracts.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', padding: '40px' }}>
-                        <div style={{ color: 'var(--color-muted)', fontSize: '14px' }}>
-                          Không có hợp đồng thuê nào phù hợp với điều kiện tìm kiếm.
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    contracts.map((c) => (
-                      <tr key={c.id}>
-                        <td>
-                          <strong
-                            style={{
-                              color: 'var(--color-accent-primary, #b91c1c)',
-                              cursor: 'pointer',
-                            }}
-                            onClick={() => handleOpenDetail(c)}
-                          >
-                            {c.contractNumber}
-                          </strong>
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{c.currentRoomCode || 'Chưa xếp'}</strong>
-                            {c.currentRoomName ? ` - ${c.currentRoomName}` : ''}
-                          </div>
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{c.customerName}</strong>
-                          </div>
-                          {c.customerPhone && (
-                            <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>
-                              {c.customerPhone}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <span style={{ fontWeight: 600, color: '#047857' }}>
-                            {c.currentRent !== undefined && c.currentRent !== null
-                              ? `${Number(c.currentRent).toLocaleString('vi-VN')} đ`
-                              : '-'}
-                          </span>
-                        </td>
-                        <td>
-                          <span>{Number(c.depositRequired ?? 0).toLocaleString('vi-VN')} đ</span>
-                        </td>
-                        <td>
-                          <div style={{ fontSize: '13px' }}>
-                            {c.startDate} ~ {c.endDate}
-                          </div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-muted)' }}>
-                            Kỳ TT: {c.cycleMonths} tháng | Chốt ngày {c.billingAnchor}
-                          </div>
-                        </td>
-                        <td>{renderStatusBadge(c.status)}</td>
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <button
-                            type="button"
-                            className="contract-action-btn btn-secondary"
-                            style={{ padding: '4px 10px', fontSize: '12px', marginRight: '6px' }}
-                            onClick={() => handleOpenDetail(c)}
-                          >
-                            Chi tiết
-                          </button>
-                          <button
-                            type="button"
-                            className="contract-action-btn btn-secondary"
-                            style={{ padding: '4px 10px', fontSize: '12px', marginRight: '6px' }}
-                            onClick={() => {
-                              setContractToExport(c);
-                              setExportModalOpen(true);
-                            }}
-                            title="Xuất hợp đồng thuê"
-                          >
-                            Xuất HĐ
-                          </button>
-
-                          {c.status === 'ACTIVE' && (
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '12px',
-                                color: '#4f46e5',
-                                borderColor: '#c7d2fe',
-                                background: '#eef2ff',
-                                marginRight: '6px',
-                                fontWeight: 500,
-                              }}
-                              onClick={() => handleOpenTransfer(c)}
-                              title="Chuyển phòng thuê"
-                            >
-                              Chuyển phòng
-                            </button>
-                          )}
-
-                          {c.status === 'ACTIVE' && (
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '12px',
-                                color: '#16a34a',
-                                borderColor: '#bbf7d0',
-                                background: '#f0fdf4',
-                                marginRight: '6px',
-                                fontWeight: 500,
-                              }}
-                              onClick={() => handleOpenExtend(c)}
-                              title="Gia hạn hợp đồng thuê"
-                            >
-                              Gia hạn
-                            </button>
-                          )}
-
-                          {c.status === 'ACTIVE' && (
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '12px',
-                                color: '#0d9488',
-                                borderColor: '#99f6e4',
-                                background: '#f0fdfa',
-                                marginRight: '6px',
-                                fontWeight: 500,
-                              }}
-                              onClick={() => handleOpenHandover(c)}
-                              title="Ghi nhận hoặc xem biên bản bàn giao nhận phòng"
-                            >
-                              Nhận phòng
-                            </button>
-                          )}
-
-                          {c.status === 'ACTIVE' && (
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '12px',
-                                color: '#d97706',
-                                borderColor: '#fde68a',
-                                background: '#fffbeb',
-                                marginRight: '6px',
-                                fontWeight: 500,
-                              }}
-                              onClick={() => handleOpenMoveOut(c)}
-                              title="Ghi nhận đối soát bàn giao trả phòng"
-                            >
-                              Trả phòng
-                            </button>
-                          )}
-
-                          {c.status === 'ACTIVE' && (
-                            <button
-                              type="button"
-                              className="contract-action-btn"
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '12px',
-                                color: '#dc2626',
-                                borderColor: '#fecaca',
-                                background: '#fef2f2',
-                                marginRight: '6px',
-                                fontWeight: 500,
-                              }}
-                              onClick={() => handleOpenTerminate(c)}
-                              title="Thanh lý hợp đồng thuê"
-                            >
-                              Thanh lý
-                            </button>
-                          )}
-
-                          {(c.status === 'ACTIVE' || c.status === 'DRAFT') && (
-                            <button
-                              type="button"
-                              className="contract-action-btn btn-secondary"
-                              style={{ padding: '4px 10px', fontSize: '12px' }}
-                              onClick={() => handleOpenEdit(c)}
-                            >
-                              Chỉnh sửa
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination footer */}
-            <div className="contract-pagination">
-              <div style={{ color: 'var(--color-muted)', fontSize: '13px' }}>
-                Hiển thị {contracts.length} / {totalElements} hợp đồng
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="contract-action-btn btn-secondary"
-                  disabled={currentPage <= 0}
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  style={{ padding: '4px 10px', fontSize: '12px' }}
-                >
-                  &larr; Trang trước
-                </button>
-                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0 8px', fontSize: '13px' }}>
-                  Trang {currentPage + 1} / {Math.max(1, totalPages)}
-                </span>
-                <button
-                  type="button"
-                  className="contract-action-btn btn-secondary"
-                  disabled={totalPages === 0 || currentPage >= totalPages - 1}
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  style={{ padding: '4px 10px', fontSize: '12px' }}
-                >
-                  Trang sau &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Tab 2: Hợp đồng sắp hết hạn (UC28 - Luồng theo dõi hợp đồng sắp hết hạn) */}
-      {activeSubtab === 'expiring' && (
-        <>
-          {/* Threshold Filter Bar */}
-          <div className="contract-filter-bar" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151' }}>
-                Ngưỡng thời gian cảnh báo hết hạn:
-              </span>
-              <select
-                className="contract-select"
-                value={expiringThreshold}
-                onChange={(e) => {
-                  setExpiringThreshold(Number(e.target.value));
-                  setExpiringPage(0);
-                }}
-                style={{ minWidth: '160px' }}
-              >
-                <option value={7}>Trong vòng 7 ngày tới (Khẩn cấp)</option>
-                <option value={15}>Trong vòng 15 ngày tới (Cảnh báo)</option>
-                <option value={30}>Trong vòng 30 ngày tới (Thông tin)</option>
-                <option value={60}>Trong vòng 60 ngày tới (Mở rộng)</option>
-              </select>
-            </div>
-
-            <div style={{ fontSize: '13px', color: '#64748b' }}>
-              Tìm thấy <strong style={{ color: '#0f172a' }}>{expiringTotalElements}</strong> hợp đồng sắp hết hạn
-            </div>
-          </div>
-
-          {/* Expiring Contracts Table */}
-          <div className="contract-card">
-            <div className="contract-table-container">
-              <table className="contract-table">
-                <thead>
-                  <tr>
-                    <th>Mã hợp đồng</th>
-                    <th>Phòng thuê</th>
-                    <th>Khách thuê đại diện</th>
-                    <th>Ngày kết thúc</th>
-                    <th>Thời gian còn lại</th>
-                    <th>Giá thuê hiện tại</th>
-                    <th style={{ textAlign: 'right' }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loadingExpiring ? (
-                    <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '32px' }}>
-                        <div style={{ color: 'var(--color-muted)' }}>Đang tải danh sách hợp đồng sắp hết hạn...</div>
-                      </td>
-                    </tr>
-                  ) : expiringContracts.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '40px' }}>
-                        <div style={{ color: '#059669', fontSize: '14px', fontWeight: 500 }}>
-                          ✓ Tuyệt vời! Không có hợp đồng nào hết hạn trong vòng {expiringThreshold} ngày tới.
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    expiringContracts.map((c) => (
-                      <tr key={c.id}>
-                        <td>
-                          <strong
-                            style={{
-                              color: 'var(--color-accent-primary, #b91c1c)',
-                              cursor: 'pointer',
-                            }}
-                            onClick={() => handleOpenDetail(c)}
-                          >
-                            {c.contractNumber}
-                          </strong>
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{c.roomCode || 'Chưa xếp'}</strong>
-                            {c.roomName ? ` - ${c.roomName}` : ''}
-                          </div>
-                          {c.buildingName && (
-                            <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>
-                              {c.buildingName}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{c.customerName}</strong>
-                          </div>
-                          {c.customerPhone && (
-                            <div style={{ fontSize: '12px', color: 'var(--color-muted)' }}>
-                              {c.customerPhone}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <strong style={{ color: '#111827' }}>{c.endDate}</strong>
-                        </td>
-                        <td>{renderUrgencyBadge(c.urgencyLevel, c.daysRemaining)}</td>
-                        <td>
-                          <span style={{ fontWeight: 600, color: '#047857' }}>
-                            {c.currentRent !== undefined && c.currentRent !== null
-                              ? `${Number(c.currentRent).toLocaleString('vi-VN')} đ`
-                              : '-'}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <button
-                            type="button"
-                            className="contract-action-btn btn-secondary"
-                            style={{ padding: '4px 10px', fontSize: '12px', marginRight: '6px' }}
-                            onClick={() => handleOpenDetail(c)}
-                          >
-                            Chi tiết
-                          </button>
-                          <button
-                            type="button"
-                            className="contract-action-btn btn-secondary"
-                            style={{ padding: '4px 10px', fontSize: '12px', marginRight: '6px' }}
-                            onClick={() => {
-                              setContractToExport(c);
-                              setExportModalOpen(true);
-                            }}
-                            title="Xuất hợp đồng thuê"
-                          >
-                            Xuất HĐ
-                          </button>
-                          <button
-                            type="button"
-                            className="contract-action-btn"
-                            style={{
-                              padding: '4px 10px',
-                              fontSize: '12px',
-                              color: '#16a34a',
-                              borderColor: '#bbf7d0',
-                              background: '#f0fdf4',
-                              marginRight: '6px',
-                              fontWeight: 500,
-                            }}
-                            onClick={() => handleOpenExtend(c)}
-                            title="Gia hạn hợp đồng thuê"
-                          >
-                            Gia hạn
-                          </button>
-                          <button
-                            type="button"
-                            className="contract-action-btn"
-                            style={{
-                              padding: '4px 10px',
-                              fontSize: '12px',
-                              color: '#0d9488',
-                              borderColor: '#99f6e4',
-                              background: '#f0fdfa',
-                              marginRight: '6px',
-                              fontWeight: 500,
-                            }}
-                            onClick={() => handleOpenHandover(c)}
-                            title="Bàn giao nhận phòng"
-                          >
-                            Nhận phòng
-                          </button>
-                          <button
-                            type="button"
-                            className="contract-action-btn"
-                            style={{
-                              padding: '4px 10px',
-                              fontSize: '12px',
-                              color: '#d97706',
-                              borderColor: '#fde68a',
-                              background: '#fffbeb',
-                              marginRight: '6px',
-                              fontWeight: 500,
-                            }}
-                            onClick={() => handleOpenMoveOut(c)}
-                            title="Bàn giao trả phòng"
-                          >
-                            Trả phòng
-                          </button>
-                          <button
-                            type="button"
-                            className="contract-action-btn"
-                            style={{
-                              padding: '4px 10px',
-                              fontSize: '12px',
-                              color: '#dc2626',
-                              borderColor: '#fecaca',
-                              background: '#fef2f2',
-                              fontWeight: 500,
-                            }}
-                            onClick={() => handleOpenTerminate(c)}
-                            title="Thanh lý hợp đồng thuê"
-                          >
-                            Thanh lý
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination for Expiring Tab */}
-            <div className="contract-pagination">
-              <div style={{ color: 'var(--color-muted)', fontSize: '13px' }}>
-                Hiển thị {expiringContracts.length} / {expiringTotalElements} hợp đồng
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="contract-action-btn btn-secondary"
-                  disabled={expiringPage <= 0}
-                  onClick={() => setExpiringPage((prev) => Math.max(0, prev - 1))}
-                  style={{ padding: '4px 10px', fontSize: '12px' }}
-                >
-                  &larr; Trang trước
-                </button>
-                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0 8px', fontSize: '13px' }}>
-                  Trang {expiringPage + 1} / {Math.max(1, expiringTotalPages)}
-                </span>
-                <button
-                  type="button"
-                  className="contract-action-btn btn-secondary"
-                  disabled={expiringTotalPages === 0 || expiringPage >= expiringTotalPages - 1}
-                  onClick={() => setExpiringPage((prev) => prev + 1)}
-                  style={{ padding: '4px 10px', fontSize: '12px' }}
-                >
-                  Trang sau &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Modal Lập hợp đồng mới */}
+      {/* Modal Lập hợp đồng thuê mới */}
       <CreateRentalContractModal
         isOpen={createModalOpen}
         initialRoomId={route.roomId}
@@ -1254,43 +479,37 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
       <RentalContractDetailDrawer
         isOpen={drawerOpen}
         onClose={handleCloseDrawer}
+        balance={detailContract ? overview?.balances?.[detailContract.id] : undefined}
+        today={overview?.today}
         onEdit={(contract) => {
           handleCloseDrawer();
           handleOpenEdit(contract);
         }}
         onExtend={(contract) => {
           handleCloseDrawer();
-          handleOpenExtend(contract);
+          void handleOpenExtend(contract);
         }}
         onTransfer={(contract) => {
           handleCloseDrawer();
-          handleOpenTransfer(contract);
+          void handleOpenTransfer(contract);
         }}
         onTerminate={(contract) => {
           handleCloseDrawer();
-          handleOpenTerminate(contract);
+          void handleOpenTerminate(contract);
         }}
         onHandover={(contract) => {
           handleCloseDrawer();
-          handleOpenHandover(contract);
+          void handleOpenHandover(contract);
         }}
         onMoveOutHandover={(contract) => {
           handleCloseDrawer();
-          handleOpenMoveOut(contract);
+          void handleOpenMoveOut(contract);
         }}
         onExport={(contract) => {
           setContractToExport(contract);
           setExportModalOpen(true);
         }}
-        onRecordDepositCash={(contract, mode, settlementId, refundDue) => {
-          setDepositCashTarget({
-            contract,
-            mode,
-            targetId: mode === 'SETTLEMENT_REFUND' && settlementId ? settlementId : contract.id,
-            defaultAmount: mode === 'SETTLEMENT_REFUND' ? refundDue : contract.depositRequired,
-            maxAmount: mode === 'SETTLEMENT_REFUND' ? refundDue : contract.depositRequired,
-          });
-        }}
+        onRecordDepositCash={openDepositCashForContract}
         contract={detailContract}
       />
 
@@ -1299,7 +518,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         mode={depositCashTarget?.mode ?? 'RENTAL_RECEIPT'}
         targetId={depositCashTarget?.targetId ?? null}
         contractNumber={depositCashTarget?.contract.contractNumber ?? ''}
-        roomLabel={depositCashTarget?.contract.currentRoomCode || undefined}
+        roomLabel={depositCashTarget?.contract.currentRoomCode || depositCashTarget?.contract.roomCode || undefined}
         defaultAmount={depositCashTarget?.defaultAmount}
         maxAmount={depositCashTarget?.maxAmount}
         onClose={() => setDepositCashTarget(null)}
@@ -1309,7 +528,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         }}
       />
 
-      {/* Modal Gia hạn hợp đồng thuê (UC29) */}
+      {/* Modal Gia hạn hợp đồng thuê */}
       <ExtendRentalContractModal
         isOpen={extendModalOpen}
         onClose={() => {
@@ -1321,7 +540,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onSessionExpired={onSessionExpired}
       />
 
-      {/* Modal Chuyển phòng thuê (UC30) */}
+      {/* Modal Chuyển phòng thuê */}
       <TransferRoomModal
         isOpen={transferModalOpen}
         onClose={() => {
@@ -1333,7 +552,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onSessionExpired={onSessionExpired}
       />
 
-      {/* Modal Thanh lý hợp đồng thuê (UC31) */}
+      {/* Modal Thanh lý hợp đồng thuê */}
       <TerminateRentalContractModal
         isOpen={terminateModalOpen}
         onClose={() => {
@@ -1347,7 +566,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onSessionExpired={onSessionExpired}
       />
 
-      {/* Modal Bàn giao nhận phòng (UC32) */}
+      {/* Modal Bàn giao nhận phòng */}
       <MoveInHandoverModal
         isOpen={handoverModalOpen}
         onClose={() => {
@@ -1359,7 +578,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onSessionExpired={onSessionExpired}
       />
 
-      {/* Modal Bàn giao trả phòng (UC33) */}
+      {/* Modal Bàn giao trả phòng */}
       <MoveOutHandoverModal
         isOpen={moveOutModalOpen}
         onClose={() => {
@@ -1372,7 +591,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onProceedToTerminate={handleProceedFromMoveOutToTerminate}
       />
 
-      {/* Modal Xuất hợp đồng thuê (UC34, UC78, UC79) */}
+      {/* Modal Xuất hợp đồng thuê */}
       <DocumentExportModal
         isOpen={exportModalOpen}
         onClose={() => {

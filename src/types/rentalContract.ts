@@ -70,6 +70,10 @@ export interface RentalContract {
   depositRequired: number;
   cycleMonths: number;
   billingAnchor: number;
+  note?: string;
+  contactInfo?: string;
+  billingCycleLocked?: boolean;
+  billingCycleLockReason?: string;
   convertedFromDepositId?: string;
   convertedFromDepositNumber?: string;
   partySnapshot?: ContractParties;
@@ -79,6 +83,11 @@ export interface RentalContract {
   currentRoomId?: string;
   currentRoomCode?: string;
   currentRoomName?: string;
+  roomId?: string;
+  roomCode?: string;
+  roomName?: string;
+  buildingName?: string;
+  floorLevel?: number;
   currentRent?: number;
   createdAt: string;
   updatedAt: string;
@@ -110,6 +119,7 @@ export interface UpdateActiveRentalContractInput {
   cycleMonths?: number;
   billingAnchor?: number;
   note?: string;
+  contactInfo?: string;
 }
 
 export interface ExtendRentalContractInput {
@@ -189,12 +199,33 @@ export interface AvailableCustomerForRental {
 export interface RentalContractRoute {
   action?: 'extend' | 'move-out' | 'terminate';
   roomId?: string;
+  buildingId?: string;
+  from?: string;
+  to?: string;
+  dateField?: string;
+  payment?: string;
+  focus?: string;
+  sort?: string;
+  direction?: string;
+  size?: number;
   keyword?: string;
   status?: RentalStatus;
   page?: number;
   create?: boolean;
   editId?: string;
   detailId?: string;
+}
+
+export interface RentalOverview {
+  content: RentalContract[];
+  totalElements: number;
+  totalPages: number;
+  page: number;
+  size: number;
+  today: string;
+  summary: Record<string, number>;
+  buildings: Array<{ id: string; name: string }>;
+  balances: Record<string, { received: number; refunded: number }>;
 }
 
 export interface PageResponse<T> {

@@ -788,7 +788,7 @@ export const MoveInHandoverModal: React.FC<MoveInHandoverModalProps> = ({
                   onClick={() => setExportModalOpen(true)}
                   title="Xuất biên bản bàn giao nhận phòng"
                 >
-                  📥 Xuất biên bản
+                  Xuất biên bản
                 </button>
               )}
             </>

@@ -26,11 +26,13 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
   const [depositDigits, setDepositDigits] = useState('');
   const [cycleMonths, setCycleMonths] = useState<number>(1);
   const [billingAnchor, setBillingAnchor] = useState<number>(1);
+  const [contactInfo, setContactInfo] = useState('');
   const [note, setNote] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const depositRequired = depositDigits === '' || depositDigits === '-' ? '' : Number(depositDigits);
+  const isBillingCycleLocked = Boolean(contract?.billingCycleLocked);
 
   useEffect(() => {
     let active = true;
@@ -44,7 +46,8 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
       setDepositDigits(String(Math.round(contract.depositRequired ?? 0)));
       setCycleMonths(contract.cycleMonths || 1);
       setBillingAnchor(contract.billingAnchor || 1);
-      setNote('');
+      setContactInfo(contract.contactInfo ?? '');
+      setNote(contract.note ?? '');
     });
     return () => { active = false; };
   }, [isOpen, contract]);
@@ -71,9 +74,9 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
       setSubmitting(true);
       const response = await rentalContractApi.updateActiveRentalContract(contract.id, {
         depositRequired: Number(depositRequired),
-        cycleMonths,
-        billingAnchor,
-        note: note.trim() || undefined,
+        ...(isBillingCycleLocked ? {} : { cycleMonths, billingAnchor }),
+        contactInfo: contactInfo.trim(),
+        note: note.trim(),
       });
 
       onSuccess(response);
@@ -186,11 +189,15 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
             {/* Chu kỳ thanh toán và Ngày chốt hóa đơn */}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label required">Chu kỳ thanh toán mới</label>
+                <label htmlFor="update-cycle-months" className="form-label required">
+                  Chu kỳ thanh toán
+                </label>
                 <select
+                  id="update-cycle-months"
                   className="form-control"
                   value={cycleMonths}
                   onChange={(e) => setCycleMonths(Number(e.target.value))}
+                  disabled={submitting || isBillingCycleLocked}
                   required
                 >
                   <option value={1}>1 tháng / lần</option>
@@ -202,11 +209,15 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
               </div>
 
               <div className="form-group">
-                <label className="form-label required">Ngày chốt hóa đơn</label>
+                <label htmlFor="update-billing-anchor" className="form-label required">
+                  Ngày chốt hóa đơn
+                </label>
                 <select
+                  id="update-billing-anchor"
                   className="form-control"
                   value={billingAnchor}
                   onChange={(e) => setBillingAnchor(Number(e.target.value))}
+                  disabled={submitting || isBillingCycleLocked}
                   required
                 >
                   {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
@@ -218,15 +229,54 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
               </div>
             </div>
 
+            {isBillingCycleLocked && (
+              <p
+                role="note"
+                style={{
+                  margin: '-4px 0 4px',
+                  fontSize: '12px',
+                  color: '#b45309',
+                  background: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  borderRadius: '6px',
+                  padding: '8px 10px',
+                }}
+              >
+                {contract.billingCycleLockReason ||
+                  'Chu kỳ thanh toán và ngày chốt hóa đơn đã bị khóa vì kỳ hiện tại/kỳ tới đã được lập hóa đơn.'}
+              </p>
+            )}
+
+            {/* Thông tin liên hệ bổ sung */}
+            <div className="form-group">
+              <label htmlFor="update-contact-info" className="form-label">
+                Thông tin liên hệ bổ sung
+              </label>
+              <input
+                id="update-contact-info"
+                type="text"
+                className="form-control"
+                maxLength={500}
+                placeholder="VD: SĐT khẩn cấp người thân: 0909111222"
+                value={contactInfo}
+                onChange={(e) => setContactInfo(e.target.value)}
+                disabled={submitting}
+              />
+            </div>
+
             {/* Note */}
             <div className="form-group">
-              <label className="form-label">Ghi chú điều chỉnh</label>
+              <label htmlFor="update-contract-note" className="form-label">
+                Ghi chú hợp đồng
+              </label>
               <textarea
+                id="update-contract-note"
                 className="form-control"
                 rows={3}
-                placeholder="Nhập lý do điều chỉnh điều khoản hoặc ghi chú bổ sung..."
+                placeholder="VD: Bổ sung đăng ký tạm trú, thẻ từ thang máy..."
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
+                disabled={submitting}
               />
             </div>
           </div>

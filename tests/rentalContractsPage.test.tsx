@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RentalContractsPage } from '../src/components/contracts/RentalContractsPage';
 import { rentalContractApi, RentalContractApiError } from '../src/services/rentalContractApi';
-import type { ExpiringRentalContract, RentalContract } from '../src/types/rentalContract';
+import type { RentalContract } from '../src/types/rentalContract';
 
 const nowIso = '2026-01-05T08:00:00Z';
 
@@ -55,74 +55,34 @@ const terminatedContract: RentalContract = {
   currentRoomCode: 'P103',
 };
 
-const expiringItems: ExpiringRentalContract[] = [
-  {
-    id: 'rc-active',
-    contractNumber: 'HD-2026-001',
-    customerId: 'c-1',
-    customerName: 'Nguyễn Văn An',
-    customerPhone: '0901234567',
-    roomId: 'r-1',
-    roomCode: 'P101',
-    buildingName: 'Tòa A',
-    startDate: '2026-01-01',
-    endDate: '2026-01-10',
-    daysRemaining: 5,
-    urgencyLevel: 'CRITICAL',
-    currentRent: 4500000,
-  },
-  {
-    id: 'rc-warn',
-    contractNumber: 'HD-2026-003',
-    customerId: 'c-2',
-    customerName: 'Phạm Minh Đức',
-    customerPhone: '0909876543',
-    roomId: 'r-2',
-    roomCode: 'P202',
-    buildingName: 'Tòa A',
-    startDate: '2026-01-01',
-    endDate: '2026-01-20',
-    daysRemaining: 12,
-    urgencyLevel: 'WARNING',
-    currentRent: 5000000,
-  },
-  {
-    id: 'rc-info',
-    contractNumber: 'HD-2026-004',
-    customerId: 'c-3',
-    customerName: 'Võ Thị Hoa',
-    customerPhone: '0911111111',
-    roomId: 'r-3',
-    roomCode: 'P303',
-    buildingName: 'Tòa B',
-    startDate: '2026-01-01',
-    endDate: '2026-02-01',
-    daysRemaining: 25,
-    urgencyLevel: 'INFO',
-    currentRent: 5200000,
-  },
-];
-
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe('RentalContractsPage (UC27 / UC28 / UC31)', () => {
-  it('UC27_FUNC_001 [EP][Happy] loads contracts, renders status badges, filters by keyword/status and toggles expiring subtab', async () => {
-    const searchSpy = vi.spyOn(rentalContractApi, 'searchRentalContracts').mockResolvedValue({
+  it('UC27_FUNC_001 [EP][Happy] loads overview, renders KPIs, status badges, and triggers filter navigation', async () => {
+    const overviewSpy = vi.spyOn(rentalContractApi, 'getRentalOverview').mockResolvedValue({
       content: [activeContract, draftContract, terminatedContract],
       totalElements: 3,
       totalPages: 2,
       page: 0,
       size: 15,
-    });
-    vi.spyOn(rentalContractApi, 'countExpiringRentalContracts').mockResolvedValue(3);
-    const expiringSpy = vi.spyOn(rentalContractApi, 'getExpiringRentalContracts').mockResolvedValue({
-      content: expiringItems,
-      totalElements: 3,
-      totalPages: 1,
-      page: 0,
-      size: 15,
+      today: '2026-01-08',
+      summary: {
+        total: 3,
+        active: 1,
+        draft: 1,
+        terminated: 1,
+        expiring: 1,
+        overdue: 0,
+        outstanding: 1,
+        monthly_rent: 4500000,
+        missing: 4500000,
+      },
+      buildings: [{ id: 'b-1', name: 'Tòa A' }],
+      balances: {
+        'rc-1': { received: 0, refunded: 0 },
+      },
     });
     vi.spyOn(rentalContractApi, 'getRentalContractDetail').mockResolvedValue(activeContract);
 
@@ -138,30 +98,23 @@ describe('RentalContractsPage (UC27 / UC28 / UC31)', () => {
     await screen.findByText('HD-2026-001');
     expect(screen.getByText('HD-2026-002')).toBeTruthy();
     expect(screen.getByText('HD-2025-099')).toBeTruthy();
-    expect(searchSpy).toHaveBeenCalled();
+    expect(overviewSpy).toHaveBeenCalled();
 
-    // Filter by status
-    const selects = screen.getAllByRole('combobox');
-    fireEvent.change(selects[0], { target: { value: 'ACTIVE' } });
-    await waitFor(() => expect(searchSpy).toHaveBeenCalled());
+    // Filter by clicking KPI card "Sắp hết hạn"
+    fireEvent.click(screen.getByRole('button', { name: /Sắp hết hạn/i }));
+    expect(onNavigate).toHaveBeenCalledWith(expect.stringContaining('focus=expiring'));
 
-    // Switch to Expiring subtab (UC28)
-    const expiringBtn = screen.getByRole('button', { name: /Sắp hết hạn/i });
-    fireEvent.click(expiringBtn);
-    await screen.findByText('Còn 5 ngày');
-    expect(screen.getByText('Còn 12 ngày')).toBeTruthy();
-    expect(screen.getByText('Còn 25 ngày')).toBeTruthy();
-    expect(expiringSpy).toHaveBeenCalled();
+    // Filter by status chip "Đang hiệu lực"
+    fireEvent.click(screen.getByRole('button', { name: /^Đang hiệu lực 1$/i }));
+    expect(onNavigate).toHaveBeenCalledWith(expect.stringContaining('status=ACTIVE'));
 
-    // Switch back to all contracts tab
-    const allBtn = screen.getByRole('button', { name: /Tất cả hợp đồng/i });
-    fireEvent.click(allBtn);
-    await screen.findByText('HD-2026-001');
+    // Filter by building dropdown
+    fireEvent.change(screen.getByLabelText('Tòa nhà'), { target: { value: 'b-1' } });
+    expect(onNavigate).toHaveBeenCalledWith(expect.stringContaining('buildingId=b-1'));
   });
 
   it('UC27_EXC_001 [EP][Negative] displays load error banner and invokes onSessionExpired on 401', async () => {
-    vi.spyOn(rentalContractApi, 'countExpiringRentalContracts').mockResolvedValue(0);
-    vi.spyOn(rentalContractApi, 'searchRentalContracts')
+    vi.spyOn(rentalContractApi, 'getRentalOverview')
       .mockRejectedValueOnce(new Error('Mất kết nối máy chủ'))
       .mockRejectedValueOnce(new RentalContractApiError(401, 'Unauthorized'));
 
