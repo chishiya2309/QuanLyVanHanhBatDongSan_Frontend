@@ -46,7 +46,7 @@ it('allows a zero deposit, updates note/contactInfo and changes billing cycle wh
   fireEvent.submit(deposit.closest('form')!);
   expect(save).not.toHaveBeenCalled();
   fireEvent.change(deposit, { target: { value: '0' } });
-  fireEvent.change(screen.getByLabelText('Chu kỳ thanh toán'), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: '3 tháng' }));
   fireEvent.change(screen.getByLabelText('Thông tin liên hệ bổ sung'), {
     target: { value: '  SĐT khẩn cấp người thân: 0909111222  ' },
   });
@@ -75,7 +75,7 @@ it('locks billing cycle and anchor when current/future invoice exists while stil
   render(<UpdateRentalContractModal isOpen contract={lockedContract} onSuccess={onSuccess} onClose={vi.fn()} />);
 
   await screen.findByDisplayValue('Ghi chú cũ');
-  expect((screen.getByLabelText('Chu kỳ thanh toán') as HTMLSelectElement).disabled).toBe(true);
+  expect((screen.getByLabelText(/Chu kỳ thanh toán/) as HTMLInputElement).disabled).toBe(true);
   expect((screen.getByLabelText('Ngày chốt hóa đơn') as HTMLSelectElement).disabled).toBe(true);
   expect(screen.getByRole('note').textContent).toContain('đã được lập hóa đơn');
 
