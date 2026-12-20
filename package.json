@@ -11,6 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e:all": "node tests/browser/run-all-e2e.mjs",
+    "test:e2e:core": "node tests/browser/run-all-e2e.mjs --group=core",
     "test:watch": "vitest",
     "test:browser": "node tests/browser/profile-browser.mjs",
     "test:browser:password": "node tests/browser/change-password-browser.mjs",
