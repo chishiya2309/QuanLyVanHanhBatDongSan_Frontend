@@ -139,7 +139,7 @@ describe('UC05 App integration', () => {
     await screen.findByText(message);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(screen.getByRole(scenario === 'success' ? 'status' : 'alert')).getByText(message)).toBeTruthy();
-    expect((screen.getByLabelText(/Tên đăng nhập/) as HTMLInputElement).value).toBe('uc05-login');
+    expect((screen.getByLabelText(/Email hoặc Số điện thoại/i) as HTMLInputElement).value).toBe('uc05-login');
     expect((screen.getByLabelText(/^Mật khẩu/) as HTMLInputElement).value).toBe('');
     expect(api.fetch.mock.calls.some(([url]) => String(url).endsWith('/logout'))).toBe(false);
     expect(api.fetch.mock.calls.some(([url]) => String(url).endsWith('/refresh'))).toBe(scenario === '401');

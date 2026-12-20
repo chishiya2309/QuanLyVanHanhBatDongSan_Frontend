@@ -129,7 +129,7 @@ describe('Google onboarding user journey', () => {
   it('handles the deprecated callback without asking for an existing password', async () => {
     window.history.replaceState(null, '', '/auth/callback?status=link_required');
     const api = install(); mount();
-    await screen.findByText('Yêu cầu Google cũ không còn được hỗ trợ. Vui lòng tiếp tục lại với Google');
+    await screen.findByText('Phiên đăng nhập Google cũ không còn được hỗ trợ. Vui lòng chọn Tiếp tục với Google để thử lại');
     expect(api.load).not.toHaveBeenCalled();
     expect(screen.queryByText('Xác nhận liên kết tài khoản')).toBeNull();
   });

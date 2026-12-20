@@ -11,6 +11,7 @@ const template = {
 };
 
 function installApi(role = 'HOST') {
+  const me = vi.fn(() => ok({ accountId: 'template-user', loginName: 'user', role, hostId: 'host' }));
   const list = vi.fn((url: URL): Response =>
     ok(url.searchParams.get('type') === 'DEPOSIT_CONTRACT' ? [] : [template]),
   );
@@ -22,7 +23,7 @@ function installApi(role = 'HOST') {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), window.location.origin);
     switch (url.pathname.replace('/api/v1', '')) {
-      case '/auth/me': return ok({ accountId: 'template-user', loginName: 'user', role, hostId: 'host' });
+      case '/auth/me': return me();
       case '/auth/refresh': return failure(401, 'Expired');
       case '/auth/csrf': return ok({ token: 'csrf', headerName: 'X-CSRF-TOKEN' });
       case '/document-templates': return list(url);
@@ -34,7 +35,7 @@ function installApi(role = 'HOST') {
       default: throw new Error(`Unexpected test request: ${url.pathname}`);
     }
   });
-  return { list, upload };
+  return { list, upload, me };
 }
 
 it('restores template filters and version history through direct links and browser navigation', async () => {
@@ -74,10 +75,14 @@ it('blocks non-Host accounts from loading template data', async () => {
 
 it('returns to login when the template session expires', async () => {
   const api = installApi();
-  api.list.mockImplementation(() => failure(401, 'Expired'));
+  api.list.mockImplementation(() => {
+    api.me.mockImplementation(() => failure(401, 'Expired'));
+    return failure(401, 'Expired');
+  });
   window.history.replaceState(null, '', '/document-templates');
   render(<App />);
-  await waitFor(() => expect(window.location.pathname).toBe('/'), { timeout: 3000 });
+  await screen.findByLabelText(/Email hoặc Số điện thoại/);
+  expect(window.location.pathname).toBe('/');
   expect(screen.queryByRole('button', { name: 'Mẫu biểu' })).toBeNull();
 });
 

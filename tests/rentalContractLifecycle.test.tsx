@@ -1,0 +1,278 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { TransferRoomModal } from '../src/components/contracts/TransferRoomModal';
+import { TerminateRentalContractModal } from '../src/components/contracts/TerminateRentalContractModal';
+import { CreateRentalContractModal } from '../src/components/contracts/CreateRentalContractModal';
+import { RentalContractDetailDrawer } from '../src/components/contracts/RentalContractDetailDrawer';
+import { RentalContractsPage } from '../src/components/contracts/RentalContractsPage';
+import { rentalContractApi as api, RentalContractApiError } from '../src/services/rentalContractApi';
+import * as deposits from '../src/services/depositContractApi';
+import type { RentalContract, RentalContractRoute, TerminationRecord } from '../src/types/rentalContract';
+
+const time = '2024-01-01T08:00:00Z';
+const contract: RentalContract = {
+  id: 'lease', contractNumber: 'HD-01', status: 'ACTIVE', customerId: 'customer', customerName: 'Minh',
+  startDate: '2024-01-01', endDate: '2025-12-31', depositRequired: 1000000, cycleMonths: 1,
+  billingAnchor: 1, createdAt: time, updatedAt: time, currentRoomCode: '101', currentRoomId: 'old',
+  tenancies: [{ id: 'tenant', roomId: 'old', roomCode: '101', roomName: 'Studio', buildingName: 'West',
+    fromDate: '2024-02-01', rent: 1200000, startElectricityIndex: 0, startWaterIndex: 10, handoverNote: 'Clean' }],
+};
+const room = { id: 'new', code: '102', name: 'Studio B', defaultRent: 2000000, defaultDeposit: 0, status: 'VACANT' };
+const record: TerminationRecord = {
+  id: 'record', rentalContractId: contract.id, contractNumber: contract.contractNumber, endedAt: '2024-02-01',
+  depositHeld: 1000000, debtRemaining: 100000, deductionAmount: 50000, deductionReason: 'Window',
+  refundDue: 850000, reason: 'Moving', status: 'CONFIRMED', recordedAt: time,
+};
+const customer = { id: 'customer', fullName: 'Minh', phone: '0900000001' };
+const props = () => ({ isOpen: true, onClose: vi.fn(), onSuccess: vi.fn(), onSessionExpired: vi.fn() });
+const change = (input: Element, value: string) => fireEvent.change(input, { target: { value } });
+const submit = () => fireEvent.submit(document.querySelector('form')!);
+const date = (i = 0) => document.querySelectorAll<HTMLInputElement>('input[type=date]')[i];
+const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+afterEach(() => { vi.restoreAllMocks(); });
+
+it('TC-UC30-01 [BVA] rejects earlier moves and negative readings, then accepts zero on tenancy start', async () => {
+  vi.spyOn(api, 'getTransferAvailableRooms').mockResolvedValue([room]);
+  const save = vi.spyOn(api, 'transferRoom').mockResolvedValue(contract);
+  const callbacks = props();
+  render(<TransferRoomModal contract={contract} {...callbacks} />);
+  await screen.findByRole('option', { name: /102/ });
+  submit();
+  expect(screen.getByText(/Vui lòng chọn phòng mới/)).toBeTruthy();
+  change(screen.getByRole('combobox'), room.id);
+  const [rent, ...meters] = screen.getAllByRole('spinbutton');
+  expect((rent as HTMLInputElement).value).toBe('2000000');
+  change(date(), '2024-01-31');
+  change(rent, '0');
+  meters.forEach(input => change(input, '-1'));
+  submit();
+  expect(screen.getByText(/Ngày chuyển phòng không được trước/)).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+  change(date(), '2024-02-01');
+  change(rent, '900000');
+  meters.forEach(input => change(input, '0'));
+  change(screen.getByPlaceholderText(/Nhập lý do đổi phòng/), ' Move ');
+  submit();
+  await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalledWith(contract));
+  expect(save).toHaveBeenCalledWith('lease', {
+    newRoomId: 'new', newRent: 900000, transferDate: '2024-02-01', handoverNote: 'Move',
+    oldRoomElectricityIndex: 0, oldRoomWaterIndex: 0, newRoomElectricityIndex: 0, newRoomWaterIndex: 0,
+  });
+  expect(callbacks.onClose).toHaveBeenCalledOnce();
+});
+
+it('TC-UC30-02 [EP] retains the selected room on conflict and signals expiry on retry', async () => {
+  vi.spyOn(api, 'getTransferAvailableRooms').mockResolvedValue([room]);
+  vi.spyOn(api, 'transferRoom').mockRejectedValueOnce(new RentalContractApiError(409, 'Room changed', { newRent: 'Stale' }))
+    .mockRejectedValueOnce(new RentalContractApiError(401, 'Expired'));
+  const callbacks = props();
+  render(<TransferRoomModal contract={contract} {...callbacks} />);
+  await screen.findByRole('option', { name: /102/ });
+  change(screen.getByRole('combobox'), room.id);
+  submit();
+  await screen.findByText('Room changed');
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('new');
+  submit();
+  await waitFor(() => expect(callbacks.onSessionExpired).toHaveBeenCalledOnce());
+  expect(callbacks.onSuccess).not.toHaveBeenCalled();
+});
+
+it('TC-UC31-01 [BVA] validates tenancy dates, debt and deduction reason before settlement', async () => {
+  const callbacks = props();
+  const save = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue(record);
+  render(<TerminateRentalContractModal contract={contract} {...callbacks} />);
+  await waitFor(() => expect(date().value).not.toBe(''));
+  const [debt, deduction] = screen.getAllByRole('spinbutton');
+  change(date(), '2024-01-31');
+  change(debt, '-1');
+  change(deduction, '-1');
+  submit();
+  expect(screen.getByText(/Ngày kết thúc không được trước/)).toBeTruthy();
+  expect(screen.getByText(/Công nợ còn lại không được/)).toBeTruthy();
+  change(date(), '2024-02-01');
+  change(debt, '100000');
+  change(deduction, '50000');
+  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), ' Moving ');
+  submit();
+  expect(screen.getByText(/Vui lòng nhập diễn giải/)).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+  change(screen.getByPlaceholderText(/Bồi thường hỏng/), ' Window ');
+  submit();
+  await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalledWith(record));
+  expect(save).toHaveBeenCalledWith('lease', {
+    endedAt: '2024-02-01', debtRemaining: 100000, deductionAmount: 50000, deductionReason: 'Window', reason: 'Moving',
+  });
+});
+
+it('TC-UC31-02 [EP] preserves termination edits on server rejection', async () => {
+  const callbacks = props();
+  vi.spyOn(api, 'terminateRentalContract').mockRejectedValue(new RentalContractApiError(409, 'Period closed', { reason: 'Retry' }));
+  render(<TerminateRentalContractModal contract={contract} {...callbacks} />);
+  await waitFor(() => expect(date().value).not.toBe(''));
+  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), 'Moving');
+  submit();
+  await screen.findByText('Period closed');
+  expect(screen.getByDisplayValue('Moving')).toBeTruthy();
+  expect(callbacks.onClose).not.toHaveBeenCalled();
+});
+
+function openCreate(initialRoomId?: string) {
+  vi.spyOn(api, 'getAvailableRooms').mockResolvedValue([room]);
+  vi.spyOn(api, 'getAvailableCustomers').mockResolvedValue([customer]);
+  const callbacks = props();
+  render(<CreateRentalContractModal initialRoomId={initialRoomId} {...callbacks} />);
+  return callbacks;
+}
+
+it('TC-UC27-01 [BVA] requires an available room, dates in order and positive rent', async () => {
+  const create = vi.spyOn(api, 'createRentalContract').mockResolvedValue(contract);
+  const callbacks = openCreate('missing');
+  await screen.findByText(/Phòng đã chọn không còn khả dụng/);
+  const [tenant, unit] = screen.getAllByRole('combobox');
+  submit();
+  expect(screen.getByText(/Vui lòng chọn khách thuê đại diện/)).toBeTruthy();
+  change(tenant, customer.id);
+  submit();
+  expect(screen.getByText(/Vui lòng chọn phòng cần thuê/)).toBeTruthy();
+  change(unit, room.id);
+  const [rent, deposit] = screen.getAllByPlaceholderText(/4500000/);
+  change(rent, '0');
+  submit();
+  expect(screen.getByText(/Giá thuê phòng hàng tháng phải lớn/)).toBeTruthy();
+  change(rent, '2000000');
+  change(deposit, '0');
+  change(date(), '2030-01-15');
+  change(date(1), '2030-01-15');
+  submit();
+  expect(screen.getByText(/Ngày kết thúc thuê phải sau/)).toBeTruthy();
+  expect(create).not.toHaveBeenCalled();
+  change(date(1), '2031-01-15');
+  submit();
+  await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalledWith(contract));
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    roomId: room.id, customerId: customer.id, rent: 2000000, depositRequired: 0, billingAnchor: 15,
+  }));
+});
+
+it('TC-UC27-02 [EP] selects a newly created customer without losing the preselected room', async () => {
+  const quick = vi.spyOn(deposits, 'quickCreateCustomer').mockResolvedValue({ ...customer, id: 'new-customer' });
+  openCreate(room.id);
+  await screen.findByRole('option', { name: /102/ });
+  click(/Thêm nhanh khách mới/);
+  click(/Lưu và chọn khách này/);
+  expect(screen.getByText(/Họ tên và số điện thoại là bắt buộc/)).toBeTruthy();
+  change(screen.getByPlaceholderText(/Họ và tên/), ' Minh ');
+  change(screen.getByPlaceholderText(/Số điện thoại/), customer.phone);
+  click(/Lưu và chọn khách này/);
+  await waitFor(() => expect((screen.getAllByRole('combobox')[0] as HTMLSelectElement).value).toBe('new-customer'));
+  expect(quick).toHaveBeenCalledWith(expect.objectContaining({ fullName: 'Minh', phone: customer.phone }));
+  expect((screen.getAllByRole('combobox')[1] as HTMLSelectElement).value).toBe(room.id);
+});
+
+it('TC-UC31-03 [EP] terminated contracts show their settlement instead of editing actions', async () => {
+  vi.spyOn(api, 'getTerminationRecord').mockResolvedValue(record);
+  render(<RentalContractDetailDrawer isOpen contract={{ ...contract, status: 'TERMINATED' }}
+    onEdit={vi.fn()} onClose={vi.fn()} onTerminate={vi.fn()} />);
+  await screen.findByText(/Moving/);
+  expect(screen.queryByRole('button', { name: /Chỉnh sửa|Thanh lý hợp đồng/ })).toBeNull();
+});
+
+it.each([
+  [/Bàn giao nhận phòng/, 'onHandover'], [/Bàn giao trả phòng/, 'onMoveOutHandover'],
+  [/Chuyển phòng/, 'onTransfer'], [/Gia hạn hợp đồng/, 'onExtend'],
+  [/Thanh lý hợp đồng/, 'onTerminate'], [/Chỉnh sửa hợp đồng/, 'onEdit'],
+] as const)('TC-UC28-01 [EP] active contract invokes %s with the displayed contract', (name, action) => {
+  const handle = vi.fn();
+  render(<RentalContractDetailDrawer isOpen contract={contract} onClose={vi.fn()} onEdit={vi.fn()} {...{ [action]: handle }} />);
+  click(name);
+  expect(handle).toHaveBeenCalledWith(contract);
+});
+
+function openPage(route: RentalContractRoute = {}) {
+  const onNavigate = vi.fn();
+  const page = { totalPages: 2, totalElements: 16, number: 0, size: 15, first: true, last: false };
+  vi.spyOn(api, 'countExpiringRentalContracts').mockResolvedValue(1);
+  vi.spyOn(api, 'searchRentalContracts').mockResolvedValue({ ...page, content: [contract] });
+  vi.spyOn(api, 'getExpiringRentalContracts').mockResolvedValue({
+    ...page, content: [{ ...contract, contractNumber: 'HD-02', daysRemaining: 7 }],
+  });
+  render(<RentalContractsPage route={route} onNavigate={onNavigate} onSessionExpired={vi.fn()} />);
+  return onNavigate;
+}
+
+it('TC-UC28-02 [EP] filters by dates, navigates to detail and switches to expiring leases', async () => {
+  const navigate = openPage();
+  await screen.findByText('HD-01');
+  fireEvent.click(screen.getByText('HD-01'));
+  expect(navigate).toHaveBeenCalledWith(expect.stringContaining('detail=lease'));
+  click(/Lọc theo ngày/);
+  change(date(), '2024-01-01');
+  await waitFor(() => expect(api.searchRentalContracts).toHaveBeenCalledWith(expect.objectContaining({ startDateFrom: '2024-01-01' })));
+  click(/Xóa lọc ngày/);
+  click(/Hợp đồng sắp hết hạn/);
+  await screen.findByText('HD-02');
+  expect(api.getExpiringRentalContracts).toHaveBeenCalledWith(30, 0, 15);
+  change(screen.getByRole('combobox'), '7');
+  await waitFor(() => expect(api.getExpiringRentalContracts).toHaveBeenCalledWith(7, 0, 15));
+});
+
+it('TC-UC28-03 [EP] routes a trimmed keyword and a create request separately', async () => {
+  const navigate = openPage();
+  await screen.findByText('HD-01');
+  change(screen.getByPlaceholderText(/Tìm theo mã/), ' Minh ');
+  click(/Tìm kiếm/);
+  expect(navigate).toHaveBeenCalledWith(expect.stringContaining('Minh'));
+  click(/Tạo hợp đồng thuê/);
+  expect(navigate).toHaveBeenLastCalledWith(expect.stringContaining('create'));
+});
+
+it('TC-UC28-04 [BVA] preserves filters across pages and resets page for a new status', async () => {
+  const navigate = openPage({ keyword: 'Minh' });
+  await screen.findByText('HD-01');
+  click(/Trang sau/);
+  expect(navigate).toHaveBeenLastCalledWith('/rental-contracts?keyword=Minh&page=1');
+  click(/Chỉnh sửa/);
+  expect(navigate).toHaveBeenLastCalledWith('/rental-contracts?edit=lease&keyword=Minh');
+  change(screen.getByRole('combobox'), 'ACTIVE');
+  expect(navigate).toHaveBeenLastCalledWith('/rental-contracts?keyword=Minh&status=ACTIVE');
+});
+
+it.each([
+  ['Chuyển phòng thuê', 'chuyển phòng'],
+  ['Gia hạn hợp đồng thuê', 'gia hạn'],
+  ['Thanh lý hợp đồng thuê', 'thanh lý'],
+  ['Ghi nhận hoặc xem biên bản bàn giao nhận phòng', 'bàn giao nhận phòng'],
+  ['Ghi nhận đối soát bàn giao trả phòng', 'bàn giao trả phòng'],
+])('TC-UC28-05 [EP] refuses to open %s with stale row data', async (title, action) => {
+  const detail = vi.spyOn(api, 'getRentalContractDetail').mockRejectedValue(new Error('stale'));
+  openPage();
+  fireEvent.click(await screen.findByTitle(title));
+  await screen.findByText('Không thể tải thông tin hợp đồng để ' + action);
+  expect(detail).toHaveBeenCalledWith(contract.id);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('TC-UC30-03 [EP] refreshes the list after transferring from the row action', async () => {
+  vi.spyOn(api, 'getRentalContractDetail').mockResolvedValue(contract);
+  vi.spyOn(api, 'getTransferAvailableRooms').mockResolvedValue([room]);
+  vi.spyOn(api, 'transferRoom').mockResolvedValue({ ...contract, currentRoomCode: room.code });
+  openPage();
+  fireEvent.click(await screen.findByTitle('Chuyển phòng thuê'));
+  const option = await screen.findByRole('option', { name: /102/ });
+  change(option.closest('select')!, room.id);
+  fireEvent.submit(option.closest('form')!);
+  await screen.findByText(/Phòng mới: 102/);
+  expect(api.searchRentalContracts).toHaveBeenCalledTimes(2);
+});
+
+it('TC-UC31-04 [EP] opens a termination deep link only after fetching its lease', async () => {
+  const detail = vi.spyOn(api, 'getRentalContractDetail').mockResolvedValue(contract);
+  const terminate = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue(record);
+  openPage({ action: 'terminate', detailId: contract.id });
+  const reason = await screen.findByPlaceholderText(/Hết hạn hợp đồng/);
+  expect(detail).toHaveBeenCalledWith(contract.id);
+  change(reason, 'Moving');
+  fireEvent.submit(reason.closest('form')!);
+  await waitFor(() => expect(terminate).toHaveBeenCalledWith('lease', expect.objectContaining({ reason: 'Moving' })));
+  await waitFor(() => expect(api.searchRentalContracts).toHaveBeenCalledTimes(2));
+});

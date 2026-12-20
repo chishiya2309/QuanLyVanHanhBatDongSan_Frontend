@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FloorModal } from '../src/components/properties/FloorModal';
 import { AreaModal, BuildingModal, ChangeBuildingAreaModal } from '../src/components/properties/PropertiesModals';
 import { PropertiesPage } from '../src/components/properties/PropertiesPage';
+import * as api from '../src/services/propertiesApi';
 import { RoomDetailDrawer } from '../src/components/properties/RoomDetailDrawer';
 import { RoomModal } from '../src/components/properties/RoomModal';
 import { RoomsPage } from '../src/components/properties/RoomsPage';
@@ -16,6 +17,113 @@ const room: RoomDetail = { id: 'r1', buildingId: building.id, floorId: floor.id,
 const formProps = () => ({ isOpen: true, isPending: false, error: null, fieldErrors: {}, onClose: vi.fn(), onSubmit: vi.fn() });
 const value = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
 const change = (label: string | RegExp, next: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: next } });
+
+describe('UC10–UC12 · quản lý khu vực và tòa nhà', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  async function open(tab: 'areas' | 'buildings', active = true) {
+    const areas = [{ ...area, active }, { ...area, id: 'a2', name: 'Khu B' }];
+    vi.spyOn(api, 'getAreas').mockResolvedValue(areas.slice(0, 1));
+    vi.spyOn(api, 'getActiveAreas').mockResolvedValue(areas.filter(a => a.active));
+    vi.spyOn(api, 'getBuildings').mockResolvedValue([{ ...building, active }]);
+    const props = { onNavigate: vi.fn(), onNavigateRooms: vi.fn(), onSessionExpired: vi.fn() };
+    render(<PropertiesPage route={{ tab }} {...props} />);
+    await screen.findByRole('button', { name: 'Sửa' });
+    return props;
+  }
+
+  it('giữ bản nháp khu vực bị trùng và tải lại sau khi sửa tên', async () => {
+    const create = vi.spyOn(api, 'createArea')
+      .mockRejectedValueOnce(new api.PropertyApiError(409, 'Khu vực bị trùng'))
+      .mockResolvedValue(area);
+    await open('areas');
+    click('+ Thêm khu vực mới');
+    change('Tên khu vực (*)', 'Khu A');
+    click('Thêm khu vực');
+    await screen.findByText('Khu vực bị trùng');
+    expect(value('Tên khu vực (*)')).toBe('Khu A');
+    change('Tên khu vực (*)', ' Khu B ');
+    click('Thêm khu vực');
+    await screen.findByText('Thêm khu vực thành công');
+    expect(create).toHaveBeenLastCalledWith({ name: 'Khu B', description: null });
+    expect(api.getAreas).toHaveBeenCalledTimes(2);
+  });
+
+  it('cập nhật đúng khu vực và chuyển đến đăng nhập khi phiên hết hạn', async () => {
+    const update = vi.spyOn(api, 'updateArea').mockResolvedValue(area);
+    const props = await open('areas');
+    click('Sửa');
+    change('Tên khu vực (*)', 'Khu C');
+    click('Lưu thay đổi');
+    await screen.findByText('Cập nhật khu vực thành công');
+    expect(update).toHaveBeenCalledWith(area.id, { name: 'Khu C', description: null });
+    update.mockRejectedValueOnce(new api.PropertyApiError(401, 'Hết phiên'));
+    click('Sửa');
+    click('Lưu thay đổi');
+    await waitFor(() => expect(props.onSessionExpired).toHaveBeenCalledTimes(1));
+  });
+
+  it('tạo tòa nhà, mở sơ đồ phòng và chuyển sang khu vực khác', async () => {
+    const create = vi.spyOn(api, 'createBuilding').mockResolvedValue(building);
+    const move = vi.spyOn(api, 'changeBuildingArea').mockResolvedValue({ ...building, areaId: 'a2' });
+    const props = await open('buildings');
+    click('Sơ đồ phòng');
+    expect(props.onNavigateRooms).toHaveBeenCalledWith(building.id);
+    click('+ Tạo tòa nhà mới');
+    change('Tên tòa nhà (*)', 'Tòa mới');
+    change('Địa chỉ tòa nhà (*)', '123 Đường A');
+    change('Khu vực trực thuộc (*)', area.id);
+    click('Tạo tòa nhà');
+    await screen.findByText('Tạo tòa nhà thành công');
+    expect(create).toHaveBeenCalledWith({ name: 'Tòa mới', address: '123 Đường A', areaId: area.id });
+    click('Đổi KV');
+    change('Khu vực chuyển đến (*)', 'a2');
+    click('Xác nhận chuyển khu vực');
+    await screen.findByText('Chuyển khu vực trực thuộc thành công');
+    expect(move).toHaveBeenCalledWith(building.id, { targetAreaId: 'a2' });
+  });
+
+  it('xử lý lỗi khi sửa tòa nhà mà không làm mất địa chỉ', async () => {
+    const update = vi.spyOn(api, 'updateBuilding')
+      .mockRejectedValueOnce(new api.PropertyApiError(409, 'Tên đã dùng')).mockResolvedValue(building);
+    await open('buildings');
+    click('Sửa');
+    change('Địa chỉ tòa nhà (*)', 'Địa chỉ mới');
+    click('Lưu thay đổi');
+    await screen.findByText('Tên đã dùng');
+    expect(value('Địa chỉ tòa nhà (*)')).toBe('Địa chỉ mới');
+    change('Tên tòa nhà (*)', 'Tòa B');
+    click('Lưu thay đổi');
+    await screen.findByText('Cập nhật thông tin tòa nhà thành công');
+    expect(update).toHaveBeenLastCalledWith(building.id, { name: 'Tòa B', address: 'Địa chỉ mới' });
+  });
+
+  it.each(['areas', 'buildings'] as const)('chỉ ngừng hoạt động %s sau xác nhận', async tab => {
+    const isArea = tab === 'areas';
+    const stop = vi.spyOn(api, isArea ? 'deactivateArea' : 'deactivateBuilding')
+      .mockRejectedValueOnce(new Error('Đang sử dụng')).mockResolvedValue(undefined);
+    await open(tab);
+    click('Ngừng HĐ');
+    expect(stop).not.toHaveBeenCalled();
+    click('Xác nhận ngừng hoạt động');
+    await screen.findByText('Đang sử dụng');
+    click('Xác nhận ngừng hoạt động');
+    await screen.findByText(/Ngừng hoạt động .* thành công/);
+    expect(stop).toHaveBeenLastCalledWith(isArea ? area.id : building.id);
+  });
+
+  it.each(['areas', 'buildings'] as const)('cho phép thử kích hoạt lại %s sau lỗi', async tab => {
+    const isArea = tab === 'areas';
+    const activate = vi.spyOn(api, isArea ? 'activateArea' : 'activateBuilding')
+      .mockRejectedValueOnce(new Error('Không thể kích hoạt')).mockResolvedValue(undefined);
+    await open(tab, false);
+    const action = isArea ? 'Kích hoạt lại' : 'Kích hoạt';
+    click(action);
+    await screen.findByText('Không thể kích hoạt');
+    click(action);
+    await screen.findByText(/Kích hoạt .* thành công/);
+    expect(activate).toHaveBeenLastCalledWith(isArea ? area.id : building.id);
+  });
+});
 
 describe('property forms preserve drafts and reset between editing sessions', () => {
   it('initializes the area form from its record and resets after close or record change', () => {

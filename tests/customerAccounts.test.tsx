@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomersPage } from '../src/components/customers/CustomersPage';
 import { customerAccountMessages as m } from '../src/types/customerAccount';
+import { customerMessages } from '../src/types/customer';
 import { parseCustomerRoute } from '../src/utils/customerNavigation';
 
 const id = '11111111-1111-4111-8111-111111111111';
@@ -82,7 +83,7 @@ const mutations = () => calls.filter((call) => call.path.includes('/account') &&
 async function openProvision() {
   const button = await screen.findByRole('button', { name: 'Cấp tài khoản' });
   button.focus(); fireEvent.click(button);
-  await screen.findByLabelText('Email đăng nhập (bắt buộc)');
+  await screen.findByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)');
 }
 function fillPasswords(value = 'Password123') {
   fireEvent.change(screen.getByLabelText('Mật khẩu ban đầu (bắt buộc)'), { target: { value } });
@@ -94,10 +95,10 @@ describe('UC08 integrated account workflows', () => {
   it('only reads the selected Customer, keeps contact email, and refreshes the full UC21 snapshot after provisioning', async () => {
     render(<Harness />);
     await openProvision();
-    expect((screen.getByLabelText('Email đăng nhập (bắt buộc)') as HTMLInputElement).value).toBe('contact@example.com');
-    expect(document.activeElement).toBe(screen.getByLabelText('Email đăng nhập (bắt buộc)'));
+    expect((screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)') as HTMLInputElement).value).toBe('contact@example.com');
+    expect(document.activeElement).toBe(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'));
     fillPasswords();
-    fireEvent.change(screen.getByLabelText('Email đăng nhập (bắt buộc)'), { target: { value: 'separate@example.com' } });
+    fireEvent.change(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'), { target: { value: 'separate@example.com' } });
     fireEvent.click(modal().getByRole('button', { name: 'Cấp tài khoản' }));
     await screen.findByText(m.provisionSuccess);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -117,10 +118,10 @@ describe('UC08 integrated account workflows', () => {
   });
   it('shows validation in the modal and focuses the first invalid field without sending', async () => {
     render(<Harness />); await openProvision();
-    fireEvent.change(screen.getByLabelText('Email đăng nhập (bắt buộc)'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'), { target: { value: '' } });
     fireEvent.click(modal().getByRole('button', { name: 'Cấp tài khoản' }));
     await screen.findByText(m.emailRequired);
-    expect(document.activeElement).toBe(screen.getByLabelText('Email đăng nhập (bắt buộc)'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'));
     expect(mutations()).toHaveLength(0);
   });
   it('retains both passwords on duplicate email and clears the field error when corrected', async () => {
@@ -129,15 +130,17 @@ describe('UC08 integrated account workflows', () => {
     await screen.findAllByText(m.emailDuplicate);
     expect((screen.getByLabelText('Mật khẩu ban đầu (bắt buộc)') as HTMLInputElement).value).toBe('Password123');
     expect((screen.getByLabelText('Xác nhận mật khẩu (bắt buộc)') as HTMLInputElement).value).toBe('Password123');
-    expect(document.activeElement).toBe(screen.getByLabelText('Email đăng nhập (bắt buộc)'));
-    fireEvent.change(screen.getByLabelText('Email đăng nhập (bắt buộc)'), { target: { value: 'different@example.com' } });
-    expect(screen.getByLabelText('Email đăng nhập (bắt buộc)').getAttribute('aria-invalid')).toBe('false');
+    expect(document.activeElement).toBe(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'));
+    fireEvent.change(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'), { target: { value: 'different@example.com' } });
+    expect(screen.getByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)').getAttribute('aria-invalid')).toBe('false');
     mode = 'normal'; fireEvent.click(modal().getByRole('button', { name: 'Cấp tài khoản' }));
     await screen.findByText(m.provisionSuccess);
   });
   it('uses independent password toggles and clears secrets after confirmed discard', async () => {
     render(<Harness />); await openProvision(); fillPasswords();
     expect(screen.getByLabelText('Mật khẩu ban đầu (bắt buộc)').getAttribute('autocomplete')).toBe('new-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu ban đầu' }));
+    expect(screen.getByLabelText('Mật khẩu ban đầu (bắt buộc)').getAttribute('type')).toBe('password');
     fireEvent.click(screen.getByRole('button', { name: 'Hiện mật khẩu ban đầu' }));
     expect(screen.getByLabelText('Mật khẩu ban đầu (bắt buộc)').getAttribute('type')).toBe('text');
     expect(screen.getByLabelText('Xác nhận mật khẩu (bắt buộc)').getAttribute('type')).toBe('password');
@@ -211,7 +214,7 @@ describe('UC08 integrated account workflows', () => {
     const action = failureMode === 'already-account' ? 'provision' : failureMode === 'already-active' ? 'unlock' : 'lock';
     if (action !== 'provision') account = { ...present, status: action === 'unlock' ? 'LOCKED' : 'ACTIVE' };
     render(<Harness initial={`/customers/${id}?accountAction=${action}`} />);
-    if (action === 'provision') { await screen.findByLabelText('Email đăng nhập (bắt buộc)'); fillPasswords(); }
+    if (action === 'provision') { await screen.findByLabelText('Số điện thoại hoặc Email đăng nhập (bắt buộc)'); fillPasswords(); }
     else await screen.findByText(action === 'lock' ? 'Customer sẽ bị đăng xuất khỏi mọi thiết bị ngay lập tức' : 'Customer cần tự đăng nhập lại, hệ thống không đăng nhập thay');
     mode = failureMode;
     fireEvent.click(modal().getByRole('button', { name: action === 'provision' ? 'Cấp tài khoản' : action === 'lock' ? 'Khóa tài khoản' : 'Mở khóa tài khoản' }));
@@ -247,7 +250,7 @@ describe('UC08 integrated account workflows', () => {
   });
   it('also preserves the access failure notice when the Customer profile is missing before the account loads', async () => {
     mode = 'profile-not-found'; render(<Harness />);
-    await screen.findByText(m.notFound);
+    await screen.findByText(customerMessages.notFound);
     expect(location.pathname).toBe('/customers'); expect(mutations()).toHaveLength(0);
   });
   it('retains the password draft during a temporary session refresh failure', async () => {
