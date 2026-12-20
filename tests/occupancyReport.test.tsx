@@ -149,9 +149,14 @@ describe('UC69 occupancy report', () => {
     window.history.replaceState(null, '', '/rental-contracts?create=true' + suffix);
     install();
     render(<App />);
-    const option = await screen.findByRole('option', { name: /A101/ });
-    const select = option.closest('select');
-    expect(select?.value).toBe(expected);
+    await screen.findByRole('heading', { name: 'Lập hợp đồng thuê mới' });
+    if (expected) {
+      await screen.findByText(/A101/);
+      expect(screen.getByLabelText(/Phòng thuê/).textContent).toContain('A101');
+    } else {
+      const roomField = await screen.findByPlaceholderText(/Tìm mã phòng/);
+      await waitFor(() => expect(roomField.hasAttribute('disabled')).toBe(false));
+    }
     expect(Boolean(screen.queryByText(/Phòng đã chọn không còn khả dụng/))).toBe(unavailable);
   });
 });

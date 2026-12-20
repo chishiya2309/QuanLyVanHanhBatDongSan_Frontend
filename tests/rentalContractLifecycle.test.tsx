@@ -128,45 +128,60 @@ it('TC-UC27-01 [BVA] requires an available room, dates in order and positive ren
   const create = vi.spyOn(api, 'createRentalContract').mockResolvedValue(contract);
   const callbacks = openCreate('missing');
   await screen.findByText(/Phòng đã chọn không còn khả dụng/);
-  const [tenant, unit] = screen.getAllByRole('combobox');
+  expect(screen.queryByText(/Đồng bộ trạng thái sau khi tạo hợp đồng/)).toBeNull();
   submit();
   expect(screen.getByText(/Vui lòng chọn khách thuê đại diện/)).toBeTruthy();
-  change(tenant, customer.id);
+
+  const tenantInput = screen.getByLabelText(/Khách thuê đại diện/);
+  fireEvent.focus(tenantInput);
+  fireEvent.click(await screen.findByRole('option', { name: new RegExp(customer.fullName) }));
   submit();
   expect(screen.getByText(/Vui lòng chọn phòng cần thuê/)).toBeTruthy();
-  change(unit, room.id);
-  const [rent, deposit] = screen.getAllByPlaceholderText(/4500000/);
+
+  const roomInput = screen.getByLabelText(/Phòng thuê/);
+  fireEvent.focus(roomInput);
+  fireEvent.click(await screen.findByRole('option', { name: /102/ }));
+
+  const rent = screen.getByLabelText(/Giá thuê thỏa thuận/);
+  const deposit = screen.getByLabelText(/Tiền cọc cam kết HĐ/);
   change(rent, '0');
   submit();
   expect(screen.getByText(/Giá thuê phòng hàng tháng phải lớn/)).toBeTruthy();
+
   change(rent, '2000000');
+  expect((rent as HTMLInputElement).value).toBe('2.000.000');
   change(deposit, '0');
-  change(date(), '2030-01-15');
-  change(date(1), '2030-01-15');
+
+  const startDateInput = screen.getByLabelText(/Ngày bắt đầu thuê/);
+  const endDateInput = screen.getByLabelText(/Ngày kết thúc thuê/);
+  change(startDateInput, '15/01/2030');
+  change(endDateInput, '15/01/2030');
   submit();
-  expect(screen.getByText(/Ngày kết thúc thuê phải sau/)).toBeTruthy();
+  expect(screen.getAllByText(/Ngày kết thúc thuê phải sau/).length).toBeGreaterThan(0);
   expect(create).not.toHaveBeenCalled();
-  change(date(1), '2031-01-15');
+
+  change(endDateInput, '15/01/2031');
   submit();
   await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalledWith(contract));
   expect(create).toHaveBeenCalledWith(expect.objectContaining({
-    roomId: room.id, customerId: customer.id, rent: 2000000, depositRequired: 0, billingAnchor: 15,
+    roomId: room.id, customerId: customer.id, rent: 2000000, depositRequired: 0,
+    startDate: '2030-01-15', endDate: '2031-01-15', billingAnchor: 15,
   }));
 });
 
 it('TC-UC27-02 [EP] selects a newly created customer without losing the preselected room', async () => {
   const quick = vi.spyOn(deposits, 'quickCreateCustomer').mockResolvedValue({ ...customer, id: 'new-customer' });
   openCreate(room.id);
-  await screen.findByRole('option', { name: /102/ });
+  await screen.findByText(/102/);
   click(/Thêm nhanh khách mới/);
   click(/Lưu và chọn khách này/);
   expect(screen.getByText(/Họ tên và số điện thoại là bắt buộc/)).toBeTruthy();
   change(screen.getByPlaceholderText(/Họ và tên/), ' Minh ');
   change(screen.getByPlaceholderText(/Số điện thoại/), customer.phone);
   click(/Lưu và chọn khách này/);
-  await waitFor(() => expect((screen.getAllByRole('combobox')[0] as HTMLSelectElement).value).toBe('new-customer'));
+  await screen.findByText(customer.fullName);
   expect(quick).toHaveBeenCalledWith(expect.objectContaining({ fullName: 'Minh', phone: customer.phone }));
-  expect((screen.getAllByRole('combobox')[1] as HTMLSelectElement).value).toBe(room.id);
+  expect(screen.getByText(/102/)).toBeTruthy();
 });
 
 it('TC-UC31-03 [EP] terminated contracts show their settlement instead of editing actions', async () => {

@@ -23,7 +23,7 @@ describe('Sidebar role-based visibility', () => {
     expect(screen.queryByText('Phòng & Căn hộ')).toBeNull();
     expect(screen.queryByText('Mặt bằng & Phòng')).toBeNull();
     expect(screen.queryByText('Khách thuê')).toBeNull();
-    expect(screen.queryByText('Hợp đồng đặt cọc')).toBeNull();
+    expect(screen.queryByText('Quản lý hợp đồng')).toBeNull();
     expect(screen.queryByText('Hợp đồng thuê')).toBeNull();
     expect(screen.queryByText('Tài khoản Host')).toBeNull();
   });
@@ -53,7 +53,7 @@ describe('Sidebar role-based visibility', () => {
     expect(screen.queryByText('Tổng quan')).toBeNull();
     expect(screen.queryByText('Phòng & Căn hộ')).toBeNull();
     expect(screen.queryByText('Khách thuê')).toBeNull();
-    expect(screen.queryByText('Hợp đồng đặt cọc')).toBeNull();
+    expect(screen.queryByText('Quản lý hợp đồng')).toBeNull();
   });
 
   it('shows host operational, service, and invoice items while hiding admin/customer-only items for HOST', () => {
@@ -76,8 +76,9 @@ describe('Sidebar role-based visibility', () => {
     expect(screen.getByText('Cơ sở & Tòa nhà')).toBeTruthy();
     expect(screen.getByText('Mặt bằng & Phòng')).toBeTruthy();
     expect(screen.getByText('Khách thuê')).toBeTruthy();
-    expect(screen.getByText('Hợp đồng đặt cọc')).toBeTruthy();
-    expect(screen.getByText('Hợp đồng thuê')).toBeTruthy();
+    expect(screen.getByText('Quản lý hợp đồng')).toBeTruthy();
+    expect(screen.queryByText('Hợp đồng đặt cọc')).toBeNull();
+    expect(screen.queryByText('Hợp đồng thuê')).toBeNull();
     expect(screen.getByText('Quản lý hóa đơn')).toBeTruthy();
 
     expect(screen.queryByText('Phòng & Căn hộ')).toBeNull();

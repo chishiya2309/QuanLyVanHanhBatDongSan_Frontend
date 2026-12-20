@@ -32,6 +32,8 @@ function installApi(role = 'HOST') {
         return ok({ valid: true, detectedVariables: [], missingRequiredVariables: [], unsupportedVariables: [] });
       case '/document-templates/upload': return upload(init?.body as FormData);
       case '/deposit-contracts': return ok({ content: [], totalElements: 0, totalPages: 0 });
+      case '/rental-contracts': return ok({ content: [], totalElements: 0, totalPages: 0 });
+      case '/rental-contracts/expiring/count': return ok(0);
       default: throw new Error(`Unexpected test request: ${url.pathname}`);
     }
   });
@@ -55,14 +57,14 @@ it('restores template filters and version history through direct links and brows
   await waitFor(() => expect(api.list.mock.calls.at(-1)?.[0].search).toBe(''));
   expect(window.location.search).toBe('?type=ALL');
 
-  fireEvent.click(sidebar.getByRole('button', { name: 'Hợp đồng đặt cọc' }));
-  await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
+  fireEvent.click(sidebar.getByRole('button', { name: 'Quản lý hợp đồng' }));
+  await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
   expect(templatesMenu.getAttribute('aria-current')).toBeNull();
   window.history.back();
   await waitFor(() => expect(templatesMenu.getAttribute('aria-current')).toBe('page'));
   expect(window.location.search).toBe('?type=ALL');
   window.history.forward();
-  await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
+  await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
 });
 
 it('blocks non-Host accounts from loading template data', async () => {
