@@ -1,5 +1,6 @@
 import { formatDateDisplay } from '../../utils/customerValidation';
-import { isValidIsoDate } from '../../utils/dashboardValidation';
+import { dateInputError, toIsoDate } from '../../utils/contractDate';
+import { ContractDateInput } from './ContractDateInput';
 import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../../utils/vndInput';
 import { RoomSearchCombobox } from './RoomSearchCombobox';
 import { CustomerSearchCombobox } from './CustomerSearchCombobox';
@@ -26,58 +27,6 @@ import { DepositCashFields } from './DepositCashFields';
 const positiveAmountMessage = 'Số tiền cọc phải lớn hơn 0';
 
 const dateOrderMessage = 'Ngày dự kiến nhận phòng không được trước ngày đặt cọc';
-
-function toIsoDate(text: string) {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
-  if (!match) return '';
-  const iso = match[3] + '-' + match[2] + '-' + match[1];
-  return isValidIsoDate(iso) ? iso : '';
-}
-
-function dateInputError(text: string, label: string) {
-  if (!text) return 'Vui lòng nhập ' + label.toLowerCase();
-  return toIsoDate(text) ? undefined : label + ' không hợp lệ';
-}
-
-interface DepositDateProps {
-  id: string;
-  label: string;
-  value: string;
-  error?: string;
-  onChange: (value: string) => void;
-  onBlur: (error?: string) => void;
-}
-
-function DepositDate({ id, label, value, error, onChange, onBlur }: DepositDateProps) {
-  return <div className="form-group">
-    <label htmlFor={id}>{label} (*)</label>
-    <div className="deposit-date">
-      <input id={id} type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required
-        value={value} aria-invalid={!!error} aria-describedby={error ? id + '-error' : undefined}
-        onChange={e => {
-          const raw = e.target.value.replace(/\/{2,}/g, '/');
-          if (/^\d{8}$/.test(raw)) {
-            onChange(raw.slice(0, 2) + '/' + raw.slice(2, 4) + '/' + raw.slice(4));
-          } else if (raw.length > value.length && /^\d{2}(\/\d{2})?$/.test(raw)) {
-            onChange(raw + '/');
-          } else {
-            onChange(raw);
-          }
-        }}
-        onBlur={e => onBlur(dateInputError(e.target.value, label))} />
-      <span className="deposit-calendar">
-        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M7 3v5M17 3v5M3 10h18M7 14h2m3 0h2m3 0h1M7 17h2m3 0h2" />
-        </svg>
-        <input type="date" aria-label={'Mở lịch chọn ' + label.toLowerCase()} value={toIsoDate(value)}
-          onClick={e => e.currentTarget.showPicker?.()}
-          onChange={e => onChange(e.target.value ? formatDateDisplay(e.target.value) : '')} />
-      </span>
-    </div>
-    {error && <small id={id + '-error'} role="alert">{error}</small>}
-  </div>;
-}
 
 function focusField(id: string) {
   const input = document.getElementById(id);
@@ -617,7 +566,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
 
             {/* Thời gian cọc và nhận phòng */}
             <div className="form-row">
-              <DepositDate id="reserved-from" label="Ngày đặt cọc" value={reservedText}
+              <ContractDateInput id="reserved-from" label="Ngày đặt cọc" value={reservedText}
                 error={dateErrors.reservedFrom}
                 onChange={text => {
                   setReservedText(text);
@@ -625,7 +574,7 @@ export const DepositContractModal: React.FC<DepositContractModalProps> = ({
                     moveInDate: previous.moveInDate === dateOrderMessage ? undefined : previous.moveInDate }));
                 }}
                 onBlur={error => setDateErrors(previous => ({ ...previous, reservedFrom: error }))} />
-              <DepositDate id="move-in-date" label="Ngày dự kiến nhận phòng" value={moveInText}
+              <ContractDateInput id="move-in-date" label="Ngày dự kiến nhận phòng" value={moveInText}
                 error={moveInError}
                 onChange={text => {
                   setMoveInText(text);
