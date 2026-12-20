@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { RentalContract, RentalStatus, TerminationRecord } from '../../types/rentalContract';
 import { rentalContractApi } from '../../services/rentalContractApi';
+import { formatDateDisplay } from '../../utils/customerValidation';
 import './contracts.css';
+import './depositGrid.css';
 
 interface RentalContractDetailDrawerProps {
   contract: RentalContract | null;
@@ -14,6 +16,8 @@ interface RentalContractDetailDrawerProps {
   onHandover?: (contract: RentalContract) => void;
   onMoveOutHandover?: (contract: RentalContract) => void;
   onExport?: (contract: RentalContract) => void;
+  balance?: { received: number; refunded: number };
+  today?: string;
   onRecordDepositCash?: (
     contract: RentalContract,
     mode: 'RENTAL_RECEIPT' | 'SETTLEMENT_REFUND',
@@ -25,15 +29,17 @@ interface RentalContractDetailDrawerProps {
 const renderStatusBadge = (status: RentalStatus) => {
   switch (status) {
     case 'ACTIVE':
-      return <span className="badge-status-active">Đang hiệu lực (ACTIVE)</span>;
+      return <span className="badge-status-active">Đang hiệu lực</span>;
     case 'DRAFT':
-      return <span className="badge-status-draft">Nháp (DRAFT)</span>;
+      return <span className="badge-status-draft">Nháp</span>;
     case 'TERMINATED':
-      return <span className="badge-status-terminated">Đã thanh lý (TERMINATED)</span>;
+      return <span className="badge-status-terminated">Đã thanh lý</span>;
     default:
       return <span>{status}</span>;
   }
 };
+
+const formatVnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
 
 export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProps> = ({
   contract,
@@ -46,10 +52,14 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
   onHandover,
   onMoveOutHandover,
   onExport,
+  balance,
+  today,
   onRecordDepositCash,
 }) => {
   const [terminationRecord, setTerminationRecord] = useState<TerminationRecord | null>(null);
   const [loadingTermination, setLoadingTermination] = useState(false);
+  const moreMenuId = useId();
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -73,6 +83,26 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
   if (!isOpen || !contract) return null;
 
   const canEdit = contract.status === 'ACTIVE' || contract.status === 'DRAFT';
+  const isActive = contract.status === 'ACTIVE';
+  const isOverdue = Boolean(isActive && today && contract.endDate && contract.endDate < today);
+  const held = balance ? balance.received - balance.refunded : 0;
+  const remainingDeposit = balance ? Math.max(0, (contract.depositRequired ?? 0) - held) : 0;
+
+  const hasMoreActions = isActive && Boolean(
+    onHandover || onMoveOutHandover || onTransfer || onExtend || onTerminate || (onRecordDepositCash && contract.depositRequired > 0)
+  );
+
+  const openMoreMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const el = moreMenuRef.current;
+    if (!el) return;
+    Object.assign(el.style, {
+      left: `${Math.max(8, rect.right - 220)}px`,
+      top: `${rect.top - 6}px`,
+      maxHeight: `${Math.max(120, rect.top - 16)}px`,
+      transform: 'translateY(-100%)',
+    });
+  };
 
   return (
     <div className="contract-drawer-backdrop" onClick={onClose} role="dialog" aria-modal="true">
@@ -100,11 +130,11 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
                 onClick={() => onExport(contract)}
                 title="Xuất hợp đồng thuê"
               >
-                📥 Xuất hợp đồng
+                Xuất hợp đồng
               </button>
             )}
-            <button type="button" className="contract-modal-close" onClick={onClose} aria-label="Đóng">
-              &times;
+            <button type="button" className="contract-modal-close deposit-close" onClick={onClose} aria-label="Đóng">
+              Đóng
             </button>
           </div>
         </div>
@@ -117,14 +147,30 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
               alignItems: 'center',
               justifyContent: 'space-between',
               padding: '12px 16px',
-              background: '#f9fafb',
+              background: 'var(--color-paper-2, #f9fafb)',
               borderRadius: '6px',
-              border: '1px solid #e5e7eb',
+              border: '1px solid var(--color-rule, #e5e7eb)',
             }}
           >
             <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>Trạng thái hiện tại:</span>
             {renderStatusBadge(contract.status)}
           </div>
+
+          {isOverdue && (
+            <div
+              className="drawer-section"
+              style={{
+                background: 'var(--color-error-wash, #fef2f2)',
+                border: '1px solid var(--color-error-ring, #fecaca)',
+                borderRadius: '6px',
+                padding: '10px 14px',
+                fontSize: '13px',
+                color: 'var(--color-error, #b91c1c)',
+              }}
+            >
+              Hợp đồng đã quá ngày kết thúc (<strong>{formatDateDisplay(contract.endDate)}</strong>). Vui lòng gia hạn hoặc thực hiện thanh lý.
+            </div>
+          )}
 
           {/* Banner chuyển từ HĐ cọc */}
           {contract.convertedFromDepositNumber && (
@@ -138,11 +184,10 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
               }}
             >
               <h3 style={{ color: '#1d4ed8', margin: '0 0 6px', fontSize: '13px', fontWeight: 600 }}>
-                Nguồn gốc hợp đồng: Chuyển đổi từ đặt cọc
+                Chuyển đổi từ hợp đồng đặt cọc
               </h3>
               <div style={{ fontSize: '13px', color: '#1e40af' }}>
-                Hợp đồng được chuyển đổi từ thỏa thuận đặt cọc giữ chỗ:{' '}
-                <strong>{contract.convertedFromDepositNumber}</strong>
+                Mã hợp đồng đặt cọc gốc: <strong>{contract.convertedFromDepositNumber}</strong>
               </div>
             </div>
           )}
@@ -152,14 +197,14 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
             <h3>Điều khoản hợp đồng</h3>
             <div className="info-grid">
               <span className="info-label">Ngày bắt đầu:</span>
-              <span className="info-value">{contract.startDate}</span>
+              <span className="info-value">{formatDateDisplay(contract.startDate)}</span>
 
               <span className="info-label">Ngày kết thúc:</span>
-              <span className="info-value">{contract.endDate}</span>
+              <span className="info-value">{formatDateDisplay(contract.endDate)}</span>
 
               <span className="info-label">Tiền cọc cam kết:</span>
               <span className="info-value" style={{ fontWeight: 600, color: 'var(--color-accent-primary, #b91c1c)' }}>
-                {Number(contract.depositRequired ?? 0).toLocaleString('vi-VN')} đ
+                {formatVnd(Number(contract.depositRequired ?? 0))}
               </span>
 
               <span className="info-label">Chu kỳ thanh toán:</span>
@@ -167,8 +212,50 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
 
               <span className="info-label">Ngày chốt hóa đơn:</span>
               <span className="info-value">Ngày {contract.billingAnchor} hàng tháng</span>
+
+              {contract.contactInfo && (
+                <>
+                  <span className="info-label">Thông tin liên hệ:</span>
+                  <span className="info-value">{contract.contactInfo}</span>
+                </>
+              )}
+
+              {contract.note && (
+                <>
+                  <span className="info-label">Ghi chú:</span>
+                  <span className="info-value" style={{ whiteSpace: 'pre-wrap' }}>{contract.note}</span>
+                </>
+              )}
             </div>
           </div>
+
+          {/* Tình trạng thu tiền cọc */}
+          {balance && (contract.depositRequired ?? 0) > 0 && (
+            <div className="drawer-section">
+              <h3>Tình trạng tiền cọc</h3>
+              <div className="info-grid">
+                <span className="info-label">Đã thu vào sổ:</span>
+                <span className="info-value" style={{ fontWeight: 600, color: '#047857' }}>
+                  {formatVnd(balance.received)}
+                </span>
+
+                {balance.refunded > 0 && (
+                  <>
+                    <span className="info-label">Đã hoàn trả:</span>
+                    <span className="info-value">{formatVnd(balance.refunded)}</span>
+                  </>
+                )}
+
+                <span className="info-label">Còn thiếu:</span>
+                <span
+                  className="info-value"
+                  style={{ fontWeight: 600, color: remainingDeposit > 0 ? '#b45309' : '#047857' }}
+                >
+                  {remainingDeposit > 0 ? formatVnd(remainingDeposit) : 'Đã thu đủ'}
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Khách thuê */}
           <div className="drawer-section">
@@ -197,12 +284,12 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
             <div style={{ marginBottom: '12px', fontSize: '13px' }}>
               <span style={{ color: 'var(--color-muted)' }}>Phòng hiện tại: </span>
               <strong style={{ color: 'var(--color-accent-primary, #b91c1c)', fontSize: '14px' }}>
-                {contract.currentRoomCode || 'Chưa xếp phòng'}
-                {contract.currentRoomName ? ` - ${contract.currentRoomName}` : ''}
+                {contract.currentRoomCode || contract.roomCode || 'Chưa xếp phòng'}
+                {(contract.currentRoomName || contract.roomName) ? ` - ${contract.currentRoomName || contract.roomName}` : ''}
               </strong>
               {contract.currentRent && contract.currentRent > 0 && (
                 <span style={{ marginLeft: '8px', color: '#047857', fontWeight: 600 }}>
-                  ({Number(contract.currentRent).toLocaleString('vi-VN')} đ/tháng)
+                  ({formatVnd(Number(contract.currentRent))}/tháng)
                 </span>
               )}
             </div>
@@ -238,19 +325,21 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
                               background: isCurrent ? '#f0fdf4' : 'transparent',
                             }}
                           >
-                            <td style={{ padding: '6px 8px', fontWeight: 600 }}>{t.roomCode}</td>
+                            <td style={{ padding: '6px 8px', fontWeight: 600, whiteSpace: 'nowrap' }}>{t.roomCode}</td>
                             <td style={{ padding: '6px 8px' }}>
                               {t.roomName}
                               {t.buildingName ? ` (${t.buildingName})` : ''}
                             </td>
-                            <td style={{ padding: '6px 8px', fontWeight: 500, color: '#047857' }}>
-                              {Number(t.rent).toLocaleString('vi-VN')} đ
+                            <td style={{ padding: '6px 8px', fontWeight: 500, color: '#047857', whiteSpace: 'nowrap' }}>
+                              {formatVnd(Number(t.rent))}
                             </td>
-                            <td style={{ padding: '6px 8px' }}>{t.fromDate}</td>
-                            <td style={{ padding: '6px 8px' }}>{t.toDate || 'Hiện tại'}</td>
-                            <td style={{ padding: '6px 8px' }}>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{formatDateDisplay(t.fromDate)}</td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
+                              {t.toDate ? formatDateDisplay(t.toDate) : 'Hiện tại'}
+                            </td>
+                            <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
                               {isCurrent ? (
-                                <span style={{ color: '#059669', fontWeight: 600 }}>● Đang ở</span>
+                                <span style={{ color: '#059669', fontWeight: 600 }}>Đang ở</span>
                               ) : (
                                 <span style={{ color: '#64748b' }}>Đã chuyển/kết thúc</span>
                               )}
@@ -277,7 +366,7 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
                                   )}
                                   {t.handoverNote && (
                                     <span>
-                                      <strong style={{ color: '#4338ca' }}>Ghi chú:</strong> {t.handoverNote}
+                                      <strong style={{ color: '#334155' }}>Ghi chú:</strong> {t.handoverNote}
                                     </span>
                                   )}
                                 </div>
@@ -295,7 +384,7 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
             )}
           </div>
 
-          {/* Phụ lục gia hạn hợp đồng (UC29) */}
+          {/* Phụ lục gia hạn hợp đồng */}
           <div className="drawer-section">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
               <h3 style={{ margin: 0 }}>Lịch sử phụ lục gia hạn</h3>
@@ -321,7 +410,8 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                       <span style={{ fontWeight: 600, color: '#1e293b' }}>
-                        {am.oldEndDate} <span style={{ color: '#059669' }}>➔</span> <strong style={{ color: '#047857' }}>{am.newEndDate}</strong>
+                        {formatDateDisplay(am.oldEndDate)} <span style={{ color: '#059669' }}>→</span>{' '}
+                        <strong style={{ color: '#047857' }}>{formatDateDisplay(am.newEndDate)}</strong>
                       </span>
                       <span style={{ fontSize: '11px', color: '#64748b' }}>
                         {am.recordedAt ? new Date(am.recordedAt).toLocaleString('vi-VN') : ''}
@@ -349,7 +439,7 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
           {/* Bên cho thuê */}
           {contract.partySnapshot?.hostName && (
             <div className="drawer-section">
-              <h3>Bên cho thuê (Host)</h3>
+              <h3>Bên cho thuê</h3>
               <div className="info-grid">
                 <span className="info-label">Đại diện:</span>
                 <span className="info-value">{contract.partySnapshot.hostName}</span>
@@ -360,33 +450,33 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
             </div>
           )}
 
-          {/* Thông tin thanh lý & Quyết toán tài chính (UC31) */}
+          {/* Thông tin thanh lý & Quyết toán tài chính */}
           {contract.status === 'TERMINATED' && (
             <div className="drawer-section" style={{ border: '1px solid #fecaca', background: '#fef2f2', borderRadius: '8px', padding: '14px' }}>
-              <h3 style={{ color: '#991b1b', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>📋</span> Biên bản thanh lý & Quyết toán tài chính
+              <h3 style={{ color: '#991b1b', margin: '0 0 10px 0' }}>
+                Biên bản thanh lý &amp; Quyết toán tài chính
               </h3>
               {loadingTermination ? (
                 <p style={{ margin: 0, fontSize: '13px', color: '#7f1d1d' }}>Đang tải thông tin biên bản thanh lý...</p>
               ) : terminationRecord ? (
                 <div className="info-grid">
                   <span className="info-label" style={{ color: '#991b1b' }}>Ngày kết thúc:</span>
-                  <span className="info-value" style={{ fontWeight: 600 }}>{terminationRecord.endedAt}</span>
+                  <span className="info-value" style={{ fontWeight: 600 }}>{formatDateDisplay(terminationRecord.endedAt)}</span>
 
                   <span className="info-label" style={{ color: '#991b1b' }}>Lý do thanh lý:</span>
                   <span className="info-value">{terminationRecord.reason}</span>
 
                   <span className="info-label" style={{ color: '#991b1b' }}>Tiền cọc giữ:</span>
-                  <span className="info-value">{new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(terminationRecord.depositHeld)}</span>
+                  <span className="info-value">{formatVnd(terminationRecord.depositHeld)}</span>
 
                   <span className="info-label" style={{ color: '#991b1b' }}>Nợ tồn đọng:</span>
                   <span className="info-value" style={{ color: '#b45309' }}>
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(terminationRecord.debtRemaining)}
+                    {formatVnd(terminationRecord.debtRemaining)}
                   </span>
 
                   <span className="info-label" style={{ color: '#991b1b' }}>Khấu trừ bồi thường:</span>
                   <span className="info-value" style={{ color: '#b45309' }}>
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(terminationRecord.deductionAmount)}
+                    {formatVnd(terminationRecord.deductionAmount)}
                     {terminationRecord.deductionReason ? ` (${terminationRecord.deductionReason})` : ''}
                   </span>
 
@@ -394,11 +484,8 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
                     {terminationRecord.refundDue > 0 ? 'Hoàn lại khách:' : terminationRecord.refundDue < 0 ? 'Khách nộp bù:' : 'Tất toán:'}
                   </span>
                   <span className="info-value" style={{ fontWeight: 700, color: terminationRecord.refundDue > 0 ? '#15803d' : terminationRecord.refundDue < 0 ? '#b91c1c' : '#374151' }}>
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(terminationRecord.refundDue)}
+                    {formatVnd(Math.abs(terminationRecord.refundDue))}
                   </span>
-
-                  <span className="info-label" style={{ color: '#991b1b' }}>Trạng thái quyết toán:</span>
-                  <span className="info-value">{terminationRecord.status}</span>
 
                   <span className="info-label" style={{ color: '#991b1b' }}>Người lập:</span>
                   <span className="info-value">{terminationRecord.createdByName || 'Hệ thống'}</span>
@@ -431,8 +518,8 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
           </div>
         </div>
 
-        {/* Drawer footer actions */}
-        <div className="contract-drawer-footer">
+        {/* Single-row Drawer footer */}
+        <div className="contract-drawer-footer" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
           <button
             type="button"
             className="contract-action-btn btn-secondary"
@@ -441,166 +528,113 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
             Đóng
           </button>
 
-          {onExport && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              style={{
-                color: '#0284c7',
-                borderColor: '#bae6fd',
-                background: '#f0f9ff',
-                fontWeight: 600,
-              }}
-              onClick={() => onExport(contract)}
-            >
-              📥 Xuất hợp đồng
-            </button>
-          )}
-
-          {contract.status === 'ACTIVE' && onHandover && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              style={{
-                color: '#0d9488',
-                borderColor: '#99f6e4',
-                background: '#f0fdfa',
-                fontWeight: 600,
-              }}
-              onClick={() => {
-                onClose();
-                onHandover(contract);
-              }}
-              title="Ghi nhận hoặc xem biên bản bàn giao nhận phòng"
-            >
-              Bàn giao nhận phòng
-            </button>
-          )}
-
-          {contract.status === 'ACTIVE' && onMoveOutHandover && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              style={{
-                color: '#d97706',
-                borderColor: '#fde68a',
-                background: '#fffbeb',
-                fontWeight: 600,
-              }}
-              onClick={() => {
-                onClose();
-                onMoveOutHandover(contract);
-              }}
-              title="Ghi nhận đối soát bàn giao trả phòng"
-            >
-              Bàn giao trả phòng
-            </button>
-          )}
-
-          {contract.status === 'ACTIVE' && onTransfer && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              style={{
-                color: '#4f46e5',
-                borderColor: '#c7d2fe',
-                background: '#eef2ff',
-                fontWeight: 600,
-              }}
-              onClick={() => {
-                onClose();
-                onTransfer(contract);
-              }}
-            >
-              Chuyển phòng
-            </button>
-          )}
-
-          {contract.status === 'ACTIVE' && onExtend && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              style={{
-                color: '#16a34a',
-                borderColor: '#bbf7d0',
-                background: '#f0fdf4',
-                fontWeight: 600,
-              }}
-              onClick={() => {
-                onClose();
-                onExtend(contract);
-              }}
-            >
-              + Gia hạn hợp đồng
-            </button>
-          )}
-
-          {contract.status === 'ACTIVE' && contract.depositRequired > 0 && onRecordDepositCash && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              onClick={() => {
-                onClose();
-                onRecordDepositCash(contract, 'RENTAL_RECEIPT');
-              }}
-            >
-              Thu tiền cọc
-            </button>
-          )}
-
-          {contract.status === 'TERMINATED' &&
-            terminationRecord &&
-            terminationRecord.refundDue > 0 &&
-            terminationRecord.status !== 'SETTLED' &&
-            onRecordDepositCash && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {contract.status === 'TERMINATED' && terminationRecord && terminationRecord.refundDue > 0 && onRecordDepositCash && (
               <button
                 type="button"
                 className="contract-action-btn"
-                onClick={() => {
-                  onClose();
-                  onRecordDepositCash(
-                    contract,
-                    'SETTLEMENT_REFUND',
-                    terminationRecord.id,
-                    terminationRecord.refundDue,
-                  );
-                }}
+                onClick={() => onRecordDepositCash(contract, 'SETTLEMENT_REFUND', terminationRecord.id, terminationRecord.refundDue)}
               >
                 Hoàn tiền cọc
               </button>
             )}
 
-          {contract.status === 'ACTIVE' && onTerminate && (
-            <button
-              type="button"
-              className="contract-action-btn"
-              style={{
-                color: '#dc2626',
-                borderColor: '#fecaca',
-                background: '#fef2f2',
-                fontWeight: 600,
-              }}
-              onClick={() => {
-                onClose();
-                onTerminate(contract);
-              }}
-            >
-              Thanh lý hợp đồng
-            </button>
-          )}
+            {hasMoreActions && (
+              <>
+                <button
+                  type="button"
+                  className="contract-action-btn"
+                  popoverTarget={moreMenuId}
+                  onClick={openMoreMenu}
+                >
+                  Thao tác khác
+                </button>
+                <div
+                  id={moreMenuId}
+                  ref={moreMenuRef}
+                  popover="auto"
+                  className="dg-menu"
+                  onClick={() => moreMenuRef.current?.hidePopover?.()}
+                >
+                  <strong>Thao tác hợp đồng</strong>
+                  {onHandover && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onHandover(contract);
+                      }}
+                    >
+                      Bàn giao nhận phòng
+                    </button>
+                  )}
+                  {onMoveOutHandover && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onMoveOutHandover(contract);
+                      }}
+                    >
+                      Bàn giao trả phòng
+                    </button>
+                  )}
+                  {onRecordDepositCash && contract.depositRequired > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onRecordDepositCash(contract, 'RENTAL_RECEIPT')}
+                    >
+                      Thu tiền cọc
+                    </button>
+                  )}
+                  {onTransfer && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onTransfer(contract);
+                      }}
+                    >
+                      Chuyển phòng
+                    </button>
+                  )}
+                  {onExtend && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onExtend(contract);
+                      }}
+                    >
+                      Gia hạn hợp đồng
+                    </button>
+                  )}
+                  {onTerminate && (
+                    <button
+                      type="button"
+                      className="dg-late"
+                      onClick={() => {
+                        onClose();
+                        onTerminate(contract);
+                      }}
+                    >
+                      Thanh lý hợp đồng
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
 
-          {canEdit && (
-            <button
-              type="button"
-              className="contract-action-btn btn-primary"
-              onClick={() => {
-                onClose();
-                onEdit(contract);
-              }}
-            >
-              Chỉnh sửa hợp đồng
-            </button>
-          )}
+            {canEdit && (
+              <button
+                type="button"
+                className="contract-action-btn btn-primary"
+                onClick={() => onEdit(contract)}
+              >
+                Chỉnh sửa hợp đồng
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

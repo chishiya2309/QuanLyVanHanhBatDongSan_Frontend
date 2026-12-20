@@ -881,7 +881,7 @@ export const MoveOutHandoverModal: React.FC<MoveOutHandoverModalProps> = ({
               onClick={() => setExportModalOpen(true)}
               title="Xuất biên bản bàn giao trả phòng"
             >
-              📥 Xuất biên bản
+              Xuất biên bản
             </button>
           )}
 

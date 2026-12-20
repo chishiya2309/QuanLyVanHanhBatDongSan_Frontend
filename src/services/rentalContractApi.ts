@@ -15,6 +15,7 @@ import type {
   AvailableCustomerForRental,
   ExpiringRentalContract,
   PageResponse,
+  RentalOverview,
 } from '../types/rentalContract';
 import type {
   HandoverType,
@@ -205,6 +206,13 @@ export const rentalContractApi = {
 
     const qs = query.toString();
     return request<PageResponse<RentalContract>>(`/rental-contracts${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  },
+
+  getRentalOverview: (query = ''): Promise<RentalOverview> => {
+    const qs = query ? `overview=true&${query}` : 'overview=true';
+    return request<RentalOverview>(`/rental-contracts?${qs}`, {
       method: 'GET',
     });
   },
