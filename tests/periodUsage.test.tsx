@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import * as usage from '../src/services/usageApi';
+import { periodUsageMessages as messages } from '../src/types/periodUsage';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { PeriodUsagePage, UsageForbidden } from '../src/components/usage/PeriodUsagePage';
@@ -143,6 +145,59 @@ function setupHarness(initialRoute: PeriodUsageRoute, fetchOverride?: typeof win
 }
 
 describe('UC38 Frontend Component Integration', () => {
+  const selected = { buildingId: mockBuildingId, roomId: mockRoomId, periodId: mockPeriodId, invalid: false };
+  const recordedAt = '2026-05-15T10:00:00Z';
+
+  it.each(['fee', 'discount'] as const)('validates and submits a %s using the current version', async tab => {
+    const fee = tab === 'fee';
+    const save = vi.spyOn(usage, fee ? 'addFeeAdjustment' : 'addDiscountAdjustment')
+      .mockRejectedValueOnce(new usage.UsageApiError(409, 'Trùng khoản điều chỉnh'))
+      .mockResolvedValue({ id: 'a', periodId: mockPeriodId, type: fee ? 'FEE' : 'DISCOUNT',
+        description: 'Vệ sinh', amount: 50000, recordedAt });
+    setupHarness({ ...selected, tab });
+    const submit = await screen.findByRole('button', { name: fee ? 'Lưu phí phát sinh' : 'Lưu khoản giảm trừ' });
+    const description = screen.getByLabelText('Nội dung / Diễn giải');
+    const amount = screen.getByPlaceholderText('Ví dụ: 100000');
+    fireEvent.change(description, { target: { value: '  ' } });
+    fireEvent.click(submit);
+    expect(screen.getByText(messages.emptyDescription)).toBeTruthy();
+    expect(screen.getByText(messages.invalidAmount)).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Hủy nhập'));
+    expect((description as HTMLInputElement).value).toBe('');
+    fireEvent.change(description, { target: { value: ' Vệ sinh ' } });
+    fireEvent.change(amount, { target: { value: '50000' } });
+    fireEvent.click(submit);
+    await screen.findByText('Trùng khoản điều chỉnh');
+    expect(save).toHaveBeenCalledExactlyOnceWith({ periodId: mockPeriodId, description: 'Vệ sinh',
+      amount: 50000, concurrencyVersion: sampleContext.concurrencyVersion });
+    fireEvent.click(submit);
+    await screen.findByText(fee ? messages.saveSuccessFee : messages.saveSuccessDiscount);
+  });
+
+  it('rejects missing or fractional fees, preserves zero and reports a conflict', async () => {
+    const svc = sampleContext.customServices[0];
+    const save = vi.spyOn(usage, 'recordCustomFee')
+      .mockRejectedValueOnce(new usage.UsageApiError(409, 'Phí đã tồn tại'))
+      .mockResolvedValue({ id: 'b', periodId: mockPeriodId, roomServiceId: svc.roomServiceId,
+        serviceName: svc.serviceName, manualAmount: 0, quantity: null, recordedAt });
+    setupHarness({ ...selected, tab: 'custom' });
+    const button = await screen.findByRole('button', { name: 'Lưu phí' });
+    const amount = screen.getByPlaceholderText('Nhập số tiền VND...');
+    for (const value of ['', '0.5', '9007199254740992']) {
+      fireEvent.change(amount, { target: { value } });
+      fireEvent.click(button);
+      expect(screen.getByText(messages.invalidAmount)).toBeTruthy();
+    }
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(amount, { target: { value: '0' } });
+    fireEvent.click(button);
+    await screen.findByText('Phí đã tồn tại');
+    expect(save).toHaveBeenCalledExactlyOnceWith({ periodId: mockPeriodId, roomServiceId: svc.roomServiceId,
+      concurrencyVersion: sampleContext.concurrencyVersion, amount: 0 });
+    fireEvent.click(button);
+    await screen.findByText(messages.saveSuccessCustom);
+  });
   it('renders UsageForbidden correctly when unauthorized', async () => {
     const backMock = vi.fn();
     render(<UsageForbidden onBack={backMock} />);

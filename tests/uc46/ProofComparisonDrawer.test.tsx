@@ -105,6 +105,9 @@ describe('ProofComparisonDrawer', () => {
     );
 
     await screen.findByText('Đối chiếu biên lai · Phòng P101');
+    // Even an exact OCR match needs the host's explicit confirmation.
+    expect(mockApprove).not.toHaveBeenCalled();
+    expect(onApproved).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Phóng to ảnh' }));
     expect(screen.getByRole('dialog', { name: 'Xem phóng to ảnh biên lai chuyển khoản' })).toBeTruthy();
     await user.click(screen.getAllByRole('button', { name: 'Đóng' })[0]);
