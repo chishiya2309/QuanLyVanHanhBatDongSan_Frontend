@@ -1,5 +1,5 @@
 export type CustomerAccountStatus = 'ACTIVE' | 'LOCKED';
-export type CustomerAccountAction = 'provision' | 'lock' | 'unlock' | null;
+export type CustomerAccountAction = 'provision' | 'lock' | 'unlock' | 'resetPassword' | null;
 
 export interface CustomerAccountResponse {
   customerId: string;
@@ -14,6 +14,11 @@ export interface CustomerAccountResponse {
 
 export interface ProvisionCustomerAccountFields {
   email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface ResetCustomerAccountPasswordFields {
   password: string;
   confirmPassword: string;
 }
@@ -48,10 +53,12 @@ export const customerAccountMessages = {
   provisionSuccess: 'Cấp tài khoản cho khách thuê thành công',
   lockSuccess: 'Khóa tài khoản khách thuê thành công',
   unlockSuccess: 'Mở khóa tài khoản khách thuê thành công',
+  resetPasswordSuccess: 'Đặt lại mật khẩu tài khoản khách thuê thành công',
   detailFailure: 'Không thể tải thông tin tài khoản. Vui lòng thử lại sau',
   provisionFailure: 'Cấp tài khoản không thành công. Vui lòng thử lại sau',
   lockFailure: 'Khóa tài khoản không thành công. Vui lòng thử lại sau',
   unlockFailure: 'Mở khóa tài khoản không thành công. Vui lòng thử lại sau',
+  resetPasswordFailure: 'Đặt lại mật khẩu không thành công. Vui lòng thử lại sau',
   csrfInvalid: 'Phiên làm việc của trang đã hết hạn. Vui lòng thử lại',
   uncertain: 'Chưa xác định được kết quả thao tác. Vui lòng tải lại trạng thái tài khoản để kiểm tra',
   invalidRoute: 'Thao tác tài khoản không hợp lệ. Vui lòng chọn lại thao tác.',

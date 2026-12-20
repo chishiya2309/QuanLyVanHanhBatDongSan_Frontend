@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isLosslessNumber, parse } from 'lossless-json';
-import { CustomerAccountApiError, getCustomerAccount, lockCustomerAccount, provisionCustomerAccount, unlockCustomerAccount } from '../src/services/customerAccountApi';
-import { accountVersion, decodeCustomerAccount, encodeProvisionCustomerAccount } from '../src/services/customerAccountCodec';
+import { CustomerAccountApiError, getCustomerAccount, lockCustomerAccount, provisionCustomerAccount, resetCustomerAccountPassword, unlockCustomerAccount } from '../src/services/customerAccountApi';
+import { accountVersion, decodeCustomerAccount, encodeProvisionCustomerAccount, encodeResetCustomerAccountPassword } from '../src/services/customerAccountCodec';
 import { customerAccountMessages as m } from '../src/types/customerAccount';
 import { validateCustomerAccount } from '../src/utils/customerAccountValidation';
 import { parseCustomerRoute, customerUrl } from '../src/utils/customerNavigation';
@@ -55,6 +55,7 @@ describe('UC08 contract and lossless codec', () => {
   });
   it('rejects unknown provision fields instead of leaking account roles or ownership', () => {
     expect(() => encodeProvisionCustomerAccount({ ...fields, customerVersion: '0', ...{ hostId: id } })).toThrow();
+    expect(() => encodeResetCustomerAccountPassword({ password: 'Password123', confirmPassword: 'Password123', ...{ email: 'a@test.com' } })).toThrow();
   });
   it('uses the existing GET endpoint and no-store credentials', async () => {
     expect((await getCustomerAccount(id)).hasAccount).toBe(false);
@@ -110,11 +111,25 @@ describe('UC08 contract and lossless codec', () => {
     await expect(lockCustomerAccount(id)).rejects.toMatchObject({ message: m.csrfInvalid });
     expect(cachedCsrfToken()).toBeNull();
   });
-  it.each(['provision', 'lock', 'unlock'] as const)('uses the correct failure message for %s', async (action) => {
+  it('sends PATCH /reset-password with CSRF and preserves ACTIVE or LOCKED status', async () => {
+    next = () => response(200, m.resetPasswordSuccess, { ...active, status: 'LOCKED' });
+    const result = await resetCustomerAccountPassword(id, { password: 'NewPassword123', confirmPassword: 'NewPassword123' });
+    expect(result.status).toBe('LOCKED');
+    const patchCall = calls.find((call) => call.url.endsWith('/reset-password'))!;
+    expect(patchCall.init.method).toBe('PATCH');
+    expect(JSON.parse(String(patchCall.init.body))).toEqual({ password: 'NewPassword123', confirmPassword: 'NewPassword123' });
+    expect(new Headers(patchCall.init.headers).get('X-CSRF-TOKEN')).toBe('token');
+  });
+  it.each(['provision', 'lock', 'unlock', 'resetPassword'] as const)('uses the correct failure message for %s', async (action) => {
     next = () => response(500, 'Server failure', null);
     const promise = action === 'provision' ? provisionCustomerAccount(id, { ...fields, customerVersion: '0' })
-      : action === 'lock' ? lockCustomerAccount(id) : unlockCustomerAccount(id);
-    await expect(promise).rejects.toMatchObject({ message: action === 'provision' ? m.provisionFailure : action === 'lock' ? m.lockFailure : m.unlockFailure });
+      : action === 'resetPassword' ? resetCustomerAccountPassword(id, { password: 'NewPassword123', confirmPassword: 'NewPassword123' })
+        : action === 'lock' ? lockCustomerAccount(id) : unlockCustomerAccount(id);
+    await expect(promise).rejects.toMatchObject({
+      message: action === 'provision' ? m.provisionFailure
+        : action === 'resetPassword' ? m.resetPasswordFailure
+          : action === 'lock' ? m.lockFailure : m.unlockFailure,
+    });
   });
   it('treats lost or malformed write responses as uncertain and never retries', async () => {
     next = () => { throw new TypeError('Network failed'); };
@@ -150,7 +165,7 @@ describe('UC08 Unicode validation and safe routes', () => {
   ])('checks code points and UTF-8 bytes independently', (password, error) => {
     expect(validateCustomerAccount({ email: 'a@test.com', password, confirmPassword: password }).password).toBe(error);
   });
-  it.each(['provision', 'lock', 'unlock'] as const)('preserves context for %s without side effects', (accountAction) => {
+  it.each(['provision', 'lock', 'unlock', 'resetPassword'] as const)('preserves context for %s without side effects', (accountAction) => {
     const url = customerUrl({ q: 'Nguyễn', page: 2, size: 50 }, { customerId: id, accountAction });
     const parsed = new URL(url, location.origin);
     expect(parseCustomerRoute(parsed.pathname, parsed.search)).toMatchObject({ accountAction, q: 'Nguyễn', page: 2, size: 50, invalid: false });

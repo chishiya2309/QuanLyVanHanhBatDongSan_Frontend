@@ -2,8 +2,8 @@ import { AuthApiError } from './authErrors';
 import { clearCsrfCache, getCsrfToken } from './csrfClient';
 import { authenticatedFetch, sessionGuard, SessionRefreshError } from './sessionClient';
 import { isRecord, parseCustomerJson, safeInteger } from './customerCodec';
-import { CustomerAccountIntegrityError, decodeCustomerAccount, encodeProvisionCustomerAccount } from './customerAccountCodec';
-import { customerAccountMessages as m, type CustomerAccountFieldErrors, type CustomerAccountResponse, type ProvisionCustomerAccountInput } from '../types/customerAccount';
+import { CustomerAccountIntegrityError, decodeCustomerAccount, encodeProvisionCustomerAccount, encodeResetCustomerAccountPassword } from './customerAccountCodec';
+import { customerAccountMessages as m, type CustomerAccountFieldErrors, type CustomerAccountResponse, type ProvisionCustomerAccountInput, type ResetCustomerAccountPasswordFields } from '../types/customerAccount';
 import { isUuid } from '../utils/customerNavigation';
 
 export class CustomerAccountApiError extends Error {
@@ -93,7 +93,9 @@ async function request(customerId: string, method: 'GET' | 'POST' | 'PATCH', suf
     const expected = method === 'POST' ? 201 : 200;
     if (response.status !== expected || !isRecord(value) || safeInteger(value.status) !== expected || typeof value.message !== 'string') throw new Error('Invalid account envelope');
     const result = decodeCustomerAccount(value.data, customerId);
-    if (write && (!result.hasAccount || result.status !== (suffix === '/lock' ? 'LOCKED' : 'ACTIVE'))) throw new Error('Invalid mutation result');
+    if (write && (!result.hasAccount || (suffix !== '/reset-password' && result.status !== (suffix === '/lock' ? 'LOCKED' : 'ACTIVE')))) {
+      throw new Error('Invalid mutation result');
+    }
     return result;
   } catch (error) {
     throw new CustomerAccountApiError(response.status, write ? m.uncertain : error instanceof CustomerAccountIntegrityError ? m.wrongRole : fallback,
@@ -109,3 +111,5 @@ export const lockCustomerAccount = (id: string, signal?: AbortSignal, current?: 
   request(id, 'PATCH', '/lock', m.lockFailure, signal, current);
 export const unlockCustomerAccount = (id: string, signal?: AbortSignal, current?: () => boolean) =>
   request(id, 'PATCH', '/unlock', m.unlockFailure, signal, current);
+export const resetCustomerAccountPassword = (id: string, input: ResetCustomerAccountPasswordFields, signal?: AbortSignal, current?: () => boolean) =>
+  request(id, 'PATCH', '/reset-password', m.resetPasswordFailure, signal, current, encodeResetCustomerAccountPassword(input));

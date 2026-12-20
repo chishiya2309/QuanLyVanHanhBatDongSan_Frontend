@@ -46,7 +46,8 @@ export function parseCustomerRoute(pathname: string, search: string): CustomerRo
 
   const rawAccountAction = params.get('accountAction');
   const accountAction: CustomerAccountAction = hasCustomerId &&
-    (rawAccountAction === 'provision' || rawAccountAction === 'lock' || rawAccountAction === 'unlock') ? rawAccountAction : null;
+    (rawAccountAction === 'provision' || rawAccountAction === 'lock' || rawAccountAction === 'unlock' || rawAccountAction === 'resetPassword')
+    ? rawAccountAction : null;
   const modalCount = [params.has('action'), params.has('vehicleAction'), params.has('accountAction')].filter(Boolean).length;
   const invalid =
     !validCustomerId ||
