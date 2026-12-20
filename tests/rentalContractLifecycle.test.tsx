@@ -199,46 +199,58 @@ it.each([
 ] as const)('TC-UC28-01 [EP] active contract invokes %s with the displayed contract', (name, action) => {
   const handle = vi.fn();
   render(<RentalContractDetailDrawer isOpen contract={contract} onClose={vi.fn()} onEdit={vi.fn()} {...{ [action]: handle }} />);
-  click(name);
+  fireEvent.click(screen.getByRole('button', { name, hidden: true }));
   expect(handle).toHaveBeenCalledWith(contract);
 });
 
 function openPage(route: RentalContractRoute = {}) {
   const onNavigate = vi.fn();
-  const page = { totalPages: 2, totalElements: 16, number: 0, size: 15, first: true, last: false };
-  vi.spyOn(api, 'countExpiringRentalContracts').mockResolvedValue(1);
-  vi.spyOn(api, 'searchRentalContracts').mockResolvedValue({ ...page, content: [contract] });
-  vi.spyOn(api, 'getExpiringRentalContracts').mockResolvedValue({
-    ...page, content: [{ ...contract, contractNumber: 'HD-02', daysRemaining: 7 }],
+  vi.spyOn(api, 'getRentalOverview').mockResolvedValue({
+    content: [contract],
+    totalPages: 2,
+    totalElements: 16,
+    page: 0,
+    size: 15,
+    today: '2026-12-20',
+    summary: {
+      total: 16,
+      active: 15,
+      draft: 0,
+      terminated: 1,
+      expiring: 2,
+      overdue: 1,
+      outstanding: 3,
+      monthly_rent: 60000000,
+      missing: 9000000,
+    },
+    buildings: [{ id: 'b-1', name: 'Tòa A' }],
+    balances: { [contract.id]: { received: 0, refunded: 0 } },
   });
   render(<RentalContractsPage route={route} onNavigate={onNavigate} onSessionExpired={vi.fn()} />);
   return onNavigate;
 }
 
-it('TC-UC28-02 [EP] filters by dates, navigates to detail and switches to expiring leases', async () => {
+it('TC-UC28-02 [EP] filters by dates, navigates to detail and focuses expiring leases via KPI card', async () => {
   const navigate = openPage();
   await screen.findByText('HD-01');
   fireEvent.click(screen.getByText('HD-01'));
   expect(navigate).toHaveBeenCalledWith(expect.stringContaining('detail=lease'));
-  click(/Lọc theo ngày/);
-  change(date(), '2024-01-01');
-  await waitFor(() => expect(api.searchRentalContracts).toHaveBeenCalledWith(expect.objectContaining({ startDateFrom: '2024-01-01' })));
-  click(/Xóa lọc ngày/);
-  click(/Hợp đồng sắp hết hạn/);
-  await screen.findByText('HD-02');
-  expect(api.getExpiringRentalContracts).toHaveBeenCalledWith(30, 0, 15);
-  change(screen.getByRole('combobox'), '7');
-  await waitFor(() => expect(api.getExpiringRentalContracts).toHaveBeenCalledWith(7, 0, 15));
+  click(/^Bộ lọc/);
+  change(screen.getByLabelText('Từ ngày'), '01/01/2024');
+  expect(navigate).toHaveBeenCalledWith(expect.stringContaining('from=2024-01-01'));
+  click(/Sắp hết hạn/);
+  expect(navigate).toHaveBeenLastCalledWith(expect.stringContaining('focus=expiring'));
 });
 
 it('TC-UC28-03 [EP] routes a trimmed keyword and a create request separately', async () => {
   const navigate = openPage();
   await screen.findByText('HD-01');
-  change(screen.getByPlaceholderText(/Tìm theo mã/), ' Minh ');
-  click(/Tìm kiếm/);
-  expect(navigate).toHaveBeenCalledWith(expect.stringContaining('Minh'));
+  const searchInput = screen.getByLabelText('Tìm hợp đồng thuê');
+  change(searchInput, ' Minh ');
+  fireEvent.keyDown(searchInput, { key: 'Enter' });
+  expect(navigate).toHaveBeenCalledWith(expect.stringContaining('keyword=Minh'));
   click(/Tạo hợp đồng thuê/);
-  expect(navigate).toHaveBeenLastCalledWith(expect.stringContaining('create'));
+  expect(navigate).toHaveBeenLastCalledWith(expect.stringContaining('create=true'));
 });
 
 it('TC-UC28-04 [BVA] preserves filters across pages and resets page for a new status', async () => {
@@ -246,22 +258,23 @@ it('TC-UC28-04 [BVA] preserves filters across pages and resets page for a new st
   await screen.findByText('HD-01');
   click(/Trang sau/);
   expect(navigate).toHaveBeenLastCalledWith('/rental-contracts?keyword=Minh&page=1');
-  click(/Chỉnh sửa/);
+  fireEvent.click(screen.getByRole('button', { name: /^Chỉnh sửa$/, hidden: true }));
   expect(navigate).toHaveBeenLastCalledWith('/rental-contracts?edit=lease&keyword=Minh');
-  change(screen.getByRole('combobox'), 'ACTIVE');
+  click(/^Đang hiệu lực 15$/);
   expect(navigate).toHaveBeenLastCalledWith('/rental-contracts?keyword=Minh&status=ACTIVE');
 });
 
 it.each([
-  ['Chuyển phòng thuê', 'chuyển phòng'],
-  ['Gia hạn hợp đồng thuê', 'gia hạn'],
-  ['Thanh lý hợp đồng thuê', 'thanh lý'],
-  ['Ghi nhận hoặc xem biên bản bàn giao nhận phòng', 'bàn giao nhận phòng'],
-  ['Ghi nhận đối soát bàn giao trả phòng', 'bàn giao trả phòng'],
-])('TC-UC28-05 [EP] refuses to open %s with stale row data', async (title, action) => {
+  ['Chuyển phòng', 'chuyển phòng'],
+  ['Gia hạn hợp đồng', 'gia hạn'],
+  ['Thanh lý hợp đồng', 'thanh lý'],
+  ['Bàn giao nhận phòng', 'bàn giao nhận phòng'],
+  ['Bàn giao trả phòng', 'bàn giao trả phòng'],
+])('TC-UC28-05 [EP] refuses to open %s with stale row data', async (label, action) => {
   const detail = vi.spyOn(api, 'getRentalContractDetail').mockRejectedValue(new Error('stale'));
   openPage();
-  fireEvent.click(await screen.findByTitle(title));
+  await screen.findByText('HD-01');
+  fireEvent.click(screen.getByRole('button', { name: label, hidden: true }));
   await screen.findByText('Không thể tải thông tin hợp đồng để ' + action);
   expect(detail).toHaveBeenCalledWith(contract.id);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -272,12 +285,13 @@ it('TC-UC30-03 [EP] refreshes the list after transferring from the row action', 
   vi.spyOn(api, 'getTransferAvailableRooms').mockResolvedValue([room]);
   vi.spyOn(api, 'transferRoom').mockResolvedValue({ ...contract, currentRoomCode: room.code });
   openPage();
-  fireEvent.click(await screen.findByTitle('Chuyển phòng thuê'));
+  await screen.findByText('HD-01');
+  fireEvent.click(screen.getByRole('button', { name: 'Chuyển phòng', hidden: true }));
   const option = await screen.findByRole('option', { name: /102/ });
   change(option.closest('select')!, room.id);
   fireEvent.submit(option.closest('form')!);
   await screen.findByText(/Phòng mới: 102/);
-  expect(api.searchRentalContracts).toHaveBeenCalledTimes(2);
+  expect(api.getRentalOverview).toHaveBeenCalledTimes(2);
 });
 
 it('TC-UC31-04 [EP] opens a termination deep link only after fetching its lease', async () => {
@@ -289,5 +303,5 @@ it('TC-UC31-04 [EP] opens a termination deep link only after fetching its lease'
   change(reason, 'Moving');
   fireEvent.submit(reason.closest('form')!);
   await waitFor(() => expect(terminate).toHaveBeenCalledWith('lease', expect.objectContaining({ reason: 'Moving' })));
-  await waitFor(() => expect(api.searchRentalContracts).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(api.getRentalOverview).toHaveBeenCalledTimes(2));
 });

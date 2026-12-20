@@ -30,9 +30,15 @@ it('rejects the existing end date and calculates a three-month extension across 
   expect(extend).toHaveBeenCalledWith(contract.id, { newEndDate: updated.endDate, reason: 'Ký tiếp' });
 });
 
-it('allows a zero deposit after rejecting a missing value and preserves the billing cycle', async () => {
+it('allows a zero deposit, updates note/contactInfo and changes billing cycle when unlocked (UC27_ALT_003 & UC27_ALT_004)', async () => {
   const onSuccess = vi.fn();
-  const updated = { ...contract, depositRequired: 0 };
+  const updated = {
+    ...contract,
+    depositRequired: 0,
+    cycleMonths: 3,
+    contactInfo: 'SĐT khẩn cấp người thân: 0909111222',
+    note: 'Miễn cọc',
+  };
   const save = vi.spyOn(api, 'updateActiveRentalContract').mockResolvedValue(updated);
   render(<UpdateRentalContractModal isOpen contract={contract} onSuccess={onSuccess} onClose={vi.fn()} />);
   const deposit = await screen.findByDisplayValue('4.500.000');
@@ -40,10 +46,45 @@ it('allows a zero deposit after rejecting a missing value and preserves the bill
   fireEvent.submit(deposit.closest('form')!);
   expect(save).not.toHaveBeenCalled();
   fireEvent.change(deposit, { target: { value: '0' } });
-  fireEvent.change(screen.getByPlaceholderText(/Nhập lý do điều chỉnh/), { target: { value: '  Miễn cọc  ' } });
+  fireEvent.change(screen.getByLabelText('Chu kỳ thanh toán'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Thông tin liên hệ bổ sung'), {
+    target: { value: '  SĐT khẩn cấp người thân: 0909111222  ' },
+  });
+  fireEvent.change(screen.getByLabelText('Ghi chú hợp đồng'), { target: { value: '  Miễn cọc  ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
   await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(updated));
   expect(save).toHaveBeenCalledWith(contract.id, {
-    depositRequired: 0, cycleMonths: 1, billingAnchor: 15, note: 'Miễn cọc',
+    depositRequired: 0,
+    cycleMonths: 3,
+    billingAnchor: 15,
+    contactInfo: 'SĐT khẩn cấp người thân: 0909111222',
+    note: 'Miễn cọc',
+  });
+});
+
+it('locks billing cycle and anchor when current/future invoice exists while still allowing note/contact updates (UC27_ALT_005)', async () => {
+  const lockedContract: RentalContract = {
+    ...contract,
+    note: 'Ghi chú cũ',
+    contactInfo: 'Liên hệ cũ',
+    billingCycleLocked: true,
+    billingCycleLockReason: 'Không thể thay đổi chu kỳ thanh toán hoặc ngày chốt hóa đơn vì kỳ hiện tại/kỳ tới đã được lập hóa đơn',
+  };
+  const save = vi.spyOn(api, 'updateActiveRentalContract').mockResolvedValue(lockedContract);
+  const onSuccess = vi.fn();
+  render(<UpdateRentalContractModal isOpen contract={lockedContract} onSuccess={onSuccess} onClose={vi.fn()} />);
+
+  await screen.findByDisplayValue('Ghi chú cũ');
+  expect((screen.getByLabelText('Chu kỳ thanh toán') as HTMLSelectElement).disabled).toBe(true);
+  expect((screen.getByLabelText('Ngày chốt hóa đơn') as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.getByRole('note').textContent).toContain('đã được lập hóa đơn');
+
+  fireEvent.change(screen.getByLabelText('Ghi chú hợp đồng'), { target: { value: 'Bổ sung thẻ từ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(lockedContract));
+  expect(save).toHaveBeenCalledWith(lockedContract.id, {
+    depositRequired: 4500000,
+    contactInfo: 'Liên hệ cũ',
+    note: 'Bổ sung thẻ từ',
   });
 });
