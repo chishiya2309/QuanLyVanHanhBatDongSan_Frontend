@@ -38,7 +38,7 @@ async function requestProfile(init: RequestInit, expectedRole?: 'ADMIN' | 'HOST'
       ...init,
       cache: 'no-store',
       credentials: 'include',
-      headers: { Accept: 'application/json', 'Cache-Control': 'no-store', ...init.headers },
+      headers: { Accept: 'application/json', ...init.headers },
     }, { shouldSend });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {

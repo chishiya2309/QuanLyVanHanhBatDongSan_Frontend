@@ -12,7 +12,9 @@ describe('profile API', () => {
   it.each([adminProfile, hostProfile, customerProfile])('loads $role using cookies and no-store', async (profile) => {
     const api = installApi(profile);
     expect(await getPersonalProfile()).toEqual(profile);
-    expect(api.fetchMock).toHaveBeenCalledWith('/api/v1/profile', expect.objectContaining({ method: 'GET', credentials: 'include', cache: 'no-store', headers: expect.objectContaining({ 'Cache-Control': 'no-store' }) }));
+    expect(api.fetchMock).toHaveBeenCalledWith('/api/v1/profile', expect.objectContaining({ method: 'GET', credentials: 'include', cache: 'no-store', headers: expect.objectContaining({ Accept: 'application/json' }) }));
+    const getInit = api.fetchMock.mock.calls.find(([url, init]) => url === '/api/v1/profile' && init?.method === 'GET')?.[1];
+    expect(getInit?.headers).not.toHaveProperty('Cache-Control');
   });
   it('whitelists Admin JSON fields and sends CSRF using the supplied header name', async () => {
     const api = installApi(adminProfile);
@@ -21,7 +23,8 @@ describe('profile API', () => {
     await updateAdminProfile(payload);
     const init = api.patchProfile.mock.calls[0][0];
     expect(JSON.parse(String(init.body))).toEqual({ fullName: 'Admin mới', phoneNumber: null });
-    expect(init).toMatchObject({ credentials: 'include', cache: 'no-store', headers: { 'X-Profile-CSRF': 'custom-token', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    expect(init).toMatchObject({ credentials: 'include', cache: 'no-store', headers: { 'X-Profile-CSRF': 'custom-token', 'Content-Type': 'application/json' } });
+    expect(init.headers).not.toHaveProperty('Cache-Control');
   });
   it('whitelists Host JSON and supports explicit logo/address removal', async () => {
     const api = installApi(hostProfile);
