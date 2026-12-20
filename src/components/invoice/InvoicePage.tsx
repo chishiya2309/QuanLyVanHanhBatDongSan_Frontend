@@ -101,14 +101,14 @@ export function InvoicePage({
         <h1>{role === 'host' ? 'Quản lý hóa đơn' : 'Hóa đơn của tôi'}</h1>
       </header>
       {role === 'host' && !id && (
-        <nav className="invoice-actions invoice-drafts" aria-label="Chế độ quản lý hóa đơn">
+        <nav className="invoice-actions invoice-mode-nav" aria-label="Chế độ quản lý hóa đơn">
           <a href="/invoices/host" aria-current={new URLSearchParams(search).get('view') !== 'schedule' ? 'page' : undefined}>
             Hóa đơn
           </a>
           <a href={billingSchedulePath}>
             Lịch lập hóa đơn
           </a>
-          <a className="pc-button" href="/invoices/host?view=schedule" aria-current={new URLSearchParams(search).get('view') === 'schedule' ? 'page' : undefined}>
+          <a href="/invoices/host?view=schedule" aria-current={new URLSearchParams(search).get('view') === 'schedule' ? 'page' : undefined}>
             Lập hóa đơn nháp
           </a>
         </nav>

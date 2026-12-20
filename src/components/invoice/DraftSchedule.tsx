@@ -139,7 +139,7 @@ function DraftScheduleWorkspace({ search, handoff }: { search: string; handoff: 
           </li>)}</ul>
       </section>
     )}
-    {single && <section aria-label="Thông tin tạo nháp">
+    {single && <section className="invoice-draft-card" aria-label="Thông tin tạo nháp">
       <h3>{single.invoice_id ? 'Kỳ đã có hóa đơn' : 'Xác nhận tạo hóa đơn nháp'}</h3>
       <dl className="invoice-facts">
         <div><dt>Phòng và tòa nhà</dt><dd>{single.room_code}, {single.building_name}</dd></div>
@@ -175,7 +175,7 @@ function DraftScheduleWorkspace({ search, handoff }: { search: string; handoff: 
         <button disabled={busy}>Lưu cấu hình</button>
       </form>}
     </section>}
-    {preview && <section aria-label="Xem trước lập hàng loạt">
+    {preview && <section className="invoice-draft-card" aria-label="Xem trước lập hàng loạt">
       <h3>Xem trước {preview.length} kỳ</h3>
       <ul>{preview.map(item => <li key={item.periodId}>
         {rows?.find(row => row.period_id === item.periodId)?.room_code ?? item.periodId} {item.dueDate && '– Hạn ' + item.dueDate}
@@ -185,7 +185,7 @@ function DraftScheduleWorkspace({ search, handoff }: { search: string; handoff: 
       <div className="invoice-actions"><button className="pc-button" disabled={busy} onClick={() => void run(submitBatch)}>Xác nhận lập hàng loạt</button>
         <button disabled={busy} onClick={() => setPreview(undefined)}>Hủy xem trước</button></div>
     </section>}
-    {results && <section aria-label="Kết quả lập hàng loạt"><h3>Kết quả lập hàng loạt</h3>
+    {results && <section className="invoice-draft-card" aria-label="Kết quả lập hàng loạt"><h3>Kết quả lập hàng loạt</h3>
       {(['READY','NEEDS_ATTENTION','EXISTS','FAILED'] as const).map(group => {
         const items = results.filter(item => item.status === group);
         return <div key={group}><h4>{labels[group]} ({items.length})</h4>

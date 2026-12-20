@@ -1,8 +1,58 @@
 /* Hallmark v2.0.0 | scope: app | theme: existing coral | signature: lịch kỳ tính tiền và đối chiếu khoản phí */
 /* Critique: giữ ngữ cảnh và thao tác gần dữ liệu cần rà soát. */
-.invoice-drafts { min-inline-size: 0; display: grid; gap: var(--space-sm); color: var(--color-ink); }
+.invoice-mode-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-block-end: var(--space-xs);
+  border-block-end: 1px solid var(--color-rule);
+}
+.invoice-mode-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.invoice-mode-nav a:hover {
+  background: var(--color-surface-hover);
+}
+.invoice-mode-nav a[aria-current="page"] {
+  background: var(--color-accent-primary, #c84b31);
+  border-color: var(--color-accent-primary, #c84b31);
+  color: #fff;
+  text-decoration: none;
+}
+.invoice-mode-nav a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.invoice-drafts { min-inline-size: 0; display: grid; gap: var(--space-md); color: var(--color-ink); }
 .invoice-drafts :is(button, a, input, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .invoice-drafts :is(button, .pc-button, select, input:not([type=checkbox])) { min-block-size: 44px; }
+.invoice-drafts button:not(.pc-button):not(.uc50-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-rule-2, #cbd5e1);
+  border-radius: var(--radius-input, 6px);
+  background: var(--color-surface, #fff);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.invoice-drafts button:not(.pc-button):not(.uc50-btn):hover:not(:disabled) {
+  background: var(--color-surface-hover, #f8fafc);
+}
 .invoice-drafts :is(select, input:not([type=checkbox])) { border-color: var(--color-muted); }
 .invoice-drafts :is(button, .pc-button):active:not(:disabled) { box-shadow: inset 0 0 0 2px var(--color-focus); }
 .invoice-drafts :is(button, input, select):disabled { opacity: .65; cursor: default; }
@@ -10,11 +60,29 @@
 .invoice-drafts table td:last-child, .invoice-draft-total { font-variant-numeric: tabular-nums; }
 .invoice-drafts [aria-label="Dòng chi phí"] :is(td, th):nth-child(n+2) { text-align: end; }
 .invoice-drafts [aria-current=page] { text-decoration-thickness: 2px; text-underline-offset: .25em; }
+
+.invoice-draft-card {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-surface-subtle, #f8f9fa);
+  border: 1px solid var(--color-rule, #e2e8f0);
+  border-radius: var(--radius-subcard, 8px);
+}
+.invoice-draft-card h3 { margin: 0; }
+.invoice-draft-card .invoice-facts dt {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+.invoice-draft-card .invoice-facts dd {
+  font-weight: 500;
+}
+
 .invoice-draft-form { display: grid; gap: var(--space-sm); }
-.invoice-draft-form fieldset { display: flex; flex-wrap: wrap; min-inline-size: 0; gap: var(--space-sm); border: 1px solid var(--color-rule); }
+.invoice-draft-form fieldset { display: flex; flex-wrap: wrap; min-inline-size: 0; gap: var(--space-sm); padding: var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-input, 6px); }
 .invoice-draft-form label { display: grid; gap: var(--space-2xs); align-content: start; }
-.invoice-draft-form label:has(input[type=checkbox]) { display: flex; align-items: center; }
+.invoice-draft-form label:has(input[type=checkbox]) { display: flex; align-items: center; gap: var(--space-xs); }
 .invoice-basis { font-weight: normal; padding-block: var(--space-2xs); }
 .invoice-basis :is(li, dl div) { display: grid; gap: var(--space-2xs); padding-block: var(--space-2xs); }
 .invoice-basis dd { margin: 0; }
-.invoice-draft-total { font-weight: 700; }
+.invoice-draft-total { font-weight: 700; font-size: var(--text-lg); }

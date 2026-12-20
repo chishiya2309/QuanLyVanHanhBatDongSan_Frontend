@@ -156,12 +156,12 @@ export function DraftEditor({invoice, search, refresh, registerGuard, issue, iss
       })}>Miễn tiền thuê của kỳ</button>}
       <button disabled={busy || editing || !!preview} onClick={() => setDeleting(true)}>Xóa nháp</button>
     </div>
-    {deleting && <div role="group" aria-label="Xác nhận xóa hóa đơn nháp">
+    {deleting && <div className="invoice-draft-card" role="group" aria-label="Xác nhận xóa hóa đơn nháp">
       <p>Xóa nháp sẽ xóa các dòng thủ công của nháp. Dữ liệu nguồn của kỳ vẫn được giữ.</p>
       <button disabled={busy} onClick={() => void run(async () => {await deleteDraft(invoice.id, invoice.version); window.location.assign('/invoices/host' + search);})}>Xác nhận xóa nháp</button>
       <button disabled={busy} onClick={() => setDeleting(false)}>Giữ hóa đơn nháp</button>
     </div>}
-    {waiverOpen && period && <form className="invoice-actions" onSubmit={event => {event.preventDefault(); void run(async () => {
+    {waiverOpen && period && <form className="invoice-actions invoice-draft-card" onSubmit={event => {event.preventDefault(); void run(async () => {
       await setRentWaiver(period.period_id, !period.rentWaiver?.active, waiverReason.trim());
       setWaiverOpen(false); setWaiverReason(''); setNotice('Đã cập nhật miễn tiền thuê. Hãy kiểm tra lại kết quả tính.'); refresh();
     });}}>
@@ -170,7 +170,7 @@ export function DraftEditor({invoice, search, refresh, registerGuard, issue, iss
       <button disabled={busy || !waiverReason.trim()}>{period.rentWaiver?.active ? 'Hủy miễn thuê' : 'Miễn tiền thuê'}</button>
       <button type="button" disabled={busy} onClick={() => {setWaiverOpen(false); setWaiverReason('');}}>Đóng</button>
     </form>}
-    {preview && <section aria-label="Kết quả dự kiến sau tính lại">
+    {preview && <section className="invoice-draft-card" aria-label="Kết quả dự kiến sau tính lại">
       <h3>Kết quả dự kiến sau tính lại</h3>
       <p>{statuses[preview.calculation.status]}. {preview.calculation.status === 'COMPLETE' ? 'Tổng hóa đơn: ' + draftMoney(preview.calculation.total)
         : 'Tổng tạm tính: ' + draftMoney(preview.calculation.subtotal)}</p>
@@ -184,7 +184,7 @@ export function DraftEditor({invoice, search, refresh, registerGuard, issue, iss
         await confirmRecalculation(invoice.id, preview); setPreview(undefined); setNotice('Đã lưu kết quả tính lại.'); refresh();
       })}>Xác nhận cập nhật nháp</button><button disabled={busy} onClick={() => setPreview(undefined)}>Hủy xem trước</button></div>
     </section>}
-    {editing && <form onSubmit={submit} className="invoice-draft-form">
+    {editing && <form onSubmit={submit} className="invoice-draft-form invoice-draft-card">
       <h3>Chỉnh sửa nháp</h3>
       <label>Hạn thanh toán <input type="date" value={due} onChange={e => {setDue(e.target.value); setPast(false);}}/></label>
       {due && due < today() && <label><input type="checkbox" checked={past} onChange={event => setPast(event.target.checked)}/> Xác nhận hạn thanh toán đã qua</label>}
