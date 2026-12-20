@@ -1,0 +1,244 @@
+/* Dedicated 8-column & responsive rules for RentalGrid (isolated from DepositGrid's 7-column layout) */
+
+.dg.rg table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+
+.dg.rg td,
+.dg.rg th {
+  padding: 12px 6px;
+  vertical-align: top;
+}
+
+/* Balanced 8-column widths totaling 100% (fits cleanly at 1366x768 ~1040px container) */
+.dg.rg th:nth-child(1) { width: 16%; }
+.dg.rg th:nth-child(2) { width: 13%; }
+.dg.rg th:nth-child(3) { width: 14%; }
+.dg.rg th:nth-child(4) { width: 14%; }
+.dg.rg th:nth-child(5) { width: 13%; }
+.dg.rg th:nth-child(6) { width: 10%; }
+.dg.rg th:nth-child(7) { width: 11%; }
+.dg.rg th:nth-child(8) { width: 9%; }
+
+.dg.rg :is(th, td):nth-child(4),
+.dg.rg :is(th, td):nth-child(5) {
+  text-align: right;
+}
+
+.dg.rg :is(th, td):nth-child(6) {
+  text-align: left;
+}
+
+.dg.rg :is(th, td):nth-child(7) {
+  text-align: center;
+}
+
+.dg.rg :is(th, td):nth-child(8) {
+  text-align: right;
+}
+
+.dg.rg td:nth-child(5) {
+  white-space: normal;
+}
+
+.dg.rg .rg-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg.rg .rg-code {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-accent-primary);
+  font-weight: 600;
+}
+
+.dg.rg .rg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.dg.rg td:last-child .contract-action-btn {
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+/* Collapsible advanced filter panel */
+.rg-filter-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  margin: 0 0 14px;
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule);
+  border-radius: 10px;
+}
+
+.rg-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rg-filter-field > span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.dg.rg .rg-filter-field select,
+.dg.rg .rg-filter-field input[type="text"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Standalone dd/mm/yyyy date input with invisible native calendar trigger */
+.rg-date {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.dg.rg .rg-date input[type="text"] {
+  width: 100%;
+  padding-right: 36px;
+}
+
+.rg-date-btn {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.rg-date-btn:focus-within {
+  outline: 2px solid var(--color-accent-primary);
+  border-radius: 0 10px 10px 0;
+}
+
+.dg.rg .rg-date-btn input[type="date"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Footer pagination alignment */
+.dg.rg .dg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Tablet / narrow laptop (< 960px container): switch to clean 2-column cards */
+@container (max-width: 960px) {
+  .rg-filter-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dg.rg table,
+  .dg.rg tbody {
+    display: block;
+  }
+
+  .dg.rg thead {
+    display: none;
+  }
+
+  .dg.rg tbody {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  }
+
+  .dg.rg tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    background: var(--color-surface);
+    padding: 12px;
+    border: 1px solid var(--color-rule);
+    border-radius: 10px;
+  }
+
+  .dg.rg td {
+    border: 0;
+    padding: 4px 0;
+    min-width: 0;
+    text-align: left !important;
+  }
+
+  .dg.rg td:nth-child(5)::before {
+    content: attr(data-label);
+  }
+
+  .dg.rg td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--color-muted);
+    margin-bottom: 2px;
+  }
+
+  .dg.rg td:nth-child(7) {
+    justify-self: end;
+    align-self: start;
+  }
+
+  .dg.rg td:last-child {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .dg.rg td:last-child .contract-action-btn {
+    width: 100%;
+  }
+}
+
+/* Mobile (< 640px container) */
+@container (max-width: 640px) {
+  .dg.rg .dg-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rg-filter-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .dg.rg tr {
+    grid-template-columns: 1fr;
+  }
+
+  .dg.rg td:nth-child(7) {
+    justify-self: start;
+  }
+}
