@@ -35,7 +35,7 @@ it('allows a zero deposit after rejecting a missing value and preserves the bill
   const updated = { ...contract, depositRequired: 0 };
   const save = vi.spyOn(api, 'updateActiveRentalContract').mockResolvedValue(updated);
   render(<UpdateRentalContractModal isOpen contract={contract} onSuccess={onSuccess} onClose={vi.fn()} />);
-  const deposit = await screen.findByDisplayValue('4500000');
+  const deposit = await screen.findByDisplayValue('4.500.000');
   fireEvent.change(deposit, { target: { value: '' } });
   fireEvent.submit(deposit.closest('form')!);
   expect(save).not.toHaveBeenCalled();

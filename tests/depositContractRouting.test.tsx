@@ -74,18 +74,23 @@ describe('deposit contract routing and interaction in the application', () => {
 
     await act(async () => gate.resolve(ok(user)));
     await screen.findByRole('heading', { name: heading });
-    expect(sidebar().getByRole('button', { name: heading }).getAttribute('aria-current')).toBe('page');
+    expect(sidebar().getByRole('button', { name: 'Quản lý hợp đồng' }).getAttribute('aria-current')).toBe('page');
     expect(window.location.pathname).toBe(path);
     await waitFor(() => expect(path === '/deposit-contracts' ? api.contractsData : api.rentalContractsData).toHaveBeenCalled());
   });
 
-  it('switches to deposit contracts page via sidebar click', async () => {
+  it('opens rental contracts by default via unified sidebar click and switches to deposit tab', async () => {
     install();
     render(<App />);
 
-    const sidebarBtn = await screen.findByRole('button', { name: 'Hợp đồng đặt cọc' });
+    const sidebarBtn = await screen.findByRole('button', { name: 'Quản lý hợp đồng' });
     fireEvent.click(sidebarBtn);
 
+    await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
+    expect(window.location.pathname).toBe('/rental-contracts');
+    expect(sidebarBtn.getAttribute('aria-current')).toBe('page');
+
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Hợp đồng đặt cọc' }));
     await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
     expect(window.location.pathname).toBe('/deposit-contracts');
     expect(sidebarBtn.getAttribute('aria-current')).toBe('page');
@@ -95,16 +100,21 @@ describe('deposit contract routing and interaction in the application', () => {
     { path: '/customers', heading: 'Quản lý khách thuê', menu: 'Khách thuê', returnHeading: 'Quản lý khách thuê' },
     { path: '/services', heading: 'Danh mục dịch vụ', menu: 'Danh mục dịch vụ', returnHeading: 'Danh mục dịch vụ' },
     { path: '/services/policy', heading: 'Thiết lập chính sách dịch vụ', menu: 'Danh mục dịch vụ', returnHeading: 'Danh mục dịch vụ' },
-    { path: '/rental-contracts', heading: 'Hợp đồng thuê', menu: 'Hợp đồng thuê', returnHeading: 'Hợp đồng thuê' },
-  ])('switches from $path to deposit contracts and back with only one active menu', async ({ path, heading, menu, returnHeading }) => {
+  ])('switches from $path to contracts and back with only one active menu', async ({ path, heading, menu, returnHeading }) => {
     const api = install();
     window.history.replaceState(null, '', path);
     render(<App />);
     await screen.findByRole('heading', { name: heading });
 
-    fireEvent.click(sidebar().getByRole('button', { name: 'Hợp đồng đặt cọc' }));
-    await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
+    fireEvent.click(sidebar().getByRole('button', { name: 'Quản lý hợp đồng' }));
+    await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
     expect(screen.queryByRole('heading', { name: heading })).toBeNull();
+    expect(window.location.pathname).toBe('/rental-contracts');
+    expect(sidebar().getAllByRole('button', { current: 'page' })).toHaveLength(1);
+    await waitFor(() => expect(api.rentalContractsData).toHaveBeenCalled());
+
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Hợp đồng đặt cọc' }));
+    await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
     expect(window.location.pathname).toBe('/deposit-contracts');
     expect(sidebar().getAllByRole('button', { current: 'page' })).toHaveLength(1);
     await waitFor(() => expect(api.contractsData).toHaveBeenCalled());
@@ -112,11 +122,11 @@ describe('deposit contract routing and interaction in the application', () => {
     fireEvent.click(sidebar().getByRole('button', { name: menu }));
     await screen.findByRole('heading', { name: returnHeading });
     expect(screen.queryByRole('heading', { name: 'Hợp đồng đặt cọc' })).toBeNull();
-    expect(sidebar().getByRole('button', { name: 'Hợp đồng đặt cọc' }).getAttribute('aria-current')).toBeNull();
+    expect(sidebar().getByRole('button', { name: 'Quản lý hợp đồng' }).getAttribute('aria-current')).toBeNull();
     expect(sidebar().getAllByRole('button', { current: 'page' })).toHaveLength(1);
 
-    fireEvent.click(sidebar().getByRole('button', { name: 'Hợp đồng đặt cọc' }));
-    await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
+    fireEvent.click(sidebar().getByRole('button', { name: 'Quản lý hợp đồng' }));
+    await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
     expect(api.me).toHaveBeenCalledOnce();
   });
 
@@ -129,7 +139,7 @@ describe('deposit contract routing and interaction in the application', () => {
     render(<App />);
     await screen.findByRole('heading', { name: heading });
 
-    fireEvent.click(sidebar().getByRole('button', { name: 'Hợp đồng thuê' }));
+    fireEvent.click(sidebar().getByRole('button', { name: 'Quản lý hợp đồng' }));
     await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
     expect(screen.queryByRole('heading', { name: heading })).toBeNull();
     expect(window.location.pathname).toBe('/rental-contracts');
@@ -163,16 +173,16 @@ describe('deposit contract routing and interaction in the application', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await screen.findByRole('heading', { name: 'Hợp đồng thuê' });
-    expect(sidebar().getByRole('button', { name: 'Hợp đồng thuê' }).getAttribute('aria-current')).toBe('page');
+    expect(sidebar().getByRole('button', { name: 'Quản lý hợp đồng' }).getAttribute('aria-current')).toBe('page');
     expect(sidebar().getAllByRole('button', { current: 'page' })).toHaveLength(1);
     expect(api.me).toHaveBeenCalledOnce();
   });
 
   it('opens and closes the create deposit contract modal', async () => {
     install();
+    window.history.replaceState(null, '', '/deposit-contracts');
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Hợp đồng đặt cọc' }));
     await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
 
     const createBtn = screen.getByRole('button', { name: /Tạo hợp đồng đặt cọc/i });
@@ -190,9 +200,9 @@ describe('deposit contract routing and interaction in the application', () => {
 
   it('toggles quick customer creation inside the modal', async () => {
     install();
+    window.history.replaceState(null, '', '/deposit-contracts');
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Hợp đồng đặt cọc' }));
     await screen.findByRole('heading', { name: 'Hợp đồng đặt cọc' });
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo hợp đồng đặt cọc/i }));

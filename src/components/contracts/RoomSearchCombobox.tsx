@@ -10,6 +10,7 @@ interface Props {
   rooms: Room[];
   selected?: Room;
   disabled: boolean;
+  priceDisplay?: 'deposit' | 'rent';
   onSelect: (room?: Room) => void;
   onReload: () => void;
 }
@@ -32,7 +33,7 @@ function highlight(text: string, terms: string[]) {
   });
 }
 
-export function RoomSearchCombobox({ rooms, selected, disabled, onSelect, onReload }: Props) {
+export function RoomSearchCombobox({ rooms, selected, disabled, priceDisplay = 'deposit', onSelect, onReload }: Props) {
   const [building, setBuilding] = useState('');
   const [floor, setFloor] = useState('');
   const [query, setQuery] = useState('');
@@ -108,16 +109,20 @@ export function RoomSearchCombobox({ rooms, selected, disabled, onSelect, onRelo
       <div role="status" className="cs-count">{results.length ? results.length + ' phòng trống' :
         'Không tìm thấy phòng. Bấm Xóa để xóa từ khóa và bộ lọc.'}</div>
       <div role="listbox" id={list} aria-label="Phòng trống">
-        {results.slice(0, limit).map((r, i) => <Fragment key={r.id}>
-          {results[i - 1]?.buildingId !== r.buildingId && <div role="presentation" className="rs-heading">{highlight(r.buildingName, terms)}</div>}
-          <div role="option" aria-label={[r.code, r.name, r.buildingName, 'Tầng ' + r.floorLevel, money(r.defaultDeposit)].join(', ')}
-            id={list + i} aria-selected={i === active} className="cs-row rs-line" onClick={() => choose(r.id)}>
-            <span><strong>{highlight(r.code, terms)}</strong> · {highlight(r.name, terms)}
-              <small>{highlight('Tầng ' + r.floorLevel, terms)}{r.area > 0 && ' · ' + r.area + ' m²'}</small>
-            </span>
-            <span><strong>{money(r.defaultDeposit)}</strong><small>Cọc gợi ý</small></span>
-          </div>
-        </Fragment>)}
+        {results.slice(0, limit).map((r, i) => {
+          const displayedPrice = priceDisplay === 'rent' ? r.defaultRent : r.defaultDeposit;
+          const priceLabel = priceDisplay === 'rent' ? 'Giá thuê/tháng' : 'Cọc gợi ý';
+          return <Fragment key={r.id}>
+            {results[i - 1]?.buildingId !== r.buildingId && <div role="presentation" className="rs-heading">{highlight(r.buildingName, terms)}</div>}
+            <div role="option" aria-label={[r.code, r.name, r.buildingName, 'Tầng ' + r.floorLevel, money(displayedPrice)].join(', ')}
+              id={list + i} aria-selected={i === active} className="cs-row rs-line" onClick={() => choose(r.id)}>
+              <span><strong>{highlight(r.code, terms)}</strong> · {highlight(r.name, terms)}
+                <small>{highlight('Tầng ' + r.floorLevel, terms)}{r.area > 0 && ' · ' + r.area + ' m²'}</small>
+              </span>
+              <span><strong>{money(displayedPrice)}</strong><small>{priceLabel}</small></span>
+            </div>
+          </Fragment>;
+        })}
       </div>
     </div>, document.body)}
   </>;

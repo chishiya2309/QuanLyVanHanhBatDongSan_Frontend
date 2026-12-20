@@ -1,16 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import type {
   AvailableCustomerForRental,
   AvailableRoomForRental,
   RentalContract,
 } from '../../types/rentalContract';
+import type { AvailableRoomForDeposit } from '../../types/depositContract';
 import {
   rentalContractApi,
   RentalContractApiError,
 } from '../../services/rentalContractApi';
 import { quickCreateCustomer } from '../../services/depositContractApi';
 import { useDepositCashForm } from '../../hooks/useDepositCashForm';
+import { formatDateDisplay } from '../../utils/customerValidation';
+import { searchTerm } from '../../utils/customerSearch';
 import { DepositCashFields } from './DepositCashFields';
+import { CustomerSearchCombobox } from './CustomerSearchCombobox';
+import { RoomSearchCombobox } from './RoomSearchCombobox';
+import { toIsoDate } from '../../utils/contractDate';
+import { ContractDateInput } from './ContractDateInput';
+import { VndMoneyInput } from './VndMoneyInput';
 import './contracts.css';
 
 interface CreateRentalContractModalProps {
@@ -19,6 +27,27 @@ interface CreateRentalContractModalProps {
   onClose: () => void;
   onSuccess: (savedContract: RentalContract) => void;
   onSessionExpired?: () => void;
+}
+
+function normalizeRentalRoom(room: AvailableRoomForRental): AvailableRoomForDeposit {
+  return {
+    id: room.id,
+    code: room.code,
+    name: room.name,
+    buildingId: room.buildingId ?? '',
+    buildingName: room.buildingName ?? '',
+    floorId: room.floorId ?? '',
+    floorLevel: room.floorLevel ?? 0,
+    area: room.area ?? 0,
+    defaultRent: room.defaultRent ?? 0,
+    defaultDeposit: room.defaultDeposit ?? 0,
+    status: room.status,
+  };
+}
+
+function parseAmountDigits(digits: string): number | '' {
+  if (digits === '' || digits === '-') return '';
+  return Number(digits);
 }
 
 export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps> = ({
@@ -31,19 +60,34 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
   const [customers, setCustomers] = useState<AvailableCustomerForRental[]>([]);
   const [rooms, setRooms] = useState<AvailableRoomForRental[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   const [customerId, setCustomerId] = useState('');
+  const [customerQuery, setCustomerQuery] = useState('');
   const [roomId, setRoomId] = useState('');
-  const [rent, setRent] = useState<number | ''>('');
-  const [depositRequired, setDepositRequired] = useState<number | ''>('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [rentDigits, setRentDigits] = useState('');
+  const [depositDigits, setDepositDigits] = useState('');
+  const [startDateText, setStartDateText] = useState('');
+  const [endDateText, setEndDateText] = useState('');
+  const [dateErrors, setDateErrors] = useState<{ startDate?: string; endDate?: string }>({});
   const [cycleMonths, setCycleMonths] = useState<number>(1);
   const [billingAnchor, setBillingAnchor] = useState<number>(1);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [recordDepositNow, setRecordDepositNow] = useState(false);
+
+  const rent = parseAmountDigits(rentDigits);
+  const depositRequired = parseAmountDigits(depositDigits);
+  const startDate = toIsoDate(startDateText);
+  const endDate = toIsoDate(endDateText);
+
+  const normalizedRooms = useMemo(() => rooms.map(normalizeRentalRoom), [rooms]);
+  const selectedRoom = useMemo(
+    () => normalizedRooms.find((r) => r.id === roomId),
+    [normalizedRooms, roomId]
+  );
 
   const cashForm = useDepositCashForm({
     active: isOpen && recordDepositNow,
@@ -60,6 +104,16 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
   const [quickEmail, setQuickEmail] = useState('');
   const [quickCustomerError, setQuickCustomerError] = useState<string | null>(null);
   const [quickSaving, setQuickSaving] = useState(false);
+
+  const openQuickCustomer = () => {
+    const term = searchTerm(customerQuery);
+    setQuickPhone(/^0\d{9}$/.test(term) ? term : '');
+    setQuickFullName(/^\p{L}[\p{L}\p{M}\s.'’-]*$/u.test(customerQuery.trim()) ? customerQuery.trim() : '');
+    setQuickIdentityNo('');
+    setQuickEmail('');
+    setQuickCustomerError(null);
+    setShowQuickCustomer(true);
+  };
 
   useEffect(() => {
     let active = true;
@@ -88,18 +142,22 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
     void Promise.resolve().then(() => {
       if (!active) return;
       setCustomerId('');
+      setCustomerQuery('');
       setRoomId('');
-      setRent('');
-      setDepositRequired('');
-      setStartDate(todayStr);
-      setEndDate(nextYearStr);
+      setRentDigits('');
+      setDepositDigits('');
+      setStartDateText(formatDateDisplay(todayStr));
+      setEndDateText(formatDateDisplay(nextYearStr));
+      setDateErrors({});
       setCycleMonths(1);
       setBillingAnchor(today.getDate());
       setErrorMessage(null);
+      setLoadFailed(false);
       setCustomers([]);
       setRooms([]);
       setLoadingData(true);
     });
+
     Promise.all([
       rentalContractApi.getAvailableCustomers(),
       rentalContractApi.getAvailableRooms(),
@@ -109,12 +167,12 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
         setCustomers(custList);
         setRooms(roomList);
         if (initialRoomId) {
-          const room = roomList.find(item => item.id === initialRoomId);
+          const room = roomList.find((item) => item.id === initialRoomId);
           if (room) {
             setRoomId(room.id);
-            if (room.defaultRent && room.defaultRent > 0) setRent(room.defaultRent);
+            if (room.defaultRent && room.defaultRent > 0) setRentDigits(String(Math.round(room.defaultRent)));
             const deposit = room.defaultDeposit && room.defaultDeposit > 0 ? room.defaultDeposit : room.defaultRent;
-            if (deposit && deposit > 0) setDepositRequired(deposit);
+            if (deposit && deposit > 0) setDepositDigits(String(Math.round(deposit)));
           } else {
             setErrorMessage('Phòng đã chọn không còn khả dụng. Vui lòng chọn phòng khác.');
           }
@@ -122,6 +180,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
       })
       .catch((err) => {
         if (!active) return;
+        setLoadFailed(true);
         if (initialRoomId) setErrorMessage('Không thể tải danh sách phòng khả dụng. Vui lòng thử lại.');
         console.error('Lỗi khi tải dữ liệu khởi tạo hợp đồng thuê:', err);
       })
@@ -130,38 +189,38 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
       });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialRoomId]);
+  }, [isOpen, initialRoomId, retryCount]);
 
-  const handleStartDateChange = (newStartDate: string) => {
-    setStartDate(newStartDate);
-    if (newStartDate) {
-      const parts = newStartDate.split('-');
-      if (parts.length === 3) {
-        const day = parseInt(parts[2], 10);
-        if (!isNaN(day) && day >= 1 && day <= 31) {
-          setBillingAnchor(day);
-        }
-      }
+  const handleStartDateChange = (newText: string) => {
+    setStartDateText(newText);
+    setDateErrors((prev) => ({ ...prev, startDate: undefined }));
+    const newStartIso = toIsoDate(newText);
+    if (!newStartIso) return;
 
-      if (endDate && endDate <= newStartDate) {
-        const next = new Date(newStartDate);
-        next.setFullYear(next.getFullYear() + 1);
-        setEndDate(next.toISOString().split('T')[0]);
-      }
+    const parts = newStartIso.split('-');
+    const day = parseInt(parts[2], 10);
+    if (!isNaN(day) && day >= 1 && day <= 31) {
+      setBillingAnchor(day);
+    }
+
+    if (endDate && endDate <= newStartIso) {
+      const next = new Date(newStartIso);
+      next.setFullYear(next.getFullYear() + 1);
+      setEndDateText(formatDateDisplay(next.toISOString().split('T')[0]));
+      setDateErrors((prev) => ({ ...prev, endDate: undefined }));
     }
   };
 
-  const handleRoomChange = (selectedRoomId: string) => {
-    setRoomId(selectedRoomId);
-    const selected = rooms.find((r) => r.id === selectedRoomId);
+  const handleRoomSelect = (selected?: AvailableRoomForDeposit) => {
+    setRoomId(selected?.id ?? '');
     if (selected) {
-      if (selected.defaultRent && selected.defaultRent > 0) {
-        setRent(selected.defaultRent);
+      if (selected.defaultRent > 0) {
+        setRentDigits(String(Math.round(selected.defaultRent)));
       }
-      if (selected.defaultDeposit && selected.defaultDeposit > 0) {
-        setDepositRequired(selected.defaultDeposit);
-      } else if (selected.defaultRent && selected.defaultRent > 0) {
-        setDepositRequired(selected.defaultRent);
+      if (selected.defaultDeposit > 0) {
+        setDepositDigits(String(Math.round(selected.defaultDeposit)));
+      } else if (selected.defaultRent > 0) {
+        setDepositDigits(String(Math.round(selected.defaultRent)));
       }
     }
   };
@@ -193,6 +252,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
 
       setCustomers((prev) => [converted, ...prev]);
       setCustomerId(newCust.id);
+      setCustomerQuery('');
       setShowQuickCustomer(false);
       setQuickFullName('');
       setQuickPhone('');
@@ -227,7 +287,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
       return;
     }
     if (!startDate || !endDate) {
-      setErrorMessage('Vui lòng nhập ngày bắt đầu và kết thúc thuê');
+      setErrorMessage('Vui lòng nhập ngày bắt đầu và kết thúc thuê hợp lệ (dd/mm/yyyy)');
       return;
     }
     if (endDate <= startDate) {
@@ -278,6 +338,11 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
 
   if (!isOpen) return null;
 
+  const endDateOrderError =
+    startDate && endDate && endDate <= startDate
+      ? 'Ngày kết thúc thuê phải sau ngày bắt đầu thuê'
+      : dateErrors.endDate;
+
   return (
     <div className="contract-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="contract-modal" onClick={(e) => e.stopPropagation()}>
@@ -285,7 +350,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
           <div>
             <h2>Lập hợp đồng thuê mới</h2>
             <p style={{ margin: '4px 0 0', color: 'var(--color-muted)', fontSize: '13px' }}>
-              Tạo hợp đồng thuê trực tiếp, tự động kích hoạt trạng thái ĐANG THUÊ (OCCUPIED) cho phòng
+              Lập hợp đồng thuê phòng trực tiếp cho khách thuê
             </p>
           </div>
           <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Đóng">
@@ -304,10 +369,12 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
             {/* Khách thuê */}
             <div className="form-group">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label className="form-label required">Khách thuê đại diện</label>
+                <label htmlFor="rental-customer-select" className="form-label required">
+                  Khách thuê đại diện (*)
+                </label>
                 <button
                   type="button"
-                  onClick={() => setShowQuickCustomer(!showQuickCustomer)}
+                  onClick={() => (showQuickCustomer ? setShowQuickCustomer(false) : openQuickCustomer())}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -322,7 +389,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
                 </button>
               </div>
 
-              {showQuickCustomer && (
+              {showQuickCustomer ? (
                 <div
                   style={{
                     background: '#f9fafb',
@@ -388,126 +455,116 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
                     {quickSaving ? 'Đang lưu...' : 'Lưu và chọn khách này'}
                   </button>
                 </div>
+              ) : (
+                <>
+                  <CustomerSearchCombobox
+                    id="rental-customer-select"
+                    customers={customers}
+                    selected={customers.find((c) => c.id === customerId)}
+                    query={customerQuery}
+                    disabled={loadingData || loadFailed || submitting}
+                    onQuery={setCustomerQuery}
+                    onSelect={setCustomerId}
+                    onAdd={openQuickCustomer}
+                  />
+                  {loadingData && <small role="status">Đang tải khách thuê và phòng…</small>}
+                  {loadFailed && (
+                    <div role="alert">
+                      Không tải được khách thuê hoặc phòng.{' '}
+                      <button
+                        type="button"
+                        className="contract-action-btn"
+                        onClick={() => setRetryCount((n) => n + 1)}
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
-
-              <select
-                className="form-control"
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                disabled={loadingData}
-                required
-              >
-                <option value="">-- Chọn khách thuê đại diện --</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.fullName} - {c.phone} {c.identityNo ? `(${c.identityNo})` : ''}
-                  </option>
-                ))}
-              </select>
             </div>
 
             {/* Phòng thuê */}
             <div className="form-group">
-              <label className="form-label required">Phòng thuê (chỉ phòng Đang trống - VACANT)</label>
-              <select
-                className="form-control"
-                value={roomId}
-                onChange={(e) => handleRoomChange(e.target.value)}
-                disabled={loadingData}
-                required
-              >
-                <option value="">-- Chọn phòng trống --</option>
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.code} - {r.name} ({r.buildingName ? `${r.buildingName} - ` : ''}Tầng {r.floorLevel || 0})
-                    {r.defaultRent ? ` - ${Number(r.defaultRent).toLocaleString('vi-VN')} đ/th` : ''}
-                  </option>
-                ))}
-              </select>
-              {rooms.length === 0 && !loadingData && (
-                <small style={{ color: '#d97706', display: 'block', marginTop: '4px' }}>
-                  Hiện không có phòng nào đang trống (VACANT) để lập hợp đồng thuê mới.
-                </small>
-              )}
+              <label htmlFor="room-select" className="form-label required">
+                Phòng thuê (*)
+              </label>
+              <RoomSearchCombobox
+                rooms={normalizedRooms}
+                selected={selectedRoom}
+                priceDisplay="rent"
+                disabled={loadingData || loadFailed || submitting}
+                onSelect={handleRoomSelect}
+                onReload={() => setRetryCount((n) => n + 1)}
+              />
             </div>
 
             {/* Giá thuê và Tiền cọc */}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label required">Giá thuê thỏa thuận (VNĐ/tháng)</label>
-                <div className="input-group">
-                  <input
-                    type="number"
-                    step="any"
-                    min="1"
-                    className="form-control"
-                    placeholder="Ví dụ: 4500000"
-                    value={rent}
-                    onChange={(e) => setRent(e.target.value === '' ? '' : Number(e.target.value))}
-                    required
-                  />
-                  <span className="input-suffix">VNĐ/tháng</span>
-                </div>
-                {rent !== '' && Number(rent) > 0 && (
-                  <small style={{ color: 'var(--color-muted)', display: 'block', marginTop: '4px' }}>
-                    {Number(rent).toLocaleString('vi-VN')} đ/tháng
-                  </small>
-                )}
+                <label htmlFor="rental-rent-input" className="form-label required">
+                  Giá thuê thỏa thuận (VNĐ/tháng) (*)
+                </label>
+                <VndMoneyInput
+                  id="rental-rent-input"
+                  value={rentDigits}
+                  placeholder="Ví dụ: 4.500.000"
+                  required
+                  disabled={submitting}
+                  onChange={setRentDigits}
+                />
               </div>
 
               <div className="form-group">
-                <label className="form-label required">Tiền cọc cam kết HĐ (VNĐ)</label>
-                <div className="input-group">
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    className="form-control"
-                    placeholder="Ví dụ: 4500000"
-                    value={depositRequired}
-                    onChange={(e) => setDepositRequired(e.target.value === '' ? '' : Number(e.target.value))}
-                    required
-                  />
-                  <span className="input-suffix">VNĐ</span>
-                </div>
-                {depositRequired !== '' && Number(depositRequired) >= 0 && (
-                  <small style={{ color: 'var(--color-muted)', display: 'block', marginTop: '4px' }}>
-                    {Number(depositRequired).toLocaleString('vi-VN')} đ
-                  </small>
-                )}
+                <label htmlFor="rental-deposit-input" className="form-label required">
+                  Tiền cọc cam kết HĐ (VNĐ) (*)
+                </label>
+                <VndMoneyInput
+                  id="rental-deposit-input"
+                  value={depositDigits}
+                  placeholder="Ví dụ: 4.500.000"
+                  required
+                  disabled={submitting}
+                  onChange={setDepositDigits}
+                />
               </div>
             </div>
 
             {/* Ngày bắt đầu và kết thúc */}
             <div className="form-row">
-              <div className="form-group">
-                <label className="form-label required">Ngày bắt đầu thuê</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={startDate}
-                  onChange={(e) => handleStartDateChange(e.target.value)}
-                  required
-                />
-              </div>
+              <ContractDateInput
+                id="rental-start-date"
+                label="Ngày bắt đầu thuê"
+                value={startDateText}
+                disabled={submitting}
+                error={dateErrors.startDate}
+                onChange={handleStartDateChange}
+                onBlur={(err) => setDateErrors((prev) => ({ ...prev, startDate: err }))}
+              />
 
-              <div className="form-group">
-                <label className="form-label required">Ngày kết thúc thuê</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  required
-                />
-              </div>
+              <ContractDateInput
+                id="rental-end-date"
+                label="Ngày kết thúc thuê"
+                value={endDateText}
+                min={startDate || undefined}
+                disabled={submitting}
+                error={endDateOrderError}
+                onChange={(val) => {
+                  setEndDateText(val);
+                  setDateErrors((prev) => ({ ...prev, endDate: undefined }));
+                }}
+                onBlur={(err) => setDateErrors((prev) => ({ ...prev, endDate: err }))}
+              />
             </div>
 
             {/* Chu kỳ thanh toán và Ngày chốt hóa đơn */}
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label required">Chu kỳ thanh toán</label>
+                <label htmlFor="rental-cycle-months" className="form-label required">
+                  Chu kỳ thanh toán (*)
+                </label>
                 <select
+                  id="rental-cycle-months"
                   className="form-control"
                   value={cycleMonths}
                   onChange={(e) => setCycleMonths(Number(e.target.value))}
@@ -522,8 +579,11 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
               </div>
 
               <div className="form-group">
-                <label className="form-label required">Ngày chốt hóa đơn</label>
+                <label htmlFor="rental-billing-anchor" className="form-label required">
+                  Ngày chốt hóa đơn (*)
+                </label>
                 <select
+                  id="rental-billing-anchor"
                   className="form-control"
                   value={billingAnchor}
                   onChange={(e) => setBillingAnchor(Number(e.target.value))}
@@ -536,32 +596,6 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
                   ))}
                 </select>
               </div>
-            </div>
-
-            {/* Callout box về quy trình tự động UC16 */}
-            <div
-              style={{
-                background: '#f0fdf4',
-                border: '1px solid #bbf7d0',
-                borderRadius: 'var(--radius-sm)',
-                padding: '12px 14px',
-                fontSize: '13px',
-                color: '#166534',
-                lineHeight: 1.5,
-              }}
-            >
-              <div style={{ fontWeight: 600, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                </svg>
-                Đồng bộ trạng thái sau khi tạo hợp đồng:
-              </div>
-              <ul style={{ margin: 0, paddingLeft: '20px' }}>
-                <li>Hợp đồng thuê chính thức sẽ được kích hoạt ngay ở trạng thái <strong>ĐANG HIỆU LỰC (ACTIVE)</strong>.</li>
-                <li>Phòng thuê sẽ tự động chuyển từ Đang trống sang <strong>ĐANG THUÊ (OCCUPIED)</strong>.</li>
-                <li>Hệ thống tự động khởi tạo lượt ở đầu tiên (RoomTenancy) tương ứng với thời hạn hợp đồng.</li>
-              </ul>
             </div>
 
             {Number(depositRequired) > 0 && (
@@ -579,7 +613,7 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
                     }}
                     disabled={submitting}
                   />
-                  Ghi nhận thu tiền cọc ngay vào Sổ thu chi (UC59)
+                  Ghi nhận thu tiền cọc ngay vào Sổ thu chi
                 </label>
                 {recordDepositNow && <DepositCashFields form={cashForm} isRefund={false} disabled={submitting} />}
               </div>
