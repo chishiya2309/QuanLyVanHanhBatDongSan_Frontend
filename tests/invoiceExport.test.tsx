@@ -117,9 +117,10 @@ it('renders the temporary draft PDF in a dialog without requesting an official e
   render(<InvoicePage accountRole="HOST" pathname="/invoices/host/1" search="" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Xem trước bản in' }));
   expect((await screen.findByTitle('PDF hóa đơn bản nháp')).getAttribute('src')).toBe('blob:mock-invoice');
-  expect(screen.getByRole('link', { name: 'Mở PDF trong tab mới' })).toBeTruthy();
+  // The dialog becomes accessible only after its showModal() effect runs; wait for it on slow CI workers.
+  expect(await screen.findByRole('link', { name: 'Mở PDF trong tab mới' })).toBeTruthy();
   expect(vi.mocked(invoiceRequest).mock.calls.some(([path]) => path.endsWith('/export'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Đóng' }));
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-invoice');
 });
 
