@@ -17,6 +17,21 @@ export class CustomerAccountApiError extends Error {
   }
 }
 
+const BACKEND_CSRF_INVALID = 'CSRF token bị thiếu hoặc không hợp lệ. Vui lòng thử lại';
+
+const conflictMessageMap: Readonly<Record<string, string>> = {
+  [m.alreadyHasAccount]: m.alreadyHasAccount,
+  'Customer đã được cấp tài khoản': m.alreadyHasAccount,
+  [m.emailDuplicate]: m.emailDuplicate,
+  [m.phoneDuplicate]: m.phoneDuplicate,
+  [m.noAccount]: m.noAccount,
+  'Customer chưa được cấp tài khoản': m.noAccount,
+  [m.alreadyLocked]: m.alreadyLocked,
+  'Tài khoản Customer đã bị khóa': m.alreadyLocked,
+  [m.alreadyActive]: m.alreadyActive,
+  'Tài khoản Customer đang hoạt động': m.alreadyActive,
+};
+
 function failure(status: number, body: unknown, fallback: string, write: boolean): CustomerAccountApiError {
   const valid = isRecord(body) && safeInteger(body.status) === status && typeof body.message === 'string';
   const transport = valid ? String(body.message) : '';
@@ -28,19 +43,16 @@ function failure(status: number, body: unknown, fallback: string, write: boolean
   }
   let message = fallback;
   if (status === 401) message = m.sessionInvalid;
-  else if (status === 403) message = transport === m.csrfInvalid ? m.csrfInvalid : m.forbidden;
+  else if (status === 403) message = transport === m.csrfInvalid || transport === BACKEND_CSRF_INVALID ? m.csrfInvalid : m.forbidden;
   else if (status === 404) message = m.notFound;
   else if (transport === 'Lỗi hệ thống khi xử lý tài khoản') message = m.wrongRole;
   else if (status === 400) message = m.invalidData;
-  else if (status === 409) {
-    const conflicts: readonly string[] = [m.alreadyHasAccount, m.emailDuplicate, m.noAccount, m.alreadyLocked, m.alreadyActive];
-    message = conflicts.includes(transport) ? transport : m.stale;
-  }
+  else if (status === 409) message = conflictMessageMap[transport] ?? m.stale;
   if (message === m.csrfInvalid) clearCsrfCache();
   return new CustomerAccountApiError(status, message, fields, write ? 'write' : 'read');
 }
 
-async function request(customerId: string, method: 'GET' | 'POST' | 'PATCH', suffix: string, success: string,
+async function request(customerId: string, method: 'GET' | 'POST' | 'PATCH', suffix: string,
   fallback: string, signal?: AbortSignal, shouldSend = () => true, body?: string): Promise<CustomerAccountResponse> {
   if (!isUuid(customerId)) throw new CustomerAccountApiError(404, m.notFound);
   const write = method !== 'GET';
@@ -79,7 +91,7 @@ async function request(customerId: string, method: 'GET' | 'POST' | 'PATCH', suf
   if (!response.ok) throw failure(response.status, value, fallback, write);
   try {
     const expected = method === 'POST' ? 201 : 200;
-    if (response.status !== expected || !isRecord(value) || safeInteger(value.status) !== expected || value.message !== success) throw new Error('Invalid account envelope');
+    if (response.status !== expected || !isRecord(value) || safeInteger(value.status) !== expected || typeof value.message !== 'string') throw new Error('Invalid account envelope');
     const result = decodeCustomerAccount(value.data, customerId);
     if (write && (!result.hasAccount || result.status !== (suffix === '/lock' ? 'LOCKED' : 'ACTIVE'))) throw new Error('Invalid mutation result');
     return result;
@@ -90,10 +102,10 @@ async function request(customerId: string, method: 'GET' | 'POST' | 'PATCH', suf
 }
 
 export const getCustomerAccount = (id: string, signal?: AbortSignal, current?: () => boolean) =>
-  request(id, 'GET', '', m.detailSuccess, m.detailFailure, signal, current);
+  request(id, 'GET', '', m.detailFailure, signal, current);
 export const provisionCustomerAccount = (id: string, input: ProvisionCustomerAccountInput, signal?: AbortSignal, current?: () => boolean) =>
-  request(id, 'POST', '', m.provisionSuccess, m.provisionFailure, signal, current, encodeProvisionCustomerAccount(input));
+  request(id, 'POST', '', m.provisionFailure, signal, current, encodeProvisionCustomerAccount(input));
 export const lockCustomerAccount = (id: string, signal?: AbortSignal, current?: () => boolean) =>
-  request(id, 'PATCH', '/lock', m.lockSuccess, m.lockFailure, signal, current);
+  request(id, 'PATCH', '/lock', m.lockFailure, signal, current);
 export const unlockCustomerAccount = (id: string, signal?: AbortSignal, current?: () => boolean) =>
-  request(id, 'PATCH', '/unlock', m.unlockSuccess, m.unlockFailure, signal, current);
+  request(id, 'PATCH', '/unlock', m.unlockFailure, signal, current);

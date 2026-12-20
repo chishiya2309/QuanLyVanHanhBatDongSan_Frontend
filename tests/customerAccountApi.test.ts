@@ -82,19 +82,31 @@ describe('UC08 contract and lossless codec', () => {
     [401, 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại', m.sessionInvalid],
     [403, m.forbidden, m.forbidden], [404, 'Không thể truy cập Customer được yêu cầu', m.notFound],
     [400, m.invalidData, m.invalidData], [409, m.alreadyHasAccount, m.alreadyHasAccount],
-    [409, m.emailDuplicate, m.emailDuplicate], [409, m.noAccount, m.noAccount],
-    [409, m.alreadyLocked, m.alreadyLocked], [409, m.alreadyActive, m.alreadyActive],
+    [409, m.emailDuplicate, m.emailDuplicate], [409, m.phoneDuplicate, m.phoneDuplicate],
+    [409, m.noAccount, m.noAccount], [409, 'Customer chưa được cấp tài khoản', m.noAccount],
+    [409, m.alreadyLocked, m.alreadyLocked], [409, 'Tài khoản Customer đã bị khóa', m.alreadyLocked],
+    [409, m.alreadyActive, m.alreadyActive], [409, 'Tài khoản Customer đang hoạt động', m.alreadyActive],
     [409, 'Hồ sơ Customer đã thay đổi. Vui lòng tải lại dữ liệu', m.stale],
     [500, 'Lỗi hệ thống khi xử lý tài khoản', m.wrongRole], [500, 'Unknown server failure', m.detailFailure],
   ])('maps HTTP %s / %s without invented error codes', async (status, message, expected) => {
     next = () => response(status, message, null);
     await expect(getCustomerAccount(id)).rejects.toMatchObject({ status, message: expected });
   });
+  it('accepts valid account envelopes regardless of backend success message wording (#BUG001)', async () => {
+    next = () => response(200, 'Lấy thông tin tài khoản Customer thành công', absent);
+    expect((await getCustomerAccount(id)).hasAccount).toBe(false);
+    next = () => response(201, 'Cấp tài khoản Customer thành công', active);
+    expect((await provisionCustomerAccount(id, { ...fields, customerVersion: '0' })).status).toBe('ACTIVE');
+    next = () => response(200, 'Khóa tài khoản Customer thành công', { ...active, status: 'LOCKED' });
+    expect((await lockCustomerAccount(id)).status).toBe('LOCKED');
+    next = () => response(200, 'Mở khóa tài khoản Customer thành công', active);
+    expect((await unlockCustomerAccount(id)).status).toBe('ACTIVE');
+  });
   it('keeps field errors and clears only the CSRF cache for a CSRF rejection', async () => {
     next = () => response(409, m.emailDuplicate, null, { email: m.emailDuplicate });
     await expect(provisionCustomerAccount(id, { ...fields, customerVersion: '0' })).rejects.toMatchObject({ fieldErrors: { email: m.emailDuplicate } });
     expect(cachedCsrfToken()).not.toBeNull();
-    next = () => response(403, m.csrfInvalid, null);
+    next = () => response(403, 'CSRF token bị thiếu hoặc không hợp lệ. Vui lòng thử lại', null);
     await expect(lockCustomerAccount(id)).rejects.toMatchObject({ message: m.csrfInvalid });
     expect(cachedCsrfToken()).toBeNull();
   });
