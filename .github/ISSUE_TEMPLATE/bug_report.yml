@@ -1,0 +1,71 @@
+name: Bug Report (RentOps Frontend)
+description: Báo cáo lỗi chuẩn hóa theo vòng đời lỗi TC2.5 (gắn Severity, AC ID & Regression Test)
+title: "[BUG][FE] "
+labels: ["status:open"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo cáo lỗi! Vui lòng điền đầy đủ thông tin bên dưới để phân loại (Triage) và bổ sung Regression Test (Vitest / Puppeteer) trước khi đóng Issue.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Mức độ nghiêm trọng (Severity)
+      description: Chọn đúng mức độ theo quy định tại docs/testing/BUG_LIFECYCLE.md
+      options:
+        - "severity:blocker — Chặn luồng chính / Crash trang / Hỏng build"
+        - "severity:critical — Sai logic tài chính / Phân quyền UI / Mất dữ liệu form"
+        - "severity:major — Lỗi tương tác / Toast / Modal nhưng có workaround"
+        - "severity:minor — Lỗi hiển thị nhỏ / Responsive / Chính tả"
+    validations:
+      required: true
+  - type: input
+    id: uc_ac
+    attributes:
+      label: Use Case & Acceptance Criteria liên quan (RTM)
+      placeholder: "VD: UC13 / AC-UC13-01 hoặc UC25 / AC-UC25-01"
+    validations:
+      required: true
+  - type: input
+    id: tc_id
+    attributes:
+      label: Mã Test Case phát hiện lỗi (Excel / RTM)
+      placeholder: "VD: UC13_FUNC_001 hoặc UC25_VAL_001"
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện (Steps to Reproduce)
+      placeholder: |
+        1. Mở trang /properties?tab=areas...
+        2. Nhấn '+ Thêm khu vực mới', nhập dữ liệu hợp lệ và lưu...
+        3. Quan sát thông báo & bảng danh sách...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Kết quả mong đợi (Expected) vs Thực tế (Actual)
+      placeholder: |
+        - **Expected:** ...
+        - **Actual:** ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Môi trường, Trình duyệt & Ảnh chụp (nếu có)
+      placeholder: "Chrome/Edge, kích thước màn hình (375px / 1440px), console error..."
+    validations:
+      required: false
+  - type: textarea
+    id: regression
+    attributes:
+      label: Regression Test & Commit Fix (Điền khi chuyển sang status:fixed)
+      placeholder: |
+        - **Commit / PR Fix:** #...
+        - **Regression Test:** `tests/xxx.test.tsx` (`it('UCxx_...')`)
+        - **CI Verification:** `npm run test:coverage` PASS 100%
+    validations:
+      required: false
