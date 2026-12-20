@@ -10,6 +10,8 @@ interface Props {
   selected?: SearchCustomer;
   query: string;
   disabled: boolean;
+  invalid?: boolean;
+  describedBy?: string;
   onQuery: (query: string) => void;
   onSelect: (id: string) => void;
   onAdd: () => void;
@@ -39,7 +41,7 @@ function Profile({ customer, term = '' }: { customer: SearchCustomer; term?: str
   </>;
 }
 
-export function CustomerSearchCombobox({ id, customers, selected, query, disabled, onQuery, onSelect, onAdd }: Props) {
+export function CustomerSearchCombobox({ id, customers, selected, query, disabled, invalid, describedBy, onQuery, onSelect, onAdd }: Props) {
   const results = useMemo(() => searchCustomers(customers, query), [customers, query]);
   const term = searchTerm(query);
   const { input, popup, list, active, resetPicker, visible, setOpen, limit, setLimit, onKeyDown } =
@@ -67,6 +69,7 @@ export function CustomerSearchCombobox({ id, customers, selected, query, disable
     </svg>
     <input id={id} ref={input} role="combobox" aria-expanded={visible} aria-autocomplete="list"
       aria-controls={visible ? list : undefined} aria-activedescendant={visible && results[active] ? list + active : undefined}
+      aria-invalid={invalid || undefined} aria-describedby={describedBy}
       autoComplete="off" required disabled={disabled} placeholder="Tìm tên, số điện thoại hoặc 4 số cuối CCCD"
       value={query} onChange={e => reset(e.target.value)} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
       onKeyDown={onKeyDown} />

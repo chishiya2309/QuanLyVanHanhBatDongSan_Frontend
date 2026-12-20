@@ -6,6 +6,9 @@ import { formatDateDisplay } from '../../utils/customerValidation';
 import { toIsoDate } from '../../utils/contractDate';
 import { ContractDateInput } from './ContractDateInput';
 import { VndMoneyInput } from './VndMoneyInput';
+import { BillingCycleInput } from './BillingCycleInput';
+import { parseBillingCycle } from '../../utils/billingCycle';
+import { MAX_ROOM_PRICE } from '../../utils/vndInput';
 import './contracts.css';
 
 interface ConvertDepositToRentalModalProps {
@@ -31,7 +34,7 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
   const [endDateText, setEndDateText] = useState('');
   const [rentDigits, setRentDigits] = useState('');
   const [depositDigits, setDepositDigits] = useState('');
-  const [cycleMonths, setCycleMonths] = useState<number>(1);
+  const [cycleInput, setCycleInput] = useState('1');
   const [billingAnchor, setBillingAnchor] = useState<number>(1);
 
   const startDate = toIsoDate(startDateText);
@@ -67,7 +70,7 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
       // Giá thuê
       setRentDigits('');
 
-      setCycleMonths(1);
+      setCycleInput('1');
       setBillingAnchor(1);
       setFieldErrors({});
       setGeneralError(null);
@@ -91,14 +94,21 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
 
     if (rent === '' || typeof rent !== 'number' || rent <= 0) {
       errors.rent = 'Giá thuê phòng hàng tháng phải lớn hơn 0';
+    } else if (!Number.isSafeInteger(rent) || rent > MAX_ROOM_PRICE) {
+      errors.rent = 'Giá thuê hàng tháng không được vượt quá 999.999.999.999 VNĐ';
     }
 
-    if (depositRequired !== '' && typeof depositRequired === 'number' && depositRequired < 0) {
-      errors.depositRequired = 'Tiền cọc cam kết không được nhỏ hơn 0';
+    if (depositRequired !== '' && typeof depositRequired === 'number') {
+      if (depositRequired < 0) {
+        errors.depositRequired = 'Tiền cọc cam kết không được nhỏ hơn 0';
+      } else if (!Number.isSafeInteger(depositRequired) || depositRequired > MAX_ROOM_PRICE) {
+        errors.depositRequired = 'Tiền cọc cam kết không được vượt quá 999.999.999.999 VNĐ';
+      }
     }
 
-    if (!cycleMonths || cycleMonths < 1) {
-      errors.cycleMonths = 'Chu kỳ thanh toán phải từ 1 tháng trở lên';
+    const parsedCycle = parseBillingCycle(cycleInput);
+    if (parsedCycle.error || parsedCycle.value === null) {
+      errors.cycleMonths = parsedCycle.error || 'Chu kỳ thanh toán phải là số nguyên từ 1 đến 60 tháng';
     }
 
     if (!billingAnchor || billingAnchor < 1 || billingAnchor > 31) {
@@ -106,7 +116,24 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
     }
 
     setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+    if (Object.keys(errors).length > 0) {
+      const idMap: Record<string, string> = {
+        rent: 'convert-rent',
+        startDate: 'convert-start-date',
+        endDate: 'convert-end-date',
+        depositRequired: 'convert-deposit-req',
+        cycleMonths: 'convert-cycle',
+        billingAnchor: 'convert-billing-anchor',
+      };
+      const firstKey = Object.keys(idMap).find((k) => errors[k]);
+      if (firstKey) {
+        const el = document.getElementById(idMap[firstKey]);
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      }
+      return false;
+    }
+    return true;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -117,6 +144,8 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
       return;
     }
 
+    const parsedCycle = parseBillingCycle(cycleInput);
+
     try {
       setSubmitting(true);
       const input: ConvertDepositToRentalInput = {
@@ -124,7 +153,7 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
         endDate,
         rent: Number(rent),
         depositRequired: depositRequired !== '' ? Number(depositRequired) : undefined,
-        cycleMonths: Number(cycleMonths),
+        cycleMonths: parsedCycle.value!,
         billingAnchor: Number(billingAnchor),
       };
 
@@ -339,27 +368,25 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
 
             {/* Chu kỳ & Ngày chốt */}
             <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="convert-cycle">
-                  Chu kỳ thanh toán <span style={{ color: 'var(--color-error)' }}>*</span>
-                </label>
-                <select
-                  id="convert-cycle"
-                  value={cycleMonths}
-                  onChange={(e) => setCycleMonths(Number(e.target.value))}
-                  disabled={submitting}
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                >
-                  <option value={1}>1 tháng / lần</option>
-                  <option value={2}>2 tháng / lần</option>
-                  <option value={3}>3 tháng / lần (Theo quý)</option>
-                  <option value={6}>6 tháng / lần (Nửa năm)</option>
-                  <option value={12}>12 tháng / lần (Theo năm)</option>
-                </select>
-                {fieldErrors.cycleMonths && (
-                  <span style={{ fontSize: '12px', color: 'var(--color-error)' }}>{fieldErrors.cycleMonths}</span>
-                )}
-              </div>
+              <BillingCycleInput
+                id="convert-cycle"
+                value={cycleInput}
+                disabled={submitting}
+                error={fieldErrors.cycleMonths}
+                onChange={(val) => {
+                  setCycleInput(val);
+                  if (fieldErrors.cycleMonths) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.cycleMonths;
+                      return next;
+                    });
+                  }
+                }}
+                onBlur={(err) => {
+                  if (err) setFieldErrors((prev) => ({ ...prev, cycleMonths: err }));
+                }}
+              />
 
               <div className="form-group">
                 <label htmlFor="convert-billing-anchor">

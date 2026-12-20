@@ -144,13 +144,43 @@ it('TC-UC27-01 [BVA] requires an available room, dates in order and positive ren
 
   const rent = screen.getByLabelText(/Giá thuê thỏa thuận/);
   const deposit = screen.getByLabelText(/Tiền cọc cam kết HĐ/);
+  change(rent, 'năm triệu');
+  expect((rent as HTMLInputElement).value).toBe('');
+  change(rent, '@#$%');
+  expect((rent as HTMLInputElement).value).toBe('');
+  change(rent, '999999999999999999');
+  change(deposit, '999999999999999999');
+  submit();
+  expect(rent.getAttribute('aria-invalid')).toBe('true');
+  expect(deposit.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText(/Giá thuê hàng tháng không được vượt quá 999\.999\.999\.999 VNĐ/)).toBeTruthy();
+  expect(screen.getByText(/Tiền cọc cam kết không được vượt quá 999\.999\.999\.999 VNĐ/)).toBeTruthy();
+  expect(create).not.toHaveBeenCalled();
+
   change(rent, '0');
   submit();
   expect(screen.getByText(/Giá thuê phòng hàng tháng phải lớn/)).toBeTruthy();
+  expect(rent.getAttribute('aria-invalid')).toBe('true');
 
+  change(rent, '250000000');
+  expect((rent as HTMLInputElement).value).toBe('250.000.000');
+  change(deposit, '750000000');
+  expect((deposit as HTMLInputElement).value).toBe('750.000.000');
   change(rent, '2000000');
   expect((rent as HTMLInputElement).value).toBe('2.000.000');
   change(deposit, '0');
+
+  // UC27_VAL_005: Billing cycle rejects decimal, text, and out-of-range values inline
+  const cycleInput = screen.getByLabelText(/Chu kỳ thanh toán/);
+  for (const invalidCycle of ['1.5', 'ba tháng', '99999']) {
+    change(cycleInput, invalidCycle);
+    submit();
+    expect(cycleInput.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/Chu kỳ thanh toán phải là số nguyên từ 1 đến 60 tháng/)).toBeTruthy();
+  }
+  fireEvent.click(screen.getByRole('button', { name: '3 tháng' }));
+  expect((cycleInput as HTMLInputElement).value).toBe('3');
+  change(cycleInput, '4');
 
   const startDateInput = screen.getByLabelText(/Ngày bắt đầu thuê/);
   const endDateInput = screen.getByLabelText(/Ngày kết thúc thuê/);
@@ -165,7 +195,7 @@ it('TC-UC27-01 [BVA] requires an available room, dates in order and positive ren
   await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalledWith(contract));
   expect(create).toHaveBeenCalledWith(expect.objectContaining({
     roomId: room.id, customerId: customer.id, rent: 2000000, depositRequired: 0,
-    startDate: '2030-01-15', endDate: '2031-01-15', billingAnchor: 15,
+    cycleMonths: 4, startDate: '2030-01-15', endDate: '2031-01-15', billingAnchor: 15,
   }));
 });
 

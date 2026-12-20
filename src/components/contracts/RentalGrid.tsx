@@ -4,6 +4,7 @@ import { buildRentalContractUrl } from '../../utils/rentalContractNavigation';
 import { formatDateDisplay } from '../../utils/customerValidation';
 import { toIsoDate } from '../../utils/contractDate';
 import './depositGrid.css';
+import './rentalGrid.css';
 
 const statusLabels: Record<RentalStatus, string> = {
   ACTIVE: 'Đang hiệu lực',
@@ -198,19 +199,18 @@ function CompactDateFilter({
   };
 
   return (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+    <label className="rg-filter-field">
       <span>{label}</span>
-      <span className="deposit-date" style={{ display: 'inline-block', width: '142px' }}>
+      <span className="rg-date">
         <input
           type="text"
           inputMode="numeric"
           placeholder="dd/mm/yyyy"
           aria-label={label}
           value={text}
-          style={{ width: '100%', paddingRight: '34px' }}
           onChange={(e) => handleText(e.target.value)}
         />
-        <span className="deposit-calendar" style={{ width: '32px' }}>
+        <span className="rg-date-btn">
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <rect x="3" y="5" width="18" height="16" rx="2" />
             <path d="M7 3v5M17 3v5M3 10h18" />
@@ -280,7 +280,7 @@ export function RentalGrid(props: RentalGridProps) {
   const startPage = Math.max(0, Math.min(page - 2, pages - 5));
 
   return (
-    <section className="dg" aria-label="Danh sách hợp đồng thuê" aria-busy={loading}>
+    <section className="dg rg" aria-label="Danh sách hợp đồng thuê" aria-busy={loading}>
       {summary && (
         <div className="dg-cards">
           {cards.map(([key, label, note]) => {
@@ -340,26 +340,32 @@ export function RentalGrid(props: RentalGridProps) {
       </div>
 
       {advanced && (
-        <div className="dg-tools">
-          <select
-            aria-label="Tình trạng thu cọc"
-            value={route.payment || ''}
-            onChange={(e) => change({ payment: e.target.value || undefined })}
-          >
-            <option value="">Tất cả tình trạng cọc</option>
-            <option value="unpaid">Chưa thu cọc</option>
-            <option value="partial">Thu cọc một phần</option>
-            <option value="paid">Đã thu đủ cọc</option>
-            <option value="refunded">Đã hoàn cọc</option>
-          </select>
-          <select
-            aria-label="Lọc theo mốc ngày"
-            value={route.dateField || 'endDate'}
-            onChange={(e) => change({ dateField: e.target.value })}
-          >
-            <option value="endDate">Ngày kết thúc</option>
-            <option value="startDate">Ngày bắt đầu</option>
-          </select>
+        <div className="rg-filter-panel">
+          <label className="rg-filter-field">
+            <span>Tình trạng thu cọc</span>
+            <select
+              aria-label="Tình trạng thu cọc"
+              value={route.payment || ''}
+              onChange={(e) => change({ payment: e.target.value || undefined })}
+            >
+              <option value="">Tất cả tình trạng cọc</option>
+              <option value="unpaid">Chưa thu cọc</option>
+              <option value="partial">Thu cọc một phần</option>
+              <option value="paid">Đã thu đủ cọc</option>
+              <option value="refunded">Đã hoàn cọc</option>
+            </select>
+          </label>
+          <label className="rg-filter-field">
+            <span>Mốc ngày lọc</span>
+            <select
+              aria-label="Lọc theo mốc ngày"
+              value={route.dateField || 'endDate'}
+              onChange={(e) => change({ dateField: e.target.value })}
+            >
+              <option value="endDate">Ngày kết thúc</option>
+              <option value="startDate">Ngày bắt đầu</option>
+            </select>
+          </label>
           <CompactDateFilter
             label="Từ ngày"
             isoValue={route.from || ''}
@@ -479,8 +485,8 @@ export function RentalGrid(props: RentalGridProps) {
                     <td>
                       <button
                         type="button"
-                        className="dg-text dg-code"
-                        style={{ whiteSpace: 'nowrap' }}
+                        className="dg-text rg-code"
+                        title={c.contractNumber}
                         onClick={() => props.onDetail(c)}
                       >
                         {c.contractNumber}
@@ -489,23 +495,23 @@ export function RentalGrid(props: RentalGridProps) {
                         Từ {formatDateDisplay(c.startDate)}
                       </small>
                     </td>
-                    <td>
-                      <strong style={{ whiteSpace: 'nowrap' }}>{roomCode}</strong>
-                      {locationText && <small>{locationText}</small>}
+                    <td data-label="Phòng">
+                      <strong className="rg-ellipsis" title={roomCode}>{roomCode}</strong>
+                      {locationText && <small className="rg-ellipsis" title={locationText}>{locationText}</small>}
                     </td>
-                    <td>
-                      <strong>{c.customerName}</strong>
+                    <td data-label="Khách thuê">
+                      <strong className="rg-ellipsis" title={c.customerName}>{c.customerName}</strong>
                       {c.customerPhone && <small>{c.customerPhone}</small>}
                     </td>
-                    <td className="dg-money">
+                    <td className="dg-money" data-label="Giá thuê">
                       <strong style={{ whiteSpace: 'nowrap' }}>
                         {c.currentRent != null ? money(c.currentRent) : '---'}
                       </strong>
-                      <small style={{ whiteSpace: 'nowrap' }}>
+                      <small>
                         Kỳ {c.cycleMonths} tháng · Chốt ngày {c.billingAnchor}
                       </small>
                     </td>
-                    <td className="dg-money">
+                    <td className="dg-money" data-label="Tiền cọc">
                       <strong style={{ whiteSpace: 'nowrap' }}>{money(c.depositRequired || 0)}</strong>
                       {depositNote && (
                         <small className={depositNote.startsWith('Thiếu') || depositNote === 'Chưa thu' ? 'dg-soon' : ''}>
@@ -513,11 +519,11 @@ export function RentalGrid(props: RentalGridProps) {
                         </small>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Hết hạn">
                       <ExpiryCell contract={c} today={result.today} />
                     </td>
-                    <td>
-                      <span className={`badge-status-${c.status.toLowerCase()}`}>
+                    <td data-label="Trạng thái">
+                      <span className={`badge-status-${c.status.toLowerCase()} rg-badge`}>
                         {statusLabels[c.status] || c.status}
                       </span>
                     </td>

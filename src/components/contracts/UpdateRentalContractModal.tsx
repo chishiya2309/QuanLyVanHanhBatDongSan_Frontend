@@ -6,6 +6,9 @@ import {
 } from '../../services/rentalContractApi';
 import { formatDateDisplay } from '../../utils/customerValidation';
 import { VndMoneyInput } from './VndMoneyInput';
+import { BillingCycleInput } from './BillingCycleInput';
+import { parseBillingCycle } from '../../utils/billingCycle';
+import { MAX_ROOM_PRICE } from '../../utils/vndInput';
 import './contracts.css';
 
 interface UpdateRentalContractModalProps {
@@ -24,15 +27,25 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
   onSessionExpired,
 }) => {
   const [depositDigits, setDepositDigits] = useState('');
-  const [cycleMonths, setCycleMonths] = useState<number>(1);
+  const [cycleInput, setCycleInput] = useState('1');
   const [billingAnchor, setBillingAnchor] = useState<number>(1);
   const [contactInfo, setContactInfo] = useState('');
   const [note, setNote] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const depositRequired = depositDigits === '' || depositDigits === '-' ? '' : Number(depositDigits);
   const isBillingCycleLocked = Boolean(contract?.billingCycleLocked);
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -40,14 +53,16 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
       if (!active) return;
       if (!isOpen || !contract) {
         setErrorMessage(null);
+        setFieldErrors({});
         return;
       }
 
       setDepositDigits(String(Math.round(contract.depositRequired ?? 0)));
-      setCycleMonths(contract.cycleMonths || 1);
+      setCycleInput(String(contract.cycleMonths || 1));
       setBillingAnchor(contract.billingAnchor || 1);
       setContactInfo(contract.contactInfo ?? '');
       setNote(contract.note ?? '');
+      setFieldErrors({});
     });
     return () => { active = false; };
   }, [isOpen, contract]);
@@ -57,16 +72,30 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
     if (!contract) return;
     setErrorMessage(null);
 
+    const errors: Record<string, string> = {};
     if (depositRequired === '' || Number(depositRequired) < 0) {
-      setErrorMessage('Tiền cọc cam kết không được âm');
-      return;
+      errors.depositRequired = 'Tiền cọc cam kết không được âm';
+    } else if (!Number.isSafeInteger(Number(depositRequired)) || Number(depositRequired) > MAX_ROOM_PRICE) {
+      errors.depositRequired = 'Tiền cọc cam kết không được vượt quá 999.999.999.999 VNĐ';
     }
-    if (cycleMonths < 1) {
-      setErrorMessage('Chu kỳ thanh toán phải từ 1 tháng trở lên');
-      return;
+    const parsedCycle = isBillingCycleLocked ? { value: contract.cycleMonths || 1 } : parseBillingCycle(cycleInput);
+    if (!isBillingCycleLocked && (parsedCycle.error || parsedCycle.value === null)) {
+      errors.cycleMonths = parsedCycle.error || 'Chu kỳ thanh toán phải là số nguyên từ 1 đến 60 tháng';
     }
-    if (billingAnchor < 1 || billingAnchor > 31) {
-      setErrorMessage('Ngày chốt hóa đơn phải từ ngày 1 đến 31');
+    if (!isBillingCycleLocked && (billingAnchor < 1 || billingAnchor > 31)) {
+      errors.billingAnchor = 'Ngày chốt hóa đơn phải từ ngày 1 đến 31';
+    }
+
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      const firstId = errors.depositRequired
+        ? 'update-deposit-required'
+        : errors.cycleMonths
+          ? 'update-cycle-months'
+          : 'update-billing-anchor';
+      const el = document.getElementById(firstId);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
       return;
     }
 
@@ -74,7 +103,7 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
       setSubmitting(true);
       const response = await rentalContractApi.updateActiveRentalContract(contract.id, {
         depositRequired: Number(depositRequired),
-        ...(isBillingCycleLocked ? {} : { cycleMonths, billingAnchor }),
+        ...(isBillingCycleLocked ? {} : { cycleMonths: parsedCycle.value!, billingAnchor }),
         contactInfo: contactInfo.trim(),
         note: note.trim(),
       });
@@ -179,8 +208,17 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
                 placeholder="Ví dụ: 4.500.000"
                 required
                 disabled={submitting}
-                onChange={setDepositDigits}
+                error={fieldErrors.depositRequired}
+                onChange={(val) => {
+                  setDepositDigits(val);
+                  clearFieldError('depositRequired');
+                }}
               />
+              {fieldErrors.depositRequired && (
+                <small id="update-deposit-required-error" className="field-error-text" role="alert">
+                  {fieldErrors.depositRequired}
+                </small>
+              )}
               <small style={{ color: '#64748b', fontSize: '12px', display: 'block', marginTop: '4px' }}>
                 Thay đổi nghĩa vụ tiền cọc cam kết trên văn bản hợp đồng. Thao tác này không tạo phiếu thu/chi tiền mặt tự động.
               </small>
@@ -188,25 +226,21 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
 
             {/* Chu kỳ thanh toán và Ngày chốt hóa đơn */}
             <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="update-cycle-months" className="form-label required">
-                  Chu kỳ thanh toán
-                </label>
-                <select
-                  id="update-cycle-months"
-                  className="form-control"
-                  value={cycleMonths}
-                  onChange={(e) => setCycleMonths(Number(e.target.value))}
-                  disabled={submitting || isBillingCycleLocked}
-                  required
-                >
-                  <option value={1}>1 tháng / lần</option>
-                  <option value={2}>2 tháng / lần</option>
-                  <option value={3}>3 tháng / lần</option>
-                  <option value={6}>6 tháng / lần</option>
-                  <option value={12}>12 tháng (1 năm) / lần</option>
-                </select>
-              </div>
+              <BillingCycleInput
+                id="update-cycle-months"
+                value={cycleInput}
+                disabled={submitting || isBillingCycleLocked}
+                error={fieldErrors.cycleMonths}
+                onChange={(val) => {
+                  setCycleInput(val);
+                  clearFieldError('cycleMonths');
+                }}
+                onBlur={(err) => {
+                  if (!isBillingCycleLocked && err) {
+                    setFieldErrors((prev) => ({ ...prev, cycleMonths: err }));
+                  }
+                }}
+              />
 
               <div className="form-group">
                 <label htmlFor="update-billing-anchor" className="form-label required">

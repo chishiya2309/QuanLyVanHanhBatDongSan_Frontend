@@ -10,6 +10,8 @@ interface Props {
   rooms: Room[];
   selected?: Room;
   disabled: boolean;
+  invalid?: boolean;
+  describedBy?: string;
   priceDisplay?: 'deposit' | 'rent';
   onSelect: (room?: Room) => void;
   onReload: () => void;
@@ -33,7 +35,7 @@ function highlight(text: string, terms: string[]) {
   });
 }
 
-export function RoomSearchCombobox({ rooms, selected, disabled, priceDisplay = 'deposit', onSelect, onReload }: Props) {
+export function RoomSearchCombobox({ rooms, selected, disabled, invalid, describedBy, priceDisplay = 'deposit', onSelect, onReload }: Props) {
   const [building, setBuilding] = useState('');
   const [floor, setFloor] = useState('');
   const [query, setQuery] = useState('');
@@ -94,6 +96,7 @@ export function RoomSearchCombobox({ rooms, selected, disabled, priceDisplay = '
       <input id="room-select" role="combobox" ref={input} required autoComplete="off" aria-autocomplete="list"
         placeholder="Tìm mã phòng, tên phòng, tòa nhà…" value={query} disabled={disabled}
         aria-expanded={visible} aria-controls={visible ? list : undefined}
+        aria-invalid={invalid || undefined} aria-describedby={describedBy}
         aria-activedescendant={visible && results[active] ? list + active : undefined}
         onChange={e => reset(e.target.value)} onKeyDown={onKeyDown}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} />
