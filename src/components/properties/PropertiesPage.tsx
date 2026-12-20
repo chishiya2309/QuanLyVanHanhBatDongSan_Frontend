@@ -111,9 +111,11 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
     });
   }, [onSessionExpired, setBanner]);
 
-  const loadData = async () => {
+  const loadData = async (clearBanner = false) => {
     setLoading(true);
-    setBanner(null);
+    if (clearBanner) {
+      setBanner(null);
+    }
     try {
       applyData(await fetchProperties());
     } catch (err) {
@@ -395,7 +397,7 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
                 <option value="INACTIVE">Ngừng hoạt động</option>
               </select>
             </div>
-            <button type="button" className="prop-btn prop-btn--outline" onClick={loadData} disabled={loading}>
+            <button type="button" className="prop-btn prop-btn--outline" onClick={() => void loadData(true)} disabled={loading}>
               Tải lại
             </button>
           </div>
@@ -509,7 +511,7 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
                 <option value="INACTIVE">Ngừng hoạt động</option>
               </select>
             </div>
-            <button type="button" className="prop-btn prop-btn--outline" onClick={loadData} disabled={loading}>
+            <button type="button" className="prop-btn prop-btn--outline" onClick={() => void loadData(true)} disabled={loading}>
               Tải lại
             </button>
           </div>
