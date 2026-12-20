@@ -4,6 +4,8 @@ import {
   rentalContractApi,
   RentalContractApiError,
 } from '../../services/rentalContractApi';
+import { formatDateDisplay } from '../../utils/customerValidation';
+import { VndMoneyInput } from './VndMoneyInput';
 import './contracts.css';
 
 interface UpdateRentalContractModalProps {
@@ -21,13 +23,14 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
   contract,
   onSessionExpired,
 }) => {
-  const [depositRequired, setDepositRequired] = useState<number | ''>('');
+  const [depositDigits, setDepositDigits] = useState('');
   const [cycleMonths, setCycleMonths] = useState<number>(1);
   const [billingAnchor, setBillingAnchor] = useState<number>(1);
   const [note, setNote] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const depositRequired = depositDigits === '' || depositDigits === '-' ? '' : Number(depositDigits);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +41,7 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
         return;
       }
 
-      setDepositRequired(contract.depositRequired ?? 0);
+      setDepositDigits(String(Math.round(contract.depositRequired ?? 0)));
       setCycleMonths(contract.cycleMonths || 1);
       setBillingAnchor(contract.billingAnchor || 1);
       setNote('');
@@ -150,11 +153,11 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
               </div>
               <div>
                 <span style={{ color: 'var(--color-muted)' }}>Ngày bắt đầu: </span>
-                <strong>{contract.startDate}</strong>
+                <strong>{formatDateDisplay(contract.startDate)}</strong>
               </div>
               <div>
                 <span style={{ color: 'var(--color-muted)' }}>Ngày kết thúc: </span>
-                <strong>{contract.endDate}</strong>
+                <strong>{formatDateDisplay(contract.endDate)}</strong>
               </div>
             </div>
 
@@ -164,25 +167,17 @@ export const UpdateRentalContractModal: React.FC<UpdateRentalContractModalProps>
 
             {/* Editable deposit required */}
             <div className="form-group">
-              <label className="form-label required">Tiền cọc cam kết điều khoản HĐ (VNĐ)</label>
-              <div className="input-group">
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  className="form-control"
-                  placeholder="Ví dụ: 4500000"
-                  value={depositRequired}
-                  onChange={(e) => setDepositRequired(e.target.value === '' ? '' : Number(e.target.value))}
-                  required
-                />
-                <span className="input-suffix">VNĐ</span>
-              </div>
-              {depositRequired !== '' && Number(depositRequired) >= 0 && (
-                <small style={{ color: 'var(--color-muted)', display: 'block', marginTop: '4px' }}>
-                  {Number(depositRequired).toLocaleString('vi-VN')} đ
-                </small>
-              )}
+              <label htmlFor="update-deposit-required" className="form-label required">
+                Tiền cọc cam kết điều khoản HĐ (VNĐ) (*)
+              </label>
+              <VndMoneyInput
+                id="update-deposit-required"
+                value={depositDigits}
+                placeholder="Ví dụ: 4.500.000"
+                required
+                disabled={submitting}
+                onChange={setDepositDigits}
+              />
               <small style={{ color: '#64748b', fontSize: '12px', display: 'block', marginTop: '4px' }}>
                 Thay đổi nghĩa vụ tiền cọc cam kết trên văn bản hợp đồng. Thao tác này không tạo phiếu thu/chi tiền mặt tự động.
               </small>

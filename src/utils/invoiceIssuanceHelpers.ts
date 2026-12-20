@@ -37,7 +37,7 @@ export function mapIssuanceErrorGuidance(
       return {
         message: error.message,
         needsReloadReview: true,
-        fixRoute: { label: 'Quay lại rà soát nháp (UC48)', href: returnTo },
+        fixRoute: { label: 'Quay lại rà soát nháp', href: returnTo },
       };
     case 'INVOICE_CALCULATION_INCOMPLETE':
     case 'INVOICE_CALCULATION_INVALID':
@@ -46,14 +46,14 @@ export function mapIssuanceErrorGuidance(
     case 'INVOICE_INVALID_DUE_DATE':
       return {
         message: error.message,
-        fixRoute: { label: 'Chỉnh sửa hóa đơn nháp (UC48)', href: returnTo },
+        fixRoute: { label: 'Chỉnh sửa hóa đơn nháp', href: returnTo },
       };
     case 'INVOICE_NO_PAYMENT_METHOD':
     case 'INVOICE_TRANSFER_UNAVAILABLE_CONFIRM_CASH':
       return {
         message: error.message,
         fixRoute: context.roomId
-          ? { label: 'Cấu hình thanh toán phòng (UC42)', href: paymentPolicyUrl(context.roomId, returnTo) }
+          ? { label: 'Cấu hình thanh toán phòng', href: paymentPolicyUrl(context.roomId, returnTo) }
           : undefined,
       };
     default:

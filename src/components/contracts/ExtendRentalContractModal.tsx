@@ -4,6 +4,8 @@ import {
   rentalContractApi,
   RentalContractApiError,
 } from '../../services/rentalContractApi';
+import { toIsoDate } from '../../utils/contractDate';
+import { ContractDateInput } from './ContractDateInput';
 import './contracts.css';
 
 interface ExtendRentalContractModalProps {
@@ -64,11 +66,12 @@ export const ExtendRentalContractModal: React.FC<ExtendRentalContractModalProps>
   contract,
   onSessionExpired,
 }) => {
-  const [newEndDate, setNewEndDate] = useState('');
+  const [newEndDateText, setNewEndDateText] = useState('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const newEndDate = toIsoDate(newEndDateText);
 
   useEffect(() => {
     let active = true;
@@ -78,15 +81,15 @@ export const ExtendRentalContractModal: React.FC<ExtendRentalContractModalProps>
         setErrorMessage(null);
         setFieldErrors({});
         setReason('');
-        setNewEndDate('');
+        setNewEndDateText('');
         return;
       }
 
       // Mặc định chọn nhanh +6 tháng từ ngày kết thúc hiện tại
       if (contract.endDate) {
-        setNewEndDate(addMonthsToDateString(contract.endDate, 6));
+        setNewEndDateText(formatDateDisplay(addMonthsToDateString(contract.endDate, 6)));
       } else {
-        setNewEndDate('');
+        setNewEndDateText('');
       }
       setReason('');
       setErrorMessage(null);
@@ -103,7 +106,7 @@ export const ExtendRentalContractModal: React.FC<ExtendRentalContractModalProps>
   const handleQuickAdd = (months: number) => {
     if (!contract.endDate) return;
     const computed = addMonthsToDateString(contract.endDate, months);
-    setNewEndDate(computed);
+    setNewEndDateText(formatDateDisplay(computed));
     if (fieldErrors.newEndDate) {
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -294,36 +297,27 @@ export const ExtendRentalContractModal: React.FC<ExtendRentalContractModalProps>
             </div>
 
             {/* New End Date */}
-            <div className="form-group">
-              <label htmlFor="extend-new-end-date">
-                Ngày kết thúc mới <span style={{ color: '#dc2626' }}>*</span>
-              </label>
-              <input
-                id="extend-new-end-date"
-                type="date"
-                min={minDate}
-                value={newEndDate}
-                onChange={(e) => {
-                  setNewEndDate(e.target.value);
-                  if (fieldErrors.newEndDate) {
-                    setFieldErrors((prev) => {
-                      const next = { ...prev };
-                      delete next.newEndDate;
-                      return next;
-                    });
-                  }
-                }}
-                disabled={submitting}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  borderColor: fieldErrors.newEndDate ? '#ef4444' : undefined,
-                }}
-              />
-              {fieldErrors.newEndDate && (
-                <span style={{ fontSize: '12px', color: '#dc2626' }}>{fieldErrors.newEndDate}</span>
-              )}
-            </div>
+            <ContractDateInput
+              id="extend-new-end-date"
+              label="Ngày kết thúc mới"
+              value={newEndDateText}
+              min={minDate || undefined}
+              disabled={submitting}
+              error={fieldErrors.newEndDate}
+              onChange={(val) => {
+                setNewEndDateText(val);
+                if (fieldErrors.newEndDate) {
+                  setFieldErrors((prev) => {
+                    const next = { ...prev };
+                    delete next.newEndDate;
+                    return next;
+                  });
+                }
+              }}
+              onBlur={(err) => {
+                if (err) setFieldErrors((prev) => ({ ...prev, newEndDate: err }));
+              }}
+            />
 
             {/* Reason */}
             <div className="form-group">

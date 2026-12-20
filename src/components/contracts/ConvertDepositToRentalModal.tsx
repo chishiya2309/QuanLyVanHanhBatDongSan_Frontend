@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { DepositContract } from '../../types/depositContract';
 import type { RentalContract, ConvertDepositToRentalInput } from '../../types/rentalContract';
 import { rentalContractApi, RentalContractApiError } from '../../services/rentalContractApi';
+import { formatDateDisplay } from '../../utils/customerValidation';
+import { toIsoDate } from '../../utils/contractDate';
+import { ContractDateInput } from './ContractDateInput';
+import { VndMoneyInput } from './VndMoneyInput';
 import './contracts.css';
 
 interface ConvertDepositToRentalModalProps {
@@ -23,12 +27,17 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
   onSuccess,
   onSessionExpired,
 }) => {
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [rent, setRent] = useState<number | ''>('');
-  const [depositRequired, setDepositRequired] = useState<number | ''>('');
+  const [startDateText, setStartDateText] = useState('');
+  const [endDateText, setEndDateText] = useState('');
+  const [rentDigits, setRentDigits] = useState('');
+  const [depositDigits, setDepositDigits] = useState('');
   const [cycleMonths, setCycleMonths] = useState<number>(1);
   const [billingAnchor, setBillingAnchor] = useState<number>(1);
+
+  const startDate = toIsoDate(startDateText);
+  const endDate = toIsoDate(endDateText);
+  const rent = rentDigits === '' || rentDigits === '-' ? '' : Number(rentDigits);
+  const depositRequired = depositDigits === '' || depositDigits === '-' ? '' : Number(depositDigits);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -45,18 +54,18 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
     if (isOpen && contract) {
       const initialStart = contract.moveInDate || new Date().toISOString().split('T')[0];
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Reinitialize the existing draft when the dialog opens for a contract.
-      setStartDate(initialStart);
+      setStartDateText(formatDateDisplay(initialStart));
 
       // Mặc định hợp đồng 1 năm
       const startObj = new Date(initialStart);
       startObj.setFullYear(startObj.getFullYear() + 1);
-      setEndDate(startObj.toISOString().split('T')[0]);
+      setEndDateText(formatDateDisplay(startObj.toISOString().split('T')[0]));
 
       // Mặc định tiền cọc kế thừa từ cọc nguồn
-      setDepositRequired(contract.amountRequired || 0);
+      setDepositDigits(String(Math.round(contract.amountRequired || 0)));
 
       // Giá thuê
-      setRent('');
+      setRentDigits('');
 
       setCycleMonths(1);
       setBillingAnchor(1);
@@ -234,133 +243,95 @@ export const ConvertDepositToRentalModal: React.FC<ConvertDepositToRentalModalPr
             {/* Giá thuê */}
             <div className="form-group">
               <label htmlFor="convert-rent">
-                Giá thuê hàng tháng (VNĐ) <span style={{ color: 'var(--color-error)' }}>*</span>
+                Giá thuê hàng tháng (VNĐ/tháng) <span style={{ color: 'var(--color-error)' }}>*</span>
               </label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  id="convert-rent"
-                  type="number"
-                  min="1"
-                  step="any"
-                  placeholder="Ví dụ: 4500000"
-                  value={rent}
-                  onChange={(e) => setRent(e.target.value === '' ? '' : Number(e.target.value))}
-                  disabled={submitting}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    paddingRight: '85px',
-                    borderColor: fieldErrors.rent ? 'var(--color-error)' : undefined,
-                  }}
-                />
-                <span
-                  style={{
-                    position: 'absolute',
-                    right: '12px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    fontSize: '12px',
-                    color: 'var(--color-muted)',
-                    fontWeight: 500,
-                    pointerEvents: 'none',
-                  }}
-                >
-                  VNĐ/tháng
-                </span>
-              </div>
-              {rent !== '' && Number(rent) > 0 && (
-                <span style={{ fontSize: '12px', color: 'var(--color-accent-primary)', fontWeight: 600 }}>
-                  {formatCurrency(Number(rent))} / tháng
-                </span>
-              )}
+              <VndMoneyInput
+                id="convert-rent"
+                value={rentDigits}
+                placeholder="Ví dụ: 4.500.000"
+                required
+                disabled={submitting}
+                error={fieldErrors.rent}
+                onChange={(digits) => {
+                  setRentDigits(digits);
+                  if (fieldErrors.rent) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.rent;
+                      return next;
+                    });
+                  }
+                }}
+              />
               {fieldErrors.rent && <span style={{ fontSize: '12px', color: 'var(--color-error)' }}>{fieldErrors.rent}</span>}
             </div>
 
             {/* Thời hạn thuê */}
             <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="convert-start-date">
-                  Ngày bắt đầu thuê <span style={{ color: 'var(--color-error)' }}>*</span>
-                </label>
-                <input
-                  id="convert-start-date"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  disabled={submitting}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    borderColor: fieldErrors.startDate ? 'var(--color-error)' : undefined,
-                  }}
-                />
-                {fieldErrors.startDate && (
-                  <span style={{ fontSize: '12px', color: 'var(--color-error)' }}>{fieldErrors.startDate}</span>
-                )}
-              </div>
+              <ContractDateInput
+                id="convert-start-date"
+                label="Ngày bắt đầu thuê"
+                value={startDateText}
+                disabled={submitting}
+                error={fieldErrors.startDate}
+                onChange={(val) => {
+                  setStartDateText(val);
+                  if (fieldErrors.startDate) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.startDate;
+                      return next;
+                    });
+                  }
+                }}
+                onBlur={(err) => {
+                  if (err) setFieldErrors((prev) => ({ ...prev, startDate: err }));
+                }}
+              />
 
-              <div className="form-group">
-                <label htmlFor="convert-end-date">
-                  Ngày kết thúc thuê <span style={{ color: 'var(--color-error)' }}>*</span>
-                </label>
-                <input
-                  id="convert-end-date"
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  disabled={submitting}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    borderColor: fieldErrors.endDate ? 'var(--color-error)' : undefined,
-                  }}
-                />
-                {fieldErrors.endDate && (
-                  <span style={{ fontSize: '12px', color: 'var(--color-error)' }}>{fieldErrors.endDate}</span>
-                )}
-              </div>
+              <ContractDateInput
+                id="convert-end-date"
+                label="Ngày kết thúc thuê"
+                value={endDateText}
+                min={startDate || undefined}
+                disabled={submitting}
+                error={fieldErrors.endDate}
+                onChange={(val) => {
+                  setEndDateText(val);
+                  if (fieldErrors.endDate) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.endDate;
+                      return next;
+                    });
+                  }
+                }}
+                onBlur={(err) => {
+                  if (err) setFieldErrors((prev) => ({ ...prev, endDate: err }));
+                }}
+              />
             </div>
 
             {/* Tiền cọc cam kết */}
             <div className="form-group">
               <label htmlFor="convert-deposit-req">Tiền cọc cam kết HĐ thuê (VNĐ)</label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  id="convert-deposit-req"
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="Mặc định lấy từ thỏa thuận cọc"
-                  value={depositRequired}
-                  onChange={(e) => setDepositRequired(e.target.value === '' ? '' : Number(e.target.value))}
-                  disabled={submitting}
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    paddingRight: '55px',
-                    borderColor: fieldErrors.depositRequired ? 'var(--color-error)' : undefined,
-                  }}
-                />
-                <span
-                  style={{
-                    position: 'absolute',
-                    right: '12px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    fontSize: '12px',
-                    color: 'var(--color-muted)',
-                    fontWeight: 500,
-                    pointerEvents: 'none',
-                  }}
-                >
-                  VNĐ
-                </span>
-              </div>
-              {depositRequired !== '' && Number(depositRequired) > 0 && (
-                <span style={{ fontSize: '12px', color: 'var(--color-muted)' }}>
-                  {formatCurrency(Number(depositRequired))}
-                </span>
-              )}
+              <VndMoneyInput
+                id="convert-deposit-req"
+                value={depositDigits}
+                placeholder="Mặc định lấy từ thỏa thuận cọc"
+                disabled={submitting}
+                error={fieldErrors.depositRequired}
+                onChange={(digits) => {
+                  setDepositDigits(digits);
+                  if (fieldErrors.depositRequired) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.depositRequired;
+                      return next;
+                    });
+                  }
+                }}
+              />
               {fieldErrors.depositRequired && (
                 <span style={{ fontSize: '12px', color: 'var(--color-error)' }}>{fieldErrors.depositRequired}</span>
               )}

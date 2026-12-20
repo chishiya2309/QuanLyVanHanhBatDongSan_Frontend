@@ -20,7 +20,10 @@ import { MoveOutHandoverModal } from './MoveOutHandoverModal';
 import { RentalContractDetailDrawer } from './RentalContractDetailDrawer';
 import { DepositCashDrawer } from './DepositCashDrawer';
 import { DocumentExportModal } from './DocumentExportModal';
+import { PropertyToast, type PropertyToastNotice } from '../properties/PropertyToast';
+import { formatDateDisplay } from '../../utils/customerValidation';
 import type { HandoverReport } from '../../types/handover';
+import '../properties/properties.css';
 import './contracts.css';
 
 interface RentalContractsPageProps {
@@ -124,7 +127,11 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
     maxAmount?: number;
   } | null>(null);
 
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<PropertyToastNotice | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
+  const showSuccessToast = useCallback((message: string, action?: PropertyToastNotice['action']) => {
+    setToast({ id: Date.now(), kind: 'success', message, action });
+  }, []);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Fetch expiring count for badge
@@ -402,23 +409,18 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   };
 
   const handleCreateSuccess = (saved: RentalContract) => {
-    setSuccessMessage(
-      `Lập hợp đồng thuê ${saved.contractNumber} thành công! Phòng đã được đồng bộ sang trạng thái ĐANG THUÊ (OCCUPIED).`
+    showSuccessToast(
+      `Lập hợp đồng thuê ${saved.contractNumber} thành công!`,
+      { label: 'Xem chi tiết', run: () => handleOpenDetail(saved) }
     );
     loadContracts();
     fetchExpiringBadge();
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 5000);
   };
 
   const handleUpdateSuccess = (saved: RentalContract) => {
-    setSuccessMessage(`Cập nhật hợp đồng thuê ${saved.contractNumber} thành công!`);
+    showSuccessToast(`Cập nhật hợp đồng thuê ${saved.contractNumber} thành công!`);
     loadContracts();
     fetchExpiringBadge();
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 4000);
   };
 
   const handleOpenExtend = async (contract: { id: string }) => {
@@ -432,7 +434,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   };
 
   const handleExtendSuccess = (saved: RentalContract) => {
-    setSuccessMessage(`Gia hạn hợp đồng ${saved.contractNumber} thành công! Ngày kết thúc mới: ${saved.endDate}`);
+    showSuccessToast(`Gia hạn hợp đồng ${saved.contractNumber} thành công! Ngày kết thúc mới: ${formatDateDisplay(saved.endDate)}`);
     loadContracts();
     fetchExpiringBadge();
     if (activeSubtab === 'expiring') {
@@ -441,9 +443,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
     if (detailContract && detailContract.id === saved.id) {
       setDetailContract(saved);
     }
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 5000);
   };
 
   const handleOpenTransfer = async (contract: { id: string }) => {
@@ -457,7 +456,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   };
 
   const handleTransferSuccess = (saved: RentalContract) => {
-    setSuccessMessage(`Chuyển phòng cho hợp đồng ${saved.contractNumber} thành công! Phòng mới: ${saved.currentRoomCode || ''}`);
+    showSuccessToast(`Chuyển phòng cho hợp đồng ${saved.contractNumber} thành công! Phòng mới: ${saved.currentRoomCode || ''}`);
     loadContracts();
     fetchExpiringBadge();
     if (activeSubtab === 'expiring') {
@@ -466,9 +465,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
     if (detailContract && detailContract.id === saved.id) {
       setDetailContract(saved);
     }
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 5000);
   };
 
   const handleOpenTerminate = async (contract: { id: string }) => {
@@ -482,7 +478,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   };
 
   const handleTerminateSuccess = (record: { contractNumber: string; refundDue: number }) => {
-    setSuccessMessage(
+    showSuccessToast(
       `Thanh lý hợp đồng ${record.contractNumber} thành công! ${record.refundDue > 0
         ? `Số tiền hoàn cọc: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(record.refundDue)}`
         : record.refundDue < 0
@@ -500,9 +496,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         .then((updated) => setDetailContract(updated))
         .catch(() => { });
     }
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 6000);
   };
 
   const handleOpenHandover = async (contract: { id: string }) => {
@@ -516,7 +509,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   };
 
   const handleHandoverSuccess = (report: HandoverReport) => {
-    setSuccessMessage(
+    showSuccessToast(
       report.confirmed
         ? `Xác nhận biên bản bàn giao nhận phòng thành công cho hợp đồng ${report.contractNumber}!`
         : `Lưu nháp biên bản bàn giao nhận phòng thành công cho hợp đồng ${report.contractNumber}!`
@@ -528,9 +521,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         .then((updated) => setDetailContract(updated))
         .catch(() => { });
     }
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 6000);
   };
 
   const handleOpenMoveOut = async (contract: { id: string }) => {
@@ -544,7 +534,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
   };
 
   const handleMoveOutSuccess = (report: HandoverReport) => {
-    setSuccessMessage(
+    showSuccessToast(
       report.confirmed
         ? `Xác nhận biên bản bàn giao trả phòng thành công cho hợp đồng ${report.contractNumber}!`
         : `Lưu nháp biên bản bàn giao trả phòng thành công cho hợp đồng ${report.contractNumber}!`
@@ -556,9 +546,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         .then((updated) => setDetailContract(updated))
         .catch(() => { });
     }
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 6000);
   };
 
   const handleProceedFromMoveOutToTerminate = async (contract: RentalContract, deductionReason?: string) => {
@@ -574,6 +561,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   return (
     <div className="contracts-page">
+      <PropertyToast notice={toast} durationMs={4500} onDismiss={dismissToast} />
       {/* Top tabs navigation between Deposit Contracts & Rental Contracts */}
       <div className="contracts-tabs">
         <button
@@ -581,12 +569,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           className="contracts-tab-btn"
           onClick={() => onNavigate('/deposit-contracts')}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-          </svg>
           Hợp đồng đặt cọc
         </button>
         <button
@@ -594,10 +576,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           className="contracts-tab-btn is-active"
           aria-current="page"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-          </svg>
           Hợp đồng thuê
         </button>
       </div>
@@ -645,13 +623,6 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
           )}
         </button>
       </div>
-
-      {/* Success banner */}
-      {successMessage && (
-        <div className="success-banner" style={{ marginBottom: '16px' }} role="status">
-          {successMessage}
-        </div>
-      )}
 
       {/* Error banner */}
       {loadError && (
@@ -1333,7 +1304,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         maxAmount={depositCashTarget?.maxAmount}
         onClose={() => setDepositCashTarget(null)}
         onSuccess={() => {
-          setSuccessMessage('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi (UC59).');
+          showSuccessToast('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi.');
           void loadContracts();
         }}
       />

@@ -646,7 +646,7 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
                     }}
                     disabled={submitting}
                   />
-                  Ghi nhận hoàn trả tiền cọc ngay vào Sổ thu chi (UC59)
+                  Ghi nhận hoàn trả tiền cọc ngay vào Sổ thu chi
                 </label>
                 {recordRefundNow && (
                   <DepositCashFields
