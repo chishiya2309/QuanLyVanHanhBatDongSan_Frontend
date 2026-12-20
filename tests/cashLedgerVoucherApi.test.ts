@@ -122,7 +122,7 @@ describe('cashLedgerApi - UC60 voucher export', () => {
 
   it('fetchCashVoucherBlob and fetchCashVoucherPreviewBlob create object URLs', async () => {
     mockAuthenticatedFetch.mockResolvedValueOnce(
-      new Response(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), {
+      new Response('%PDF-1.4', {
         status: 200,
         headers: {
           'content-type': 'application/pdf',
@@ -135,7 +135,10 @@ describe('cashLedgerApi - UC60 voucher export', () => {
     expect(fileRes.fileName).toBe('Phieu_chi.pdf');
 
     mockAuthenticatedFetch.mockResolvedValueOnce(
-      new Response(new Blob(['%PDF-preview'], { type: 'application/pdf' }), { status: 200 }),
+      new Response('%PDF-preview', {
+        status: 200,
+        headers: { 'content-type': 'application/pdf' },
+      }),
     );
     const previewUrl = await fetchCashVoucherPreviewBlob('/api/v1/documents/preview/tok-1');
     expect(previewUrl).toBe('blob:http://localhost/voucher-1');
