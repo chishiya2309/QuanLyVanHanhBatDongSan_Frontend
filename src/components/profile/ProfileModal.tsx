@@ -57,6 +57,7 @@ export function ProfileModal({ isOpen, controller: c, onClose, onOpenChangePassw
   const continueRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [brokenRemoteLogoUrl, setBrokenRemoteLogoUrl] = useState<string | null>(null);
   const wasEditing = useRef(false);
   const wasConfirming = useRef(false);
   const isSaving = c.status === 'saving';
@@ -110,6 +111,7 @@ export function ProfileModal({ isOpen, controller: c, onClose, onOpenChangePassw
   };
   const showContent = profile && !c.loadFailed && c.status !== 'loading';
   const name = profile?.role === 'HOST' ? profile.businessName : profile?.fullName || '';
+  const isRemoteLogoBroken = profile?.role === 'HOST' && !!profile.logoUrl && brokenRemoteLogoUrl === profile.logoUrl;
 
   return createPortal(
     <dialog ref={dialogRef} className="profile-dialog" aria-labelledby="profile-title" aria-describedby="profile-description"
@@ -164,7 +166,7 @@ export function ProfileModal({ isOpen, controller: c, onClose, onOpenChangePassw
           {showContent && <>
             <div className="profile-identity">
               {profile.role !== 'CUSTOMER' && <ProfileAvatar name={name} src={profile.role === 'HOST' ? c.removeLogo ? null : c.logoPreviewUrl || profile.logoUrl : null}
-                onImageError={c.logoPreviewUrl ? c.handleLogoPreviewError : undefined} />}
+                onImageError={c.logoPreviewUrl ? c.handleLogoPreviewError : profile.role === 'HOST' && profile.logoUrl ? () => setBrokenRemoteLogoUrl(profile.logoUrl ?? null) : undefined} />}
               <div className="profile-identity-copy"><span className="profile-role">{profileRoleLabels[profile.role]}</span>
                 <p className="profile-identity-name">{name}</p>
                 {profile.role === 'CUSTOMER' && <p className="profile-muted">Chế độ xem</p>}
@@ -191,7 +193,7 @@ export function ProfileModal({ isOpen, controller: c, onClose, onOpenChangePassw
               </div>
               {c.formData.role === 'HOST' && <section className="profile-logo-tools" aria-labelledby="profile-logo-title">
                 <h3 id="profile-logo-title">Logo thương hiệu</h3>
-                <p className="profile-logo-description">{c.removeLogo ? 'Logo sẽ được xóa khi bạn lưu thay đổi.' : c.logoFile ? c.logoFile.name : 'PNG, JPG tối đa 5 MiB'}</p>
+                <p className="profile-logo-description">{c.removeLogo ? 'Logo sẽ được xóa khi bạn lưu thay đổi.' : c.logoFile ? c.logoFile.name : isRemoteLogoBroken ? 'Logo hiện tại không tải được — bạn có thể chọn ảnh mới hoặc xóa logo.' : 'PNG, JPG tối đa 5 MiB'}</p>
                 <div className="profile-logo-actions">
                   <input ref={fileRef} className="visually-hidden" id="profile-logo-file" type="file" accept="image/png,image/jpeg" tabIndex={-1} disabled={isSaving}
                     aria-label="Tệp logo thương hiệu" onChange={(event) => { const file = event.target.files?.[0]; if (file) c.handleLogoSelect(file); event.target.value = ''; }} />
@@ -215,7 +217,7 @@ export function ProfileModal({ isOpen, controller: c, onClose, onOpenChangePassw
           </>}
         </div>
         <footer className="profile-footer">
-          {showContent && !c.isEditing && onOpenChangePassword && <button id="profile-change-password" type="button" className="profile-button profile-button--secondary" onClick={onOpenChangePassword}><Icon name="lock" />Đổi mật khẩu</button>}
+          {(showContent || c.loadFailed) && !c.isEditing && onOpenChangePassword && <button id="profile-change-password" type="button" className="profile-button profile-button--secondary" onClick={onOpenChangePassword}><Icon name="lock" />Đổi mật khẩu</button>}
           {c.loadFailed ? <button type="button" className="profile-button profile-button--primary" onClick={() => void c.fetchProfile()}>Thử lại</button>
             : showContent && (c.isEditing ? <>
               <button type="button" className="profile-button profile-button--secondary" onClick={c.cancelEditing} disabled={isSaving}>Hủy bỏ</button>
