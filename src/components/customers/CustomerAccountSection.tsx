@@ -61,11 +61,21 @@ export function CustomerAccountSection(props: Props) {
           <h2 id={`account-${customer.id}`} ref={title} tabIndex={-1}>Tài khoản truy cập</h2>
           <p className="customer-account-hint">Cấp và quản lý quyền truy cập RentOps của khách thuê.</p>
         </div>
-        {!account.loading && !account.error && account.account && <button type="button" className="customer-button"
-          onClick={() => onNavigate(customerUrl(route, { customerId: customer.id,
-            accountAction: !account.account?.hasAccount ? 'provision' : account.account.status === 'ACTIVE' ? 'lock' : 'unlock' }))}>
-          {!account.account.hasAccount ? 'Cấp tài khoản' : account.account.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-        </button>}
+        {!account.loading && !account.error && account.account && (
+          <div className="customer-account-actions">
+            {account.account.hasAccount && (
+              <button type="button" className="customer-button"
+                onClick={() => onNavigate(customerUrl(route, { customerId: customer.id, accountAction: 'resetPassword' }))}>
+                Đặt lại mật khẩu
+              </button>
+            )}
+            <button type="button" className="customer-button"
+              onClick={() => onNavigate(customerUrl(route, { customerId: customer.id,
+                accountAction: !account.account?.hasAccount ? 'provision' : account.account.status === 'ACTIVE' ? 'lock' : 'unlock' }))}>
+              {!account.account.hasAccount ? 'Cấp tài khoản' : account.account.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+            </button>
+          </div>
+        )}
       </div>
       {notice && <div className={`customer-banner${notice.kind === 'error' ? ' customer-banner--error' : ''}`} role={notice.kind === 'success' ? 'status' : 'alert'}>
         <p>{notice.message}</p><button type="button" className="customer-button" onClick={() => setNotice(null)}>Đóng thông báo</button>

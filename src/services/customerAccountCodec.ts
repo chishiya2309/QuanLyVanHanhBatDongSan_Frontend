@@ -1,5 +1,5 @@
 import { LosslessNumber, stringify } from 'lossless-json';
-import type { CustomerAccountResponse, ProvisionCustomerAccountInput } from '../types/customerAccount';
+import type { CustomerAccountResponse, ProvisionCustomerAccountInput, ResetCustomerAccountPasswordFields } from '../types/customerAccount';
 import { isUuid } from '../utils/customerNavigation';
 import { isRecord, safeVersion } from './customerCodec';
 
@@ -39,4 +39,13 @@ export function encodeProvisionCustomerAccount(input: ProvisionCustomerAccountIn
   }
   return stringify({ email: input.email.trim(), password: input.password, confirmPassword: input.confirmPassword,
     customerVersion: new LosslessNumber(accountVersion(input.customerVersion)) })!;
+}
+
+export function encodeResetCustomerAccountPassword(input: ResetCustomerAccountPasswordFields): string {
+  const allowed = ['password', 'confirmPassword'];
+  if (Object.keys(input).some((key) => !allowed.includes(key)) ||
+      !allowed.every((key) => typeof input[key as keyof ResetCustomerAccountPasswordFields] === 'string')) {
+    throw new Error('Invalid reset password request fields');
+  }
+  return stringify({ password: input.password, confirmPassword: input.confirmPassword })!;
 }

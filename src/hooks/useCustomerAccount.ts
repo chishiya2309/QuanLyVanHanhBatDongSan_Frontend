@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CustomerAccountApiError, getCustomerAccount, lockCustomerAccount, provisionCustomerAccount, unlockCustomerAccount } from '../services/customerAccountApi';
+import { CustomerAccountApiError, getCustomerAccount, lockCustomerAccount, provisionCustomerAccount, resetCustomerAccountPassword, unlockCustomerAccount } from '../services/customerAccountApi';
 import { isCustomerAbort } from '../services/customerApi';
 import { customerAccountMessages as m, type CustomerAccountAction, type CustomerAccountFieldErrors, type CustomerAccountResponse, type ProvisionCustomerAccountFields } from '../types/customerAccount';
 import type { NavigationGuardRegistration } from './useServiceCatalog';
-import { validateCustomerAccount } from '../utils/customerAccountValidation';
+import { validateCustomerAccount, validateCustomerAccountPassword } from '../utils/customerAccountValidation';
 import {
   formatBirthDatePassword,
   generateReadablePassword,
@@ -77,7 +77,9 @@ export function useCustomerAccountDialog(options: DialogOptions) {
   const life = useRef({ active: true, ended: false });
   const lock = useRef(false);
   const controller = useRef<AbortController | null>(null);
-  const initialFields = useRef(buildInitialFields(contactPhone, contactEmail, birthDate));
+  const initialFields = useRef(
+    action === 'provision' ? buildInitialFields(contactPhone, contactEmail, birthDate) : emptyFields()
+  );
   const [fields, setFields] = useState<ProvisionCustomerAccountFields>(() => ({ ...initialFields.current }));
   const [errors, setErrors] = useState<CustomerAccountFieldErrors>({});
   const [snapshot, setSnapshot] = useState<CustomerAccountResponse | null>(null);
@@ -85,12 +87,12 @@ export function useCustomerAccountDialog(options: DialogOptions) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
-  const hasBirthDateDefault = Boolean(initialFields.current.password);
-  const dirty = action === 'provision' && (
+  const hasBirthDateDefault = action === 'provision' && Boolean(initialFields.current.password);
+  const dirty = (action === 'provision' && (
     fields.email !== initialFields.current.email
     || fields.password !== initialFields.current.password
     || fields.confirmPassword !== initialFields.current.confirmPassword
-  );
+  )) || (action === 'resetPassword' && Boolean(fields.password || fields.confirmPassword));
 
   useLayoutEffect(() => {
     life.current = { active: true, ended: false };
@@ -130,7 +132,9 @@ export function useCustomerAccountDialog(options: DialogOptions) {
     return () => { active = false; abortController.abort(); };
   }, [read, current, fatal]);
 
-  const canLeave = useCallback(() => life.current.ended || !lock.current && (!dirty || window.confirm('Bỏ thông tin cấp tài khoản chưa lưu?')), [dirty]);
+  const canLeave = useCallback(() => life.current.ended || !lock.current && (!dirty || window.confirm(
+    action === 'resetPassword' ? 'Bỏ thông tin đặt lại mật khẩu chưa lưu?' : 'Bỏ thông tin cấp tài khoản chưa lưu?'
+  )), [action, dirty]);
   useLayoutEffect(() => {
     registerGuard?.(canLeave);
     return () => registerGuard?.(null);
@@ -159,7 +163,13 @@ export function useCustomerAccountDialog(options: DialogOptions) {
   };
   const change = (key: keyof ProvisionCustomerAccountFields, value: string, validate = false) => {
     setFields((old) => ({ ...old, [key]: value }));
-    setErrors((old) => ({ ...old, [key]: validate ? validateCustomerAccount({ ...fields, [key]: value })[key] : undefined }));
+    const nextFields = { ...fields, [key]: value };
+    setErrors((old) => ({
+      ...old,
+      [key]: validate
+        ? (action === 'resetPassword' ? validateCustomerAccountPassword(nextFields) : validateCustomerAccount(nextFields))[key]
+        : undefined,
+    }));
   };
   const generateRandomPassword = () => {
     const generated = generateReadablePassword(8);
@@ -168,8 +178,8 @@ export function useCustomerAccountDialog(options: DialogOptions) {
   };
   const submit = async (): Promise<keyof ProvisionCustomerAccountFields | null> => {
     if (lock.current || loading || blocked || !snapshot || !current()) return null;
-    if (action === 'provision') {
-      const invalid = validateCustomerAccount(fields);
+    if (action === 'provision' || action === 'resetPassword') {
+      const invalid = action === 'provision' ? validateCustomerAccount(fields) : validateCustomerAccountPassword(fields);
       setErrors(invalid);
       if (Object.keys(invalid).length) return firstFieldError(invalid);
     }
@@ -179,10 +189,15 @@ export function useCustomerAccountDialog(options: DialogOptions) {
       const normalizedIdentifier = normalizeLoginIdentifier(fields.email);
       const result = action === 'provision'
         ? await provisionCustomerAccount(customerId, { ...fields, email: normalizedIdentifier, customerVersion: snapshot.customerVersion }, controller.current.signal, current)
-        : action === 'lock' ? await lockCustomerAccount(customerId, controller.current.signal, current)
-          : await unlockCustomerAccount(customerId, controller.current.signal, current);
+        : action === 'resetPassword'
+          ? await resetCustomerAccountPassword(customerId, { password: fields.password, confirmPassword: fields.confirmPassword }, controller.current.signal, current)
+          : action === 'lock' ? await lockCustomerAccount(customerId, controller.current.signal, current)
+            : await unlockCustomerAccount(customerId, controller.current.signal, current);
       if (current()) {
-        finish(result, action === 'provision' ? m.provisionSuccess : action === 'lock' ? m.lockSuccess : m.unlockSuccess, 'success');
+        const successMessage = action === 'provision' ? m.provisionSuccess
+          : action === 'resetPassword' ? m.resetPasswordSuccess
+            : action === 'lock' ? m.lockSuccess : m.unlockSuccess;
+        finish(result, successMessage, 'success');
       }
     } catch (err) {
       if (!current() || isCustomerAbort(err) || fatal(err)) return null;

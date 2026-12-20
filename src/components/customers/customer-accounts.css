@@ -3,6 +3,8 @@
 /* Sweep: static and render Floor 0 FAIL, Reflex 0, WARN 0; finish-review: subagent, ship, 0 findings. */
 .customer-account-section { padding-block: var(--space-lg); border-block: 1px solid var(--color-rule); margin-block: var(--space-xl); min-width: 0; }
 .customer-account-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.customer-account-actions { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
+.customer-account-reset-context { display: grid; gap: var(--space-xs); margin-block-end: var(--space-md); }
 .customer-account-header h2 { margin-block-end: var(--space-xs); text-wrap: balance; }
 .customer-account-section .customer-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .customer-account-hint { color: var(--color-muted); }

@@ -68,6 +68,9 @@ beforeEach(() => {
         account = { ...present, loginName: String(body?.email), customerVersion: customer.version };
         return reply(201, m.provisionSuccess, account);
       }
+      if (path.endsWith('/reset-password')) {
+        return reply(200, m.resetPasswordSuccess, account);
+      }
       account = { ...present, status: path.endsWith('/unlock') ? 'ACTIVE' : 'LOCKED' };
       return reply(200, path.endsWith('/unlock') ? m.unlockSuccess : m.lockSuccess, account);
     }
@@ -247,6 +250,22 @@ describe('UC08 integrated account workflows', () => {
     mode = 'not-found'; render(<Harness />);
     await screen.findByText(m.notFound);
     expect(location.pathname).toBe('/customers'); expect(mutations()).toHaveLength(0);
+  });
+  it('lets host reset password for a phone account and preserves LOCKED status when locked', async () => {
+    account = { ...present, loginName: '0901234567', status: 'LOCKED' };
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đặt lại mật khẩu' }));
+    await screen.findByText('Mọi phiên đăng nhập hiện tại của khách thuê sẽ bị đăng xuất ngay lập tức.');
+    expect(screen.getByText('Tài khoản hiện đang bị khóa và sẽ vẫn giữ nguyên trạng thái khóa sau khi đặt lại mật khẩu.')).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText('Mật khẩu mới (bắt buộc)'));
+    fireEvent.click(modal().getByRole('button', { name: 'Tạo ngẫu nhiên' }));
+    expect(modal().getByRole('button', { name: 'Sao chép thông tin' })).toBeDefined();
+    fireEvent.click(modal().getByRole('button', { name: 'Đặt lại mật khẩu' }));
+    await screen.findByText(m.resetPasswordSuccess);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Đã khóa')).toBeDefined();
+    expect(mutations()).toHaveLength(1);
+    expect(mutations()[0].path).toBe(`/api/v1/customers/${id}/account/reset-password`);
   });
   it('also preserves the access failure notice when the Customer profile is missing before the account loads', async () => {
     mode = 'profile-not-found'; render(<Harness />);
