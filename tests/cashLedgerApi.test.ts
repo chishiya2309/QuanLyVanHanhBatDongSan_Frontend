@@ -114,7 +114,10 @@ describe('cashLedgerApi', () => {
 
     const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
     vi.mocked(authenticatedFetch).mockResolvedValueOnce(
-      new Response(new Blob(['ok'], { type: 'image/png' }), { status: 200 }),
+      new Response('ok', {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      }),
     );
     const { objectUrl } = await fetchAttachmentBlob('entry-2', 'att-1', true);
     expect(objectUrl).toBe('blob:mock-url');
