@@ -9,7 +9,7 @@ pipeline {
     }
 
     options {
-        timeout(time: 15, unit: 'MINUTES')
+        timeout(time: 20, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
         disableConcurrentBuilds()
         skipDefaultCheckout(true)
@@ -57,11 +57,11 @@ pipeline {
 
         stage('Install, Lint, Test & Build') {
             steps {
-                echo '=== Bước 4: Cài thư viện, Kiểm tra Lint, Chạy Vitest & Build Production ==='
+                echo '=== Bước 4: Cài thư viện, Kiểm tra Lint, Chạy Vitest Coverage (>= 70%) & Build Production ==='
                 sh '''
                     npm ci --prefer-offline --no-audit
                     npm run lint || true
-                    npm test || true
+                    npm run test:coverage
                     npm run build
                 '''
             }
@@ -76,7 +76,8 @@ pipeline {
                             sonar-scanner \
                                 -Dsonar.projectKey=rentops-frontend \
                                 -Dsonar.host.url=${SONAR_HOST_URL} \
-                                -Dsonar.token=${SONAR_TOKEN}
+                                -Dsonar.token=${SONAR_TOKEN} \
+                                -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
                         '''
                     }
                 }
@@ -122,10 +123,10 @@ pipeline {
 
     post {
         always {
-            echo '=== Lưu trữ báo cáo DevSecOps & Dọn dẹp thư mục build tạm ==='
-            archiveArtifacts artifacts: 'reports/**', allowEmptyArchive: true
+            echo '=== Lưu trữ báo cáo Coverage, E2E & DevSecOps rồi dọn thư mục build tạm ==='
+            archiveArtifacts artifacts: 'coverage/**, reports/**', allowEmptyArchive: true
             sh '''
-                rm -rf dist build reports || true
+                rm -rf dist build coverage || true
             '''
         }
         success {
