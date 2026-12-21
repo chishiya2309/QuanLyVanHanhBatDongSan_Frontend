@@ -28,6 +28,7 @@ import type {
 import type { FinancialLedgerFilter } from '../utils/financeNavigation';
 import { appendFinancialParams } from '../utils/financeNavigation';
 import { isRecord, safeInteger } from './assetCodec';
+import { clearCsrfCache, getCsrfToken } from './csrfClient';
 import { decodeFinanceMoney } from './financeApi';
 import { authenticatedFetch } from './sessionClient';
 
@@ -355,24 +356,45 @@ export function fetchManualCashInit(signal?: AbortSignal): Promise<ManualCashIni
   return requestJson(`${BASE_URL}/cash-ledger/manual/init`, decodeManualCashInit, signal);
 }
 
+async function authenticatedMutate(url: string, init: RequestInit): Promise<Response> {
+  const send = async (forceFresh: boolean) => {
+    if (forceFresh) clearCsrfCache();
+    const csrf = await getCsrfToken();
+    const headers = new Headers(init.headers);
+    headers.set(csrf.headerName, csrf.token);
+    return authenticatedFetch(url, {
+      ...init,
+      credentials: 'include',
+      cache: 'no-store',
+      headers,
+    });
+  };
+  let response = await send(false);
+  if (response.status === 403) {
+    const preview = await response.clone().text().catch(() => '');
+    if (preview.includes('CSRF') || preview.includes('Phiên làm việc của trang đã hết hạn')) {
+      response = await send(true);
+    }
+  }
+  return response;
+}
+
 export async function stageManualAttachments(files: File[], signal?: AbortSignal): Promise<StagedAttachmentItem[]> {
   const formData = new FormData();
   for (const file of files) {
     formData.append('files', file);
   }
-  const response = await authenticatedFetch(`${BASE_URL}/cash-ledger/manual/attachments`, {
-    method: 'POST',
-    signal,
-    credentials: 'include',
-    cache: 'no-store',
-    body: formData,
-  });
-  if (!response.ok) {
-    throw await parseErrorResponse(response, 'Không thể tải lên tệp chứng từ.');
-  }
-  const parsed = asRecord(parse(await response.text()));
-  if (asCount(parsed.status) !== 200) invalid();
-  return asList(parsed.data, decodeStagedAttachment);
+    const response = await authenticatedMutate(`${BASE_URL}/cash-ledger/manual/attachments`, {
+      method: 'POST',
+      signal,
+      body: formData,
+    });
+    if(!response.ok) {
+      throw await parseErrorResponse(response, 'Không thể tải lên tệp chứng từ.');
+}
+const parsed = asRecord(parse(await response.text()));
+if (asCount(parsed.status) !== 200) invalid();
+return asList(parsed.data, decodeStagedAttachment);
 }
 
 export async function fetchStagedAttachmentPreviewUrl(tempId: string, signal?: AbortSignal): Promise<string> {
@@ -393,17 +415,15 @@ export async function fetchStagedAttachmentPreviewUrl(tempId: string, signal?: A
 
 export async function discardStagedAttachments(tempIds: string[]): Promise<void> {
   if (tempIds.length === 0) return;
-  const response = await authenticatedFetch(`${BASE_URL}/cash-ledger/manual/attachments`, {
-    method: 'DELETE',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(tempIds),
-    keepalive: true,
-  });
-  if (!response.ok && response.status !== 404) {
-    throw await parseErrorResponse(response, 'Không thể dọn dẹp chứng từ tạm.');
-  }
+    const response = await authenticatedMutate(`${BASE_URL}/cash-ledger/manual/attachments`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(tempIds),
+      keepalive: true,
+    });
+    if(!response.ok && response.status !== 404) {
+      throw await parseErrorResponse(response, 'Không thể dọn dẹp chứng từ tạm.');
+}
 }
 
 export async function createManualCashEntry(
@@ -411,24 +431,22 @@ export async function createManualCashEntry(
   payload: CreateManualCashPayload,
   signal?: AbortSignal,
 ): Promise<ManualCashConfirmation> {
-  const response = await authenticatedFetch(`${BASE_URL}/cash-ledger/manual`, {
-    method: 'POST',
-    signal,
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw await parseErrorResponse(response, 'Không thể lưu giao dịch thu chi thủ công.');
-  }
-  const parsed = asRecord(parse(await response.text()));
-  if (asCount(parsed.status) !== 200) invalid();
-  return decodeManualCashConfirmation(parsed.data);
+    const response = await authenticatedMutate(`${BASE_URL}/cash-ledger/manual`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    });
+    if(!response.ok) {
+      throw await parseErrorResponse(response, 'Không thể lưu giao dịch thu chi thủ công.');
+}
+const parsed = asRecord(parse(await response.text()));
+if (asCount(parsed.status) !== 200) invalid();
+return decodeManualCashConfirmation(parsed.data);
 }
 
 async function postDepositCash(
@@ -438,25 +456,23 @@ async function postDepositCash(
   fallbackError: string,
   signal?: AbortSignal,
 ): Promise<DepositLedgerConfirmation> {
-  const response = await authenticatedFetch(`${BASE_URL}${path}`, {
-    method: 'POST',
-    signal,
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'Idempotency-Key': idempotencyKey,
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    throw await parseErrorResponse(response, fallbackError);
-  }
-  const parsed = asRecord(parse(await response.text()));
-  if (asCount(parsed.status) !== 200) invalid();
-  const data = asRecord(parsed.data);
-  return { entryId: asText(data.entryId) };
+    const response = await authenticatedMutate(`${BASE_URL}${path}`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(payload),
+    });
+    if(!response.ok) {
+      throw await parseErrorResponse(response, fallbackError);
+}
+const parsed = asRecord(parse(await response.text()));
+if (asCount(parsed.status) !== 200) invalid();
+const data = asRecord(parsed.data);
+return { entryId: asText(data.entryId) };
 }
 
 export function receiveDepositCash(
@@ -575,13 +591,11 @@ export async function previewCashVoucher(
   payload?: CashVoucherExportRequest,
   signal?: AbortSignal,
 ): Promise<CashVoucherPreviewResponse> {
-  const response = await authenticatedFetch(
+  const response = await authenticatedMutate(
     `${BASE_URL}/cash-ledger/${encodeURIComponent(entryId)}/preview`,
     {
       method: 'POST',
       signal,
-      credentials: 'include',
-      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -609,13 +623,11 @@ export async function exportCashVoucher(
   payload?: CashVoucherExportRequest,
   signal?: AbortSignal,
 ): Promise<CashVoucherExportResult> {
-  const response = await authenticatedFetch(
+  const response = await authenticatedMutate(
     `${BASE_URL}/cash-ledger/${encodeURIComponent(entryId)}/export`,
     {
       method: 'POST',
       signal,
-      credentials: 'include',
-      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
