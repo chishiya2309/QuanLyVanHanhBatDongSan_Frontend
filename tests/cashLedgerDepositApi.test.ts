@@ -12,6 +12,11 @@ vi.mock('../src/services/sessionClient', () => ({
   authenticatedFetch: (...args: unknown[]) => mockFetch(...args),
 }));
 
+vi.mock('../src/services/csrfClient', () => ({
+  getCsrfToken: vi.fn(async () => ({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })),
+  clearCsrfCache: vi.fn(),
+}));
+
 const samplePayload = {
   sourceId: 'src-1',
   amount: 1_500_000,

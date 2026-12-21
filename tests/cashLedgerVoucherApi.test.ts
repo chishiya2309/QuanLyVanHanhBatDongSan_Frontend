@@ -14,6 +14,11 @@ vi.mock('../src/services/sessionClient', () => ({
   authenticatedFetch: (...args: unknown[]) => mockAuthenticatedFetch(...args),
 }));
 
+vi.mock('../src/services/csrfClient', () => ({
+  getCsrfToken: vi.fn(async () => ({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })),
+  clearCsrfCache: vi.fn(),
+}));
+
 describe('cashLedgerApi - UC60 voucher export', () => {
   beforeEach(() => {
     mockAuthenticatedFetch.mockReset();

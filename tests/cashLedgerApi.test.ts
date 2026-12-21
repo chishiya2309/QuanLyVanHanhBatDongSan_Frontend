@@ -17,6 +17,11 @@ vi.mock('../src/services/sessionClient', () => ({
   authenticatedFetch: vi.fn(),
 }));
 
+vi.mock('../src/services/csrfClient', () => ({
+  getCsrfToken: vi.fn(async () => ({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' })),
+  clearCsrfCache: vi.fn(),
+}));
+
 describe('cashLedgerApi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
