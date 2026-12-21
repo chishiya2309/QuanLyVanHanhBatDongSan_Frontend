@@ -36,6 +36,10 @@ export const ManualCashDrawer: React.FC<Props> = ({
   useEffect(() => {
     if (!open) return;
     closeButtonRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (form.overdraftWarning) {
