@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { caretOffsetForDigitCount, formatVndInput, parseVndInput } from '../src/utils/vndInput';
+import {
+  caretOffsetForDigitCount,
+  clampVndDigits,
+  formatVndInput,
+  MAX_ROOM_PRICE,
+  parseVndInput,
+  parseVndNumber,
+} from '../src/utils/vndInput';
 
 describe('vndInput', () => {
   describe('formatVndInput', () => {
@@ -47,6 +54,20 @@ describe('vndInput', () => {
       expect(caretOffsetForDigitCount('45.200.000', 3)).toBe(4);
       expect(caretOffsetForDigitCount('4.500.000', 7)).toBe(9);
       expect(caretOffsetForDigitCount('4.500.000', 99)).toBe(9);
+    });
+  });
+
+  describe('clampVndDigits & parseVndNumber', () => {
+    it('clamps values exceeding max to MAX_ROOM_PRICE', () => {
+      expect(clampVndDigits('1000000', MAX_ROOM_PRICE)).toBe('1000000');
+      expect(clampVndDigits('1000000000000', MAX_ROOM_PRICE)).toBe(String(MAX_ROOM_PRICE));
+      expect(clampVndDigits('', MAX_ROOM_PRICE)).toBe('');
+    });
+
+    it('parses formatted or digit strings to numbers safely', () => {
+      expect(parseVndNumber('')).toBe(0);
+      expect(parseVndNumber('1000000')).toBe(1000000);
+      expect(parseVndNumber('4.500.000')).toBe(4500000);
     });
   });
 });
