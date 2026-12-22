@@ -172,6 +172,29 @@ export const RentalContractDetailDrawer: React.FC<RentalContractDetailDrawerProp
             </div>
           )}
 
+          {Number(contract.outstandingDebt ?? 0) > 0 && (
+            <div
+              className="drawer-section"
+              style={{
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: '6px',
+                padding: '10px 14px',
+                fontSize: '13px',
+                color: '#92400e',
+              }}
+            >
+              Công nợ hóa đơn chưa thanh toán:{' '}
+              <strong>{formatVnd(Number(contract.outstandingDebt))}</strong>
+              {contract.unpaidInvoices && contract.unpaidInvoices.length > 0
+                ? ` (${contract.unpaidInvoices.length} hóa đơn chưa thu đủ)`
+                : ''}
+              {isActive
+                ? '. Số tiền này sẽ được tự động tổng hợp khi thanh lý hợp đồng.'
+                : '. Hóa đơn và công nợ được bảo lưu nguyên vẹn để tiếp tục tra cứu và thu hồi.'}
+            </div>
+          )}
+
           {/* Banner chuyển từ HĐ cọc */}
           {contract.convertedFromDepositNumber && (
             <div

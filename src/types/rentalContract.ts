@@ -58,6 +58,18 @@ export interface Amendment {
   createdByName?: string;
 }
 
+export interface UnpaidInvoiceSummary {
+  invoiceId: string;
+  invoiceNumber?: string | null;
+  periodFrom?: string | null;
+  periodTo?: string | null;
+  dueDate?: string | null;
+  totalAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  paymentStatus: 'UNPAID' | 'PARTIALLY_PAID';
+}
+
 export interface RentalContract {
   id: string;
   contractNumber: string;
@@ -68,12 +80,15 @@ export interface RentalContract {
   startDate: string;
   endDate: string;
   depositRequired: number;
+  depositHeld?: number;
   cycleMonths: number;
   billingAnchor: number;
   note?: string;
   contactInfo?: string;
   billingCycleLocked?: boolean;
   billingCycleLockReason?: string;
+  outstandingDebt?: number;
+  unpaidInvoices?: UnpaidInvoiceSummary[];
   convertedFromDepositId?: string;
   convertedFromDepositNumber?: string;
   partySnapshot?: ContractParties;

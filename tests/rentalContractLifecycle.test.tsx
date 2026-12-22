@@ -84,7 +84,7 @@ it('TC-UC31-01 [BVA] formats VND with 3-digit grouping, validates dates/deductio
   const endedInput = screen.getByLabelText(/Ngày kết thúc thực tế/) as HTMLInputElement;
   await waitFor(() => expect(endedInput.value).not.toBe(''));
   const debt = screen.getByLabelText(/Nợ tiền thuê \/ dịch vụ còn lại/) as HTMLInputElement;
-  const deduction = screen.getByLabelText(/Khấu trừ \/ Bồi thường hư hại/) as HTMLInputElement;
+  const deduction = screen.getByLabelText(/Khấu trừ \/ Bồi thường/) as HTMLInputElement;
 
   change(endedInput, '31/01/2024');
   // Non-negative VND input strips negative signs and formats 3-digit groups
@@ -141,20 +141,17 @@ it('UC31_FUNC_002 shows additional payment due when debt + deduction exceeds dep
     ...contract,
     contractNumber: 'HDT-2026-002',
     depositRequired: 4000000,
+    depositHeld: 4000000,
   };
 
   render(
     <TerminateRentalContractModal
       contract={uc31Contract}
-      depositBalance={{ received: 2000000, refunded: 0 }}
       {...callbacks}
     />,
   );
   const endedInput = screen.getByLabelText(/Ngày kết thúc thực tế/) as HTMLInputElement;
   await waitFor(() => expect(endedInput.value).not.toBe(''));
-
-  // Deposit shortfall warning when ledger collected < depositRequired
-  expect(screen.getByText(/Lưu ý đối chiếu cọc thực thu/)).toBeTruthy();
 
   const debt = screen.getByLabelText(/Nợ tiền thuê \/ dịch vụ còn lại/) as HTMLInputElement;
   change(debt, '4500000');
@@ -195,6 +192,112 @@ it('UC31_FUNC_002 shows additional payment due when debt + deduction exceeds dep
       deductionAmount: 1000000,
       reason: 'Kết thúc hợp đồng, quyết toán nợ tồn',
     }),
+  );
+});
+
+it('UC31_FUNC_005 pre-fills debtRemaining from unpaid & partially paid invoices and supports reset', async () => {
+  const callbacks = props();
+  const save = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue({
+    ...record,
+    depositHeld: 4500000,
+    debtRemaining: 3150000,
+    deductionAmount: 0,
+    refundDue: 1350000,
+  });
+  const uc31Func005Contract: RentalContract = {
+    ...contract,
+    contractNumber: 'HDT-2026-005',
+    depositRequired: 4500000,
+    outstandingDebt: 3150000,
+    unpaidInvoices: [
+      {
+        invoiceId: 'inv-2',
+        invoiceNumber: 'INV-002',
+        periodFrom: '2026-10-01',
+        periodTo: '2026-10-31',
+        totalAmount: 4500000,
+        paidAmount: 2000000,
+        remainingAmount: 2500000,
+        paymentStatus: 'PARTIALLY_PAID',
+      },
+      {
+        invoiceId: 'inv-3',
+        invoiceNumber: 'INV-003',
+        periodFrom: '2026-11-01',
+        periodTo: '2026-11-30',
+        totalAmount: 650000,
+        paidAmount: 0,
+        remainingAmount: 650000,
+        paymentStatus: 'UNPAID',
+      },
+    ],
+  };
+
+  render(<TerminateRentalContractModal contract={uc31Func005Contract} {...callbacks} />);
+  const debt = screen.getByLabelText(/Nợ tiền thuê \/ dịch vụ còn lại/) as HTMLInputElement;
+  await waitFor(() => expect(debt.value).toBe('3.150.000'));
+  expect(screen.getByTestId('settlement-result-amount').textContent).toBe('+ 1.350.000 đ');
+  expect(screen.getByText('INV-002')).toBeTruthy();
+  expect(screen.getByText('INV-003')).toBeTruthy();
+
+  // Host overrides debt manually, then restores from invoice summary
+  change(debt, '4000000');
+  expect(debt.value).toBe('4.000.000');
+  expect(screen.getByTestId('settlement-result-amount').textContent).toBe('+ 500.000 đ');
+  click(/Đặt lại theo hóa đơn/);
+  expect(debt.value).toBe('3.150.000');
+  expect(screen.getByTestId('settlement-result-amount').textContent).toBe('+ 1.350.000 đ');
+
+  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), 'Kết thúc hợp đồng đúng hạn');
+  click(/^✓ Xác nhận thanh lý$/);
+  click(/Xác nhận thanh lý ngay/);
+
+  await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalled());
+  expect(save).toHaveBeenCalledWith(
+    uc31Func005Contract.id,
+    expect.objectContaining({
+      debtRemaining: 3150000,
+      deductionAmount: 0,
+      reason: 'Kết thúc hợp đồng đúng hạn',
+    }),
+  );
+});
+
+it('UC31_FUNC_006 uses actual collected depositHeld (2M vs 5M committed) and allows overdue endedAt (UC31_FUNC_008)', async () => {
+  const callbacks = props();
+  const save = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue({
+    ...record,
+    depositHeld: 2000000,
+    debtRemaining: 0,
+    deductionAmount: 0,
+    refundDue: 2000000,
+  });
+  const uc31Func006Contract: RentalContract = {
+    ...contract,
+    contractNumber: 'HDT-2026-006',
+    startDate: '2024-01-01',
+    endDate: '2024-12-31', // overdue compared to today (UC31_FUNC_008)
+    depositRequired: 5000000,
+    depositHeld: 2000000,
+    outstandingDebt: 0,
+  };
+
+  render(<TerminateRentalContractModal contract={uc31Func006Contract} {...callbacks} />);
+  const endedInput = screen.getByLabelText(/Ngày kết thúc thực tế/) as HTMLInputElement;
+  await waitFor(() => expect(endedInput.value).not.toBe(''));
+  const depositInput = screen.getByLabelText(/Tiền cọc thực tế đang giữ/) as HTMLInputElement;
+  expect(depositInput.value).toBe('2.000.000 đ');
+  expect(screen.getByText(/Lưu ý đối chiếu cọc thực thu/)).toBeTruthy();
+  expect(screen.getByTestId('settlement-result-amount').textContent).toBe('+ 2.000.000 đ');
+
+  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), 'Hết hạn hợp đồng, bàn giao phòng');
+  click(/^✓ Xác nhận thanh lý$/);
+  click(/Xác nhận thanh lý ngay/);
+
+  await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalled());
+  expect(save).toHaveBeenCalledWith(
+    uc31Func006Contract.id,
+    expect.objectContaining({ debtRemaining: 0, deductionAmount: 0 }),
   );
 });
 
