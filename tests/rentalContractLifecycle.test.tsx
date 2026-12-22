@@ -77,27 +77,37 @@ it('TC-UC30-02 [EP] retains the selected room on conflict and signals expiry on 
   expect(callbacks.onSuccess).not.toHaveBeenCalled();
 });
 
-it('TC-UC31-01 [BVA] validates tenancy dates, debt and deduction reason before settlement', async () => {
+it('TC-UC31-01 [BVA] formats VND with 3-digit grouping, validates dates/deduction reason and confirms before settlement', async () => {
   const callbacks = props();
   const save = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue(record);
   render(<TerminateRentalContractModal contract={contract} {...callbacks} />);
-  await waitFor(() => expect(date().value).not.toBe(''));
-  const [debt, deduction] = screen.getAllByRole('spinbutton');
-  change(date(), '2024-01-31');
-  change(debt, '-1');
-  change(deduction, '-1');
-  submit();
-  expect(screen.getByText(/Ngày kết thúc không được trước/)).toBeTruthy();
-  expect(screen.getByText(/Công nợ còn lại không được/)).toBeTruthy();
-  change(date(), '2024-02-01');
-  change(debt, '100000');
+  const endedInput = screen.getByLabelText(/Ngày kết thúc thực tế/) as HTMLInputElement;
+  await waitFor(() => expect(endedInput.value).not.toBe(''));
+  const debt = screen.getByLabelText(/Nợ tiền thuê \/ dịch vụ còn lại/) as HTMLInputElement;
+  const deduction = screen.getByLabelText(/Khấu trừ \/ Bồi thường hư hại/) as HTMLInputElement;
+
+  change(endedInput, '31/01/2024');
+  // Non-negative VND input strips negative signs and formats 3-digit groups
+  change(debt, '-100000');
+  expect(debt.value).toBe('100.000');
   change(deduction, '50000');
-  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), ' Moving ');
-  submit();
+  expect(deduction.value).toBe('50.000');
+
+  click(/Xác nhận thanh lý/);
+  expect(screen.getByText(/Ngày kết thúc không được trước/)).toBeTruthy();
   expect(screen.getByText(/Vui lòng nhập diễn giải/)).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
+
+  change(endedInput, '01/02/2024');
+  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), ' Moving ');
   change(screen.getByPlaceholderText(/Bồi thường hỏng/), ' Window ');
-  submit();
+
+  // 2-step confirmation protects against accidental irreversible termination
+  click(/^✓ Xác nhận thanh lý$/);
+  expect(save).not.toHaveBeenCalled();
+  expect(screen.getByText(/Xác nhận lần cuối trước khi khóa hợp đồng/)).toBeTruthy();
+
+  click(/Xác nhận thanh lý ngay/);
   await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalledWith(record));
   expect(save).toHaveBeenCalledWith('lease', {
     endedAt: '2024-02-01', debtRemaining: 100000, deductionAmount: 50000, deductionReason: 'Window', reason: 'Moving',
@@ -108,12 +118,84 @@ it('TC-UC31-02 [EP] preserves termination edits on server rejection', async () =
   const callbacks = props();
   vi.spyOn(api, 'terminateRentalContract').mockRejectedValue(new RentalContractApiError(409, 'Period closed', { reason: 'Retry' }));
   render(<TerminateRentalContractModal contract={contract} {...callbacks} />);
-  await waitFor(() => expect(date().value).not.toBe(''));
+  const endedInput = screen.getByLabelText(/Ngày kết thúc thực tế/) as HTMLInputElement;
+  await waitFor(() => expect(endedInput.value).not.toBe(''));
   change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), 'Moving');
-  submit();
+  click(/^✓ Xác nhận thanh lý$/);
+  click(/Xác nhận thanh lý ngay/);
   await screen.findByText('Period closed');
   expect(screen.getByDisplayValue('Moving')).toBeTruthy();
   expect(callbacks.onClose).not.toHaveBeenCalled();
+});
+
+it('UC31_FUNC_002 shows additional payment due when debt + deduction exceeds deposit and supports itemized deductions', async () => {
+  const callbacks = props();
+  const save = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue({
+    ...record,
+    depositHeld: 4000000,
+    debtRemaining: 4500000,
+    deductionAmount: 1000000,
+    refundDue: -1500000,
+  });
+  const uc31Contract: RentalContract = {
+    ...contract,
+    contractNumber: 'HDT-2026-002',
+    depositRequired: 4000000,
+  };
+
+  render(
+    <TerminateRentalContractModal
+      contract={uc31Contract}
+      depositBalance={{ received: 2000000, refunded: 0 }}
+      {...callbacks}
+    />,
+  );
+  const endedInput = screen.getByLabelText(/Ngày kết thúc thực tế/) as HTMLInputElement;
+  await waitFor(() => expect(endedInput.value).not.toBe(''));
+
+  // Deposit shortfall warning when ledger collected < depositRequired
+  expect(screen.getByText(/Lưu ý đối chiếu cọc thực thu/)).toBeTruthy();
+
+  const debt = screen.getByLabelText(/Nợ tiền thuê \/ dịch vụ còn lại/) as HTMLInputElement;
+  change(debt, '4500000');
+  expect(debt.value).toBe('4.500.000');
+  expect(screen.getByText(/Số tiền khách cần thanh toán thêm/)).toBeTruthy();
+  expect(screen.getByTestId('settlement-result-amount').textContent).toBe('500.000 đ');
+
+  // Switch to itemized deduction breakdown
+  click(/\+ Chia chi tiết/);
+  const firstLabel = screen.getByPlaceholderText(/Khoản 1/);
+  const firstAmount = screen.getByLabelText(/Số tiền khoản khấu trừ 1/) as HTMLInputElement;
+  change(firstLabel, 'Sửa khóa cửa');
+  change(firstAmount, '700000');
+  expect(firstAmount.value).toBe('700.000');
+
+  click(/\+ Thêm khoản/);
+  const secondLabel = screen.getByPlaceholderText(/Khoản 2/);
+  const secondAmount = screen.getByLabelText(/Số tiền khoản khấu trừ 2/) as HTMLInputElement;
+  change(secondLabel, 'Vệ sinh phòng');
+  change(secondAmount, '300000');
+  expect(secondAmount.value).toBe('300.000');
+
+  // Live settlement updates to 1.500.000 đ and auto-composes deductionReason
+  expect(screen.getByTestId('settlement-result-amount').textContent).toBe('1.500.000 đ');
+  const deductionReasonInput = screen.getByLabelText(/Lý do khấu trừ \/ bồi thường/) as HTMLInputElement;
+  expect(deductionReasonInput.value).toContain('Sửa khóa cửa (700.000 đ)');
+  expect(deductionReasonInput.value).toContain('Vệ sinh phòng (300.000 đ)');
+
+  change(screen.getByPlaceholderText(/Hết hạn hợp đồng/), 'Kết thúc hợp đồng, quyết toán nợ tồn');
+  click(/^✓ Xác nhận thanh lý$/);
+  click(/Xác nhận thanh lý ngay/);
+
+  await waitFor(() => expect(callbacks.onSuccess).toHaveBeenCalled());
+  expect(save).toHaveBeenCalledWith(
+    uc31Contract.id,
+    expect.objectContaining({
+      debtRemaining: 4500000,
+      deductionAmount: 1000000,
+      reason: 'Kết thúc hợp đồng, quyết toán nợ tồn',
+    }),
+  );
 });
 
 function openCreate(initialRoomId?: string) {
@@ -331,7 +413,8 @@ it('TC-UC31-04 [EP] opens a termination deep link only after fetching its lease'
   const reason = await screen.findByPlaceholderText(/Hết hạn hợp đồng/);
   expect(detail).toHaveBeenCalledWith(contract.id);
   change(reason, 'Moving');
-  fireEvent.submit(reason.closest('form')!);
+  click(/^✓ Xác nhận thanh lý$/);
+  click(/Xác nhận thanh lý ngay/);
   await waitFor(() => expect(terminate).toHaveBeenCalledWith('lease', expect.objectContaining({ reason: 'Moving' })));
   await waitFor(() => expect(api.getRentalOverview).toHaveBeenCalledTimes(2));
 });

@@ -1,6 +1,8 @@
 import React from 'react';
 import type { DepositCashFormState } from '../../hooks/useDepositCashForm';
 import type { DepositLedgerMethod } from '../../types/cashLedger';
+import { MAX_ROOM_PRICE } from '../../utils/vndInput';
+import { VndMoneyInput } from './VndMoneyInput';
 
 interface DepositCashFieldsProps {
   form: DepositCashFormState;
@@ -60,16 +62,15 @@ export const DepositCashFields: React.FC<DepositCashFieldsProps> = ({
           <label className="uc59-label" htmlFor="uc59-amount">
             Số tiền {isRefund ? 'hoàn trả' : 'nhận cọc'} (VNĐ) <span className="uc59-req">*</span>
           </label>
-          <input
+          <VndMoneyInput
             id="uc59-amount"
-            type="number"
-            min={1}
-            step={1000}
             className="uc59-input uc59-num"
             value={form.amountInput}
-            onChange={(e) => form.setAmountInput(e.target.value)}
+            onChange={(digits) => form.setAmountInput(digits)}
+            allowNegative={false}
+            max={MAX_ROOM_PRICE}
             disabled={disabled || form.submitting}
-            placeholder="Nhập số tiền…"
+            placeholder="Ví dụ: 500.000"
           />
         </div>
 

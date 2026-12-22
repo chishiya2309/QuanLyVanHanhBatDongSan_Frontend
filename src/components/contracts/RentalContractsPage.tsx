@@ -562,6 +562,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         }}
         onSuccess={handleTerminateSuccess}
         contract={contractToTerminate}
+        depositBalance={contractToTerminate ? overview?.balances?.[contractToTerminate.id] : undefined}
         initialDeductionReason={initialDeductionReasonForTerminate}
         onSessionExpired={onSessionExpired}
       />
