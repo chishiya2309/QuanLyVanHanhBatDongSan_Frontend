@@ -132,13 +132,21 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
   const maxEndedDate = useMemo(() => getTodayIso(), []);
   const contractNotStartedYet = Boolean(minEndedDate && maxEndedDate < minEndedDate);
 
-  const depositHeld = contract?.depositRequired || 0;
-  const actualDepositHeld = useMemo(() => {
-    if (!depositBalance) return null;
-    return Math.max(0, depositBalance.received - depositBalance.refunded);
-  }, [depositBalance]);
+  const depositRequired = contract?.depositRequired || 0;
+  const invoiceDebt = Math.max(0, Math.round(Number(contract?.outstandingDebt ?? 0)));
+  const unpaidInvoices = useMemo(
+    () => contract?.unpaidInvoices ?? [],
+    [contract],
+  );
+  const actualDepositHeld =
+    contract?.depositHeld !== undefined && contract?.depositHeld !== null
+      ? Math.max(0, Number(contract.depositHeld))
+      : depositBalance
+        ? Math.max(0, depositBalance.received - depositBalance.refunded)
+        : null;
+  const depositHeld = actualDepositHeld !== null ? actualDepositHeld : depositRequired;
   const hasDepositShortfall =
-    actualDepositHeld !== null && depositHeld > 0 && actualDepositHeld < depositHeld;
+    actualDepositHeld !== null && depositRequired > 0 && actualDepositHeld < depositRequired;
 
   const debt = parseVndNumber(debtDigits);
   const deduction = useMemo(() => {
@@ -187,7 +195,8 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
         return;
       }
 
-      setDebtDigits('');
+      const initialDebt = Math.max(0, Math.round(Number(contract.outstandingDebt ?? 0)));
+      setDebtDigits(initialDebt > 0 ? String(initialDebt) : '');
       setDeductionDigits('');
       setUseDeductionItems(false);
       setDeductionItems([]);
@@ -555,7 +564,7 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
 
                   <div className="terminate-field">
                     <label className="terminate-label" htmlFor="terminate-deposit-held">
-                      Tiền cọc đang giữ
+                      Tiền cọc thực tế đang giữ
                     </label>
                     <input
                       id="terminate-deposit-held"
@@ -566,7 +575,9 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
                       style={{ fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
                     />
                     <span className="terminate-hint">
-                      Tiền cọc cam kết theo hợp đồng
+                      {depositHeld !== depositRequired
+                        ? `Cọc cam kết trên HĐ: ${formatCurrency(depositRequired)}`
+                        : 'Tiền cọc thực tế đã thu theo hợp đồng'}
                     </span>
                   </div>
                 </div>
@@ -575,16 +586,18 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
                   <div className="terminate-callout terminate-callout-warning" role="note">
                     <strong>Lưu ý đối chiếu cọc thực thu:</strong> Sổ thu chi hiện ghi nhận đã thu{' '}
                     <strong>{formatCurrency(actualDepositHeld)}</strong> (thấp hơn tiền cọc cam kết{' '}
-                    <strong>{formatCurrency(depositHeld)}</strong>). Vui lòng kiểm tra trước khi hoàn cọc cho khách.
+                    <strong>{formatCurrency(depositRequired)}</strong>). Hệ thống tính quyết toán theo số tiền cọc thực tế đang giữ.
                   </div>
                 )}
 
                 {/* Row 2: Công nợ + Khấu trừ */}
                 <div className="terminate-row-2">
                   <div className="terminate-field">
-                    <label className="terminate-label" htmlFor="terminate-debt-remaining">
-                      Nợ tiền thuê / dịch vụ còn lại
-                    </label>
+                    <div className="terminate-label-row">
+                      <label className="terminate-label" htmlFor="terminate-debt-remaining">
+                        Nợ tiền thuê / dịch vụ còn lại
+                      </label>
+                    </div>
                     <div className="terminate-money-wrap">
                       <VndMoneyInput
                         id="terminate-debt-remaining"
@@ -607,9 +620,25 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
                       <span id="terminate-debt-remaining-error" className="field-error-text">
                         {fieldErrors.debtRemaining}
                       </span>
+                    ) : invoiceDebt > 0 && debt !== invoiceDebt ? (
+                      <button
+                        type="button"
+                        className="terminate-link-btn"
+                        style={{ alignSelf: 'flex-start' }}
+                        disabled={submitting}
+                        onClick={() => {
+                          setDebtDigits(String(invoiceDebt));
+                          setConfirming(false);
+                          clearFieldError('debtRemaining');
+                        }}
+                      >
+                        Đặt lại theo hóa đơn ({formatCurrency(invoiceDebt)})
+                      </button>
                     ) : (
                       <span className="terminate-hint">
-                        Tiền phòng, điện, nước, dịch vụ chưa thanh toán
+                        {invoiceDebt > 0
+                          ? `Tổng hợp từ ${unpaidInvoices.length > 0 ? `${unpaidInvoices.length} hóa đơn chưa thu đủ` : 'hóa đơn chưa thanh toán'}`
+                          : 'Tiền phòng, điện, nước, dịch vụ chưa thanh toán'}
                       </span>
                     )}
                   </div>
@@ -617,7 +646,7 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
                   <div className="terminate-field">
                     <div className="terminate-label-row">
                       <label className="terminate-label" htmlFor="terminate-deduction-amount">
-                        Khấu trừ / Bồi thường hư hại
+                        Khấu trừ / Bồi thường
                       </label>
                       <button
                         type="button"
@@ -662,15 +691,55 @@ export const TerminateRentalContractModal: React.FC<TerminateRentalContractModal
                       <span id="terminate-deduction-amount-error" className="field-error-text">
                         {fieldErrors.deductionAmount}
                       </span>
-                    ) : (
+                    ) : useDeductionItems ? (
                       <span className="terminate-hint">
-                        {useDeductionItems
-                          ? 'Tự động cộng tổng từ các hạng mục bên dưới'
-                          : 'Tự động tách cụm 3 số (VD: 1.000.000)'}
+                        Tự động cộng tổng từ các hạng mục bên dưới
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
+
+                {/* Chi tiết các hóa đơn chưa thanh toán / thanh toán một phần */}
+                {unpaidInvoices.length > 0 && (
+                  <div className="terminate-unpaid-box" role="note">
+                    <div className="terminate-label-row">
+                      <span className="terminate-label" style={{ fontSize: '12.5px', color: '#92400e' }}>
+                        Công nợ trích xuất từ hóa đơn ({unpaidInvoices.length})
+                      </span>
+                      <strong style={{ fontSize: '12.5px', color: '#b45309', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatCurrency(invoiceDebt)}
+                      </strong>
+                    </div>
+                    <div className="terminate-unpaid-list">
+                      {unpaidInvoices.map((inv) => (
+                        <div key={inv.invoiceId} className="terminate-unpaid-item">
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ color: '#0f172a' }}>
+                              {inv.invoiceNumber || 'Hóa đơn'}
+                            </strong>
+                            {inv.periodFrom && inv.periodTo && (
+                              <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                                ({formatDateDisplay(inv.periodFrom)} – {formatDateDisplay(inv.periodTo)})
+                              </span>
+                            )}
+                            <span
+                              className={`terminate-unpaid-badge ${
+                                inv.paymentStatus === 'PARTIALLY_PAID' ? 'is-partial' : 'is-unpaid'
+                              }`}
+                            >
+                              {inv.paymentStatus === 'PARTIALLY_PAID'
+                                ? `Đã trả ${formatCurrency(inv.paidAmount)}`
+                                : 'Chưa thanh toán'}
+                            </span>
+                          </div>
+                          <strong style={{ color: '#b45309', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                            {formatCurrency(inv.remainingAmount)}
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Chế độ chia chi tiết hạng mục khấu trừ */}
                 {useDeductionItems && (

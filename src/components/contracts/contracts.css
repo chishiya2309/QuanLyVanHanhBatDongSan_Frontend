@@ -1017,12 +1017,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 20px;
 }
 
 .terminate-label {
   font-size: 13px;
   font-weight: 600;
   color: #334155;
+  line-height: 1.35;
 }
 
 .terminate-input {
@@ -1088,6 +1090,8 @@
   color: #0369a1;
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .terminate-link-btn:hover:not(:disabled) {
@@ -1137,6 +1141,51 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.terminate-unpaid-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.terminate-unpaid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.terminate-unpaid-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding-top: 6px;
+  border-top: 1px dashed #fcd34d;
+}
+
+.terminate-unpaid-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.terminate-unpaid-badge.is-unpaid {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.terminate-unpaid-badge.is-partial {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .terminate-breakdown-row {
