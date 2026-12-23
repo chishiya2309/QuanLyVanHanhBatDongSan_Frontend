@@ -80,9 +80,14 @@ export function useManualCashForm(
   const [fieldErrors, setFieldErrors] = useState<ManualCashFieldErrors>({});
 
   const attachmentsRef = useRef<StagedAttachmentView[]>([]);
-  useEffect(() => {
-    attachmentsRef.current = attachments;
-  }, [attachments]);
+  const updateAttachments = useCallback(
+    (updater: (prev: StagedAttachmentView[]) => StagedAttachmentView[]) => {
+      const next = updater(attachmentsRef.current);
+      attachmentsRef.current = next;
+      setAttachments(next);
+    },
+    [],
+  );
 
   const revokeAllObjectUrls = useCallback((items: StagedAttachmentView[]) => {
     for (const item of items) {
@@ -306,7 +311,7 @@ export function useManualCashForm(
             }
           }),
         );
-        setAttachments((prev) => [...prev, ...withPreviews]);
+        updateAttachments((prev) => [...prev, ...withPreviews]);
       } catch (err) {
         if (err instanceof AuthApiError) {
           onSessionExpired(err.message);
@@ -320,11 +325,11 @@ export function useManualCashForm(
         setUploadingFiles(false);
       }
     },
-    [onSessionExpired],
+    [onSessionExpired, updateAttachments],
   );
 
   const removeAttachment = useCallback((tempId: string) => {
-    setAttachments((prev) => {
+    updateAttachments((prev) => {
       const target = prev.find((a) => a.tempId === tempId);
       if (target?.objectUrl) {
         URL.revokeObjectURL(target.objectUrl);
@@ -332,19 +337,19 @@ export function useManualCashForm(
       return prev.filter((a) => a.tempId !== tempId);
     });
     void discardStagedAttachments([tempId]).catch(() => undefined);
-  }, []);
+  }, [updateAttachments]);
 
   const cancelAndClose = useCallback(() => {
     const current = attachmentsRef.current;
     if (current.length > 0) {
       const ids = current.map((a) => a.tempId);
       revokeAllObjectUrls(current);
-      setAttachments([]);
+      updateAttachments(() => []);
       void discardStagedAttachments(ids).catch(() => undefined);
     }
     resetFormState();
     onClose();
-  }, [onClose, resetFormState, revokeAllObjectUrls]);
+  }, [onClose, resetFormState, revokeAllObjectUrls, updateAttachments]);
 
   const submit = useCallback(
     async (confirmOverdraft = false) => {
@@ -394,7 +399,7 @@ export function useManualCashForm(
         });
 
         revokeAllObjectUrls(attachmentsRef.current);
-        setAttachments([]);
+        updateAttachments(() => []);
         resetFormState();
         onSuccess(confirmation);
       } catch (err) {
@@ -428,6 +433,7 @@ export function useManualCashForm(
       roomId,
       sourceId,
       submitting,
+      updateAttachments,
       uploadingFiles,
     ],
   );

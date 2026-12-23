@@ -56,7 +56,7 @@ describe('UC19 Host authorization, navigation and read states', () => {
     history.replaceState(null, '', '/services?action=create'); const api = install(); const gate = deferred<Response>(); api.me.mockReturnValueOnce(gate.promise); render(<App />);
     expect(screen.getByText('Đang kiểm tra phiên đăng nhập')).toBeTruthy(); expect(api.list).not.toHaveBeenCalled(); expect(screen.queryByRole('dialog')).toBeNull();
     await act(async () => gate.resolve(ok({ accountId: 'host', loginName: 'Host', role: 'HOST', hostId: electricityId, customerId: null })));
-    await screen.findByRole('dialog'); expect(api.list).toHaveBeenCalled();
+    await screen.findByRole('dialog'); await waitFor(() => expect(api.list).toHaveBeenCalled());
   });
   it('ends invalid initial session with UC19 message', async () => {
     const api = install(); api.me.mockImplementation(async () => failure(401, 'expired')); render(<App />);

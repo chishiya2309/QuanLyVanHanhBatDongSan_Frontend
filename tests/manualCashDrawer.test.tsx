@@ -140,7 +140,7 @@ describe('ManualCashDrawer & CashLedgerToast (UC57)', () => {
 
     // Cancel discards staged attachments (5a)
     fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
-    expect(cashLedgerApi.discardStagedAttachments).toHaveBeenCalledWith(['tmp-pdf-1']);
+    await waitFor(() => expect(cashLedgerApi.discardStagedAttachments).toHaveBeenCalledWith(['tmp-pdf-1']));
     expect(onClose).toHaveBeenCalled();
   });
 
