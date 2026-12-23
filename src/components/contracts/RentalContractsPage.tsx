@@ -61,6 +61,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [contractToExport, setContractToExport] = useState<{ id: string } | null>(null);
+  const [terminationRefreshKey, setTerminationRefreshKey] = useState(0);
 
   const [depositCashTarget, setDepositCashTarget] = useState<{
     contract: RentalContract;
@@ -300,6 +301,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
       }`
     );
     void loadContracts();
+    setTerminationRefreshKey((k) => k + 1);
     if (detailContract && contractToTerminate && detailContract.id === contractToTerminate.id) {
       rentalContractApi
         .getRentalContractDetail(contractToTerminate.id)
@@ -481,6 +483,7 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onClose={handleCloseDrawer}
         balance={detailContract ? overview?.balances?.[detailContract.id] : undefined}
         today={overview?.today}
+        terminationRefreshKey={terminationRefreshKey}
         onEdit={(contract) => {
           handleCloseDrawer();
           handleOpenEdit(contract);
@@ -525,6 +528,13 @@ export const RentalContractsPage: React.FC<RentalContractsPageProps> = ({
         onSuccess={() => {
           showSuccessToast('Đã hạch toán giao dịch tiền cọc vào Sổ thu chi.');
           void loadContracts();
+          setTerminationRefreshKey((k) => k + 1);
+          if (detailContract?.id) {
+            rentalContractApi
+              .getRentalContractDetail(detailContract.id)
+              .then((updated) => setDetailContract(updated))
+              .catch(() => { });
+          }
         }}
       />
 
