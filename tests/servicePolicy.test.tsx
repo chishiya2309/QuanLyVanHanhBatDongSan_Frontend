@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import {
@@ -199,7 +199,7 @@ describe('UC20 Role Authorization & Session Security', () => {
     );
 
     await screen.findByText('Thiết lập chính sách dịch vụ');
-    expect(api.getPolicy).toHaveBeenCalled();
+    await waitFor(() => expect(api.getPolicy).toHaveBeenCalled());
   });
 
   it('redirects to login with session error when session expires on GET', async () => {

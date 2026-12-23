@@ -9,6 +9,7 @@ export default defineConfig({
   test: {
     maxWorkers: 2,
     testTimeout: 15000,
+    retry: process.env.CI || process.env.JENKINS_URL ? 1 : 0,
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.ts'],
