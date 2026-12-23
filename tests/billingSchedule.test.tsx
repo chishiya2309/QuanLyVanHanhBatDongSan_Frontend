@@ -176,7 +176,7 @@ it.each(['HOST', 'CUSTOMER', 'ADMIN'])('protects direct UC54 entry and who sees 
     await screen.findByRole('heading', { name: 'Lịch lập hóa đơn' });
     const sidebar = screen.getByRole('complementary', { name: 'Thanh điều hướng chính' });
     expect(within(sidebar).getByRole('link', { name: 'Lịch lập hóa đơn', current: 'page' })).toBeTruthy();
-    expect(schedule).toHaveBeenCalled();
+    await waitFor(() => expect(schedule).toHaveBeenCalled());
   } else {
     await screen.findByText('Bạn không có quyền xem lịch lập hóa đơn.');
     expect(screen.queryByRole('link', { name: 'Lịch lập hóa đơn' })).toBeNull();
