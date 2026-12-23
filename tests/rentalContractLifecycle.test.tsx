@@ -513,11 +513,63 @@ it('TC-UC31-04 [EP] opens a termination deep link only after fetching its lease'
   const detail = vi.spyOn(api, 'getRentalContractDetail').mockResolvedValue(contract);
   const terminate = vi.spyOn(api, 'terminateRentalContract').mockResolvedValue(record);
   openPage({ action: 'terminate', detailId: contract.id });
-  const reason = await screen.findByPlaceholderText(/Hết hạn hợp đồng/);
+  const endedInput = (await screen.findByLabelText(/Ngày kết thúc thực tế/)) as HTMLInputElement;
+  await waitFor(() => expect(endedInput.value).not.toBe(''));
+  const reason = screen.getByPlaceholderText(/Hết hạn hợp đồng/);
   expect(detail).toHaveBeenCalledWith(contract.id);
   change(reason, 'Moving');
   click(/^✓ Xác nhận thanh lý$/);
   click(/Xác nhận thanh lý ngay/);
   await waitFor(() => expect(terminate).toHaveBeenCalledWith('lease', expect.objectContaining({ reason: 'Moving' })));
   await waitFor(() => expect(api.getRentalOverview).toHaveBeenCalledTimes(2));
+});
+
+it('TC-UC31-05 [EP] handles termination record errors with retry, 404 state, refund progress and A4 print', async () => {
+  const terminatedContract: RentalContract = { ...contract, status: 'TERMINATED' };
+  const getTerm = vi.spyOn(api, 'getTerminationRecord')
+    .mockRejectedValueOnce(new RentalContractApiError(500, 'Lỗi máy chủ'))
+    .mockResolvedValueOnce(record)
+    .mockRejectedValueOnce(new RentalContractApiError(404, 'Không tìm thấy'));
+  const onRecordDepositCash = vi.fn();
+  const printDoc = { open: vi.fn(), write: vi.fn(), close: vi.fn() };
+  const fakeWin = { document: printDoc, focus: vi.fn(), print: vi.fn() } as unknown as Window;
+  vi.spyOn(window, 'open').mockReturnValue(fakeWin);
+
+  const { rerender } = render(
+    <RentalContractDetailDrawer
+      contract={terminatedContract}
+      isOpen
+      onClose={vi.fn()}
+      onEdit={vi.fn()}
+      balance={{ received: 1000000, refunded: 200000 }}
+      onRecordDepositCash={onRecordDepositCash}
+    />,
+  );
+
+  // 500 error shows message + Retry button
+  await screen.findByText('Lỗi máy chủ');
+  click(/^Thử lại$/);
+
+  // Retry succeeds -> shows remaining refund (850k - 200k = 650k) and A4 print
+  await screen.findByText(/650\.000 đ/);
+  click(/Hoàn phần còn lại/);
+  expect(onRecordDepositCash).toHaveBeenCalledWith(terminatedContract, 'SETTLEMENT_REFUND', record.id, 650000);
+
+  click(/In biên bản thanh lý/);
+  expect(printDoc.write).toHaveBeenCalledWith(expect.stringContaining('Biên bản thanh lý hợp đồng thuê'));
+
+  // Refresh with 404 -> shows neutral empty state without Retry
+  rerender(
+    <RentalContractDetailDrawer
+      contract={terminatedContract}
+      isOpen
+      terminationRefreshKey={1}
+      onClose={vi.fn()}
+      onEdit={vi.fn()}
+      balance={{ received: 1000000, refunded: 850000 }}
+      onRecordDepositCash={onRecordDepositCash}
+    />,
+  );
+  await screen.findByText(/chưa có dữ liệu biên bản thanh lý/i);
+  expect(getTerm).toHaveBeenCalledTimes(3);
 });
