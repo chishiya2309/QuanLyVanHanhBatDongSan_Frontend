@@ -9,6 +9,9 @@ import { CashLedgerTable } from './CashLedgerTable';
 import { CashLedgerToast, type ToastNotification } from './CashLedgerToast';
 import { CashVoucherExportModal } from './CashVoucherExportModal';
 import { ManualCashDrawer } from './ManualCashDrawer';
+import { PlainLanguageHint } from '../common/PlainLanguageHint';
+import { ActionFeedbackToast, type ActionFeedbackNotice } from '../common/ActionFeedbackToast';
+import { downloadCashLedgerCsv } from '../../utils/cashLedgerCsvExport';
 import './cashLedger.css';
 
 interface Props {
@@ -41,6 +44,7 @@ export const CashLedgerPage: React.FC<Props> = ({
     detailLoading,
     detailError,
     applyFilters,
+    applyQuickOrigin,
     resetFilters,
     openDetail,
     closeDetail,
@@ -49,6 +53,7 @@ export const CashLedgerPage: React.FC<Props> = ({
 
   const [manualOpen, setManualOpen] = useState(false);
   const [toast, setToast] = useState<ToastNotification | null>(null);
+  const [actionToast, setActionToast] = useState<ActionFeedbackNotice | null>(null);
   const voucherExport = useCashVoucherExport(onSessionExpired, (result) => {
     setToast({
       id: result.exportedDocumentId,
@@ -81,8 +86,17 @@ export const CashLedgerPage: React.FC<Props> = ({
         <div className="cl-header-text">
           <h1 className="cl-title">Sổ thu chi</h1>
           <p className="cl-subtitle">
-            Theo dõi, lọc đa tiêu chí các giao dịch Thu &amp; Chi, dòng tiền ròng và lợi nhuận tạm tính trong kỳ.
+            Ghi chép mọi khoản tiền thu vào (tiền phòng, điện nước, cọc) và tiền chi ra (sửa chữa, mua đồ) của nhà trọ.
           </p>
+          <PlainLanguageHint
+            buttonLabel="Giải thích các mục trong Sổ thu chi"
+            terms={[
+              { term: 'Khoản thu / Phiếu thu', meaning: 'Tiền khách đóng hoặc tiền nhận về (VD: tiền phòng, tiền điện nước, tiền cọc).' },
+              { term: 'Khoản chi / Phiếu chi', meaning: 'Tiền chủ trọ bỏ ra để chi trả (VD: sửa ống nước, thay bóng đèn, trả lại tiền cọc).' },
+              { term: 'Dòng tiền ròng', meaning: 'Lấy Tổng tiền thu trừ đi Tổng tiền chi trong khoảng thời gian đang xem.' },
+              { term: 'Ghi nhận thủ công', meaning: 'Tự ghi thêm khoản thu hoặc chi bên ngoài hóa đơn tiền phòng.' },
+            ]}
+          />
         </div>
 
         <div className="cl-header-actions">
@@ -95,6 +109,23 @@ export const CashLedgerPage: React.FC<Props> = ({
               Quay lại báo cáo
             </button>
           )}
+          <button
+            type="button"
+            className="cl-btn cl-btn-secondary"
+            disabled={loading || !data?.items.length}
+            onClick={() => {
+              if (!data?.items.length) return;
+              const fileName = downloadCashLedgerCsv(data.items, appliedFilter.fromDate, appliedFilter.toDate);
+              setActionToast({
+                id: `csv-${Date.now()}`,
+                kind: 'success',
+                message: `Đã xuất ${data.items.length} giao dịch ra Excel (CSV).`,
+                detail: `Tệp ${fileName} đã được tải xuống — mở trực tiếp bằng Microsoft Excel.`,
+              });
+            }}
+          >
+            Xuất Excel (CSV)
+          </button>
           <button
             type="button"
             className="cl-btn cl-btn-primary"
@@ -111,6 +142,30 @@ export const CashLedgerPage: React.FC<Props> = ({
           hasSpecificSource={Boolean(appliedFilter.sourceId)}
         />
       )}
+
+      <div className="cl-quick-origin-bar" role="group" aria-label="Lọc nhanh nguồn giao dịch">
+        <span className="cl-quick-origin-label">Xem nhanh:</span>
+        {(
+          [
+            { value: undefined, label: 'Tất cả giao dịch' },
+            { value: 'INVOICE_PAYMENT' as const, label: 'Thu từ hóa đơn' },
+            { value: 'MANUAL' as const, label: 'Thu chi thủ công' },
+          ] as const
+        ).map((item) => {
+          const active = appliedFilter.origin === item.value;
+          return (
+            <button
+              key={item.label}
+              type="button"
+              className={`cl-quick-origin-chip${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              onClick={() => applyQuickOrigin(item.value)}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
 
       <CashLedgerFilters
         filter={draftFilter}
@@ -199,14 +254,16 @@ export const CashLedgerPage: React.FC<Props> = ({
         onClose={() => setManualOpen(false)}
         onSuccess={(confirmation) => {
           setManualOpen(false);
-          setToast({
+          setActionToast({
             id: confirmation.entryId,
-            tone: 'success',
-            title:
+            kind: 'success',
+            message:
               confirmation.direction === 'IN'
                 ? 'Ghi nhận giao dịch thu tiền thành công.'
                 : 'Ghi nhận giao dịch chi tiền thành công.',
             detail: confirmation.reversalHint,
+            actionLabel: 'Xem ngay',
+            onAction: () => openDetail(confirmation.entryId),
           });
           reload();
         }}
@@ -214,6 +271,7 @@ export const CashLedgerPage: React.FC<Props> = ({
       />
 
       <CashLedgerToast toast={toast} onDismiss={() => setToast(null)} />
+      <ActionFeedbackToast notice={actionToast} onDismiss={() => setActionToast(null)} />
     </section>
   );
 };

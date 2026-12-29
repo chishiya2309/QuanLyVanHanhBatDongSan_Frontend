@@ -1061,3 +1061,40 @@
     transition: none;
   }
 }
+
+/* 1-Click Quick Origin Filter Bar */
+.cl-quick-origin-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-quick-origin-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.cl-quick-origin-chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-rule-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) ease, border-color var(--dur-micro) ease, color var(--dur-micro) ease;
+}
+
+.cl-quick-origin-chip:hover {
+  background: var(--color-paper-2);
+}
+
+.cl-quick-origin-chip.is-active {
+  background: var(--color-accent-wash);
+  border-color: var(--color-accent-primary);
+  color: var(--color-accent-primary);
+}

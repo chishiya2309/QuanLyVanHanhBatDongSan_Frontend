@@ -4,6 +4,7 @@ import { useMeterReadings } from '../../hooks/useMeterReadings';
 import { getAllMeterItems, getBillingPeriods, getMeterBuildings, getMeterRooms, isMeterAbort, MeterApiError } from '../../services/meterApi';
 import { meterBlockLabels, meterKey, meterMessages as m, meterSourceLabels, type BillingPeriod, type MeterDraft, type MeterItem, type MeterPage, type MeterRoute, type MeterView } from '../../types/meterReading';
 import { isMeterDate, meterContextKey, meterScope, meterUrl } from '../../utils/meterNavigation';
+import { MeterPastePanel } from './MeterPastePanel';
 import './meterReadings.css';
 
 type Controller = ReturnType<typeof useMeterReadings>;
@@ -90,7 +91,10 @@ function ScopePicker({ route, navigate, c }: { route: MeterRoute; navigate: (pat
       <div className="mr-actions"><button type="button" className="mr-button" disabled={busy} onClick={() => {
         if (!selected.length) { setFields({ scope: 'Chọn ít nhất một kỳ để ghi hoặc xem tiến độ.' }); return; }
         navigate({ periodIds: selected, page: 0, readingId: null });
-      }}>Dùng {selected.length} kỳ đã chọn</button><button type="button" className="mr-button" disabled={busy} onClick={() => setSelected([])}>Bỏ chọn kỳ</button></div>
+      }}>Dùng {selected.length} kỳ đã chọn</button><button type="button" className="mr-button" disabled={busy || !periods.items.some((p) => p.status !== 'SEALED')} onClick={() => {
+        const openIds = periods.items.filter((p) => p.status !== 'SEALED').map((p) => p.id);
+        setSelected((old) => Array.from(new Set([...old, ...openIds])));
+      }}>Chọn tất cả kỳ đang mở</button><button type="button" className="mr-button" disabled={busy} onClick={() => setSelected([])}>Bỏ chọn kỳ</button></div>
       {fields.scope && <p role="alert" className="mr-field-error">{fields.scope}</p>}
     </> : <p className="mr-empty">Chọn khoảng ngày để tra cứu kỳ đã có. Mỗi phòng có thể có kỳ hoặc phần kỳ khác nhau.</p>}
   </details>;
@@ -165,6 +169,17 @@ function MeterWorkbench({ route, onNavigate, registerGuard, onSessionExpired }: 
     {(!route.periodIds.length && !route.readingId) ? <p className="mr-empty">Chọn các kỳ đã có để ghi chỉ số hoặc xem tiến độ.</p> : <>
       {c.listError && <div className="mr-notice mr-notice--error" role="alert">{c.listError} {Object.values(c.receipts).some((r) => r.state === 'SAVED') && m.savedReload}<button type="button" className="mr-button" disabled={busy} onClick={() => void c.refresh()}>Tải lại danh sách</button></div>}
       {(route.view !== 'progress' || route.readingId) && <section aria-labelledby="mr-list-title"><div className="mr-section-heading"><h2 id="mr-list-title">{route.readingId ? 'Bản ghi đã lưu' : route.view === 'batch' ? 'Bảng ghi hàng loạt' : 'Chỉ số theo phòng và dịch vụ'}</h2>{c.snapshot && <span>{c.snapshot.total} mục trong phạm vi</span>}</div>
+        {route.view === 'batch' && !route.readingId && c.snapshot && c.snapshot.items.length > 0 && (
+          <MeterPastePanel
+            items={c.snapshot.items}
+            disabled={busy || !c.listFresh || c.needsReconcile}
+            onApply={(matches) => {
+              for (const match of matches) {
+                c.change(match.item, { end: match.endIndex, selected: true });
+              }
+            }}
+          />
+        )}
         {c.listLoading && !c.snapshot ? <Skeleton label="Đang tải chỉ số…" /> : c.snapshot && <>
           {!c.listFresh && <p className="mr-field-help" role="status">{c.listLoading ? 'Đang tải lại danh sách…' : 'Danh sách chưa được cập nhật. Tải lại trước khi tiếp tục ghi.'}</p>}
           {c.snapshot.total === 0 && c.listFresh ? <p className="mr-empty">{m.empty}</p> : !c.snapshot.items.length && c.listFresh ? <p>Trang này không còn mục. Hãy quay lại trang trước.</p> : <div className="mr-table-scroll" tabIndex={0} role="region" aria-label="Bảng chỉ số, có thể cuộn ngang"><table className="mr-table"><caption>Mỗi dòng là một phòng, dịch vụ và kỳ riêng. Lượng tiêu thụ hiển thị là kết quả đã lưu.</caption><thead><tr>{route.view === 'batch' && !route.readingId && <th scope="col">Chọn lưu</th>}<th scope="col">Phòng / dịch vụ</th><th scope="col">Kỳ ghi</th><th scope="col">Chỉ số đầu / nguồn</th><th scope="col">Chỉ số cuối</th><th scope="col">Tiêu thụ</th><th scope="col">Trạng thái / thao tác</th></tr></thead><tbody>{c.snapshot.items.map((item) => {
@@ -185,7 +200,13 @@ function MeterWorkbench({ route, onNavigate, registerGuard, onSessionExpired }: 
           })}</tbody></table></div>}
           {!route.readingId && <Pagination page={route.page} total={c.snapshot.total} busy={busy} label="chỉ số" onPage={(page) => navigate({ page })} />}
         </>}
-        {route.view === 'batch' && !route.readingId && <div className="mr-save-bar"><div><strong>{selectedCount} mục đang chọn lưu</strong><span>Chỉ lưu mục đã chọn; ô trống không được tính là 0.</span></div><div className="mr-actions"><button type="button" className="mr-button" disabled={busy} onClick={() => c.discard()}>Hủy nhập chưa lưu</button><button type="button" className="mr-button mr-button--primary" disabled={busy || !c.listFresh || c.needsReconcile} aria-busy={c.saving} onClick={() => void c.save(true)}>{c.saving ? 'Đang lưu từng mục…' : 'Lưu các mục đã chọn'}</button></div></div>}
+        {route.view === 'batch' && !route.readingId && <div className="mr-save-bar"><div><strong>{selectedCount} mục đang chọn lưu</strong><span>Chỉ lưu mục đã chọn; ô trống không được tính là 0.</span></div><div className="mr-actions"><button type="button" className="mr-button" disabled={busy || !c.listFresh || c.needsReconcile || !c.snapshot?.items.some((item) => item.canCreate && !item.readingId)} onClick={() => {
+          for (const item of c.snapshot?.items ?? []) {
+            if (item.canCreate && !item.readingId) {
+              c.change(item, { selected: true });
+            }
+          }
+        }}>Chọn tất cả chưa ghi</button><button type="button" className="mr-button" disabled={busy} onClick={() => c.discard()}>Hủy nhập chưa lưu</button><button type="button" className="mr-button mr-button--primary" disabled={busy || !c.listFresh || c.needsReconcile} aria-busy={c.saving} onClick={() => void c.save(true)}>{c.saving ? 'Đang lưu từng mục…' : 'Lưu các mục đã chọn'}</button></div></div>}
       </section>}
     </>}
     {Object.keys(c.receipts).length > 0 && <details className="mr-receipts"><summary>Kết quả thao tác trong phiên này ({Object.keys(c.receipts).length} mục)</summary><ul>{Object.entries(c.receipts).map(([key, r]) => <li key={key}><strong>Phòng {r.item.roomCode}, {r.item.serviceName}</strong><span>{range(r.item)}</span><span>{resultLabels[r.state]}: {r.message}</span>{r.item.readingId && <span>Chỉ số cuối: {value(r.item.endIndex)}; tiêu thụ: {value(r.item.consumption)} {r.item.unit}</span>}</li>)}</ul></details>}

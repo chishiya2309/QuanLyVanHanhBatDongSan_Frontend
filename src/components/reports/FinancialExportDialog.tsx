@@ -28,7 +28,10 @@ function FinancialExportTrigger(props: Props) {
   const unavailableId = useId();
   return <div className="financial-export-entry">
     <button type="button" className="report-export-trigger" ref={opener} disabled={!props.filter}
-      aria-describedby={!props.filter ? unavailableId : undefined} onClick={() => setOpen(true)}>Xuất báo cáo</button>
+      aria-label="Xuất báo cáo"
+      aria-describedby={!props.filter ? unavailableId : undefined} onClick={() => setOpen(true)}>
+      Xuất báo cáo <span className="financial-export-formats" aria-hidden="true">Excel / PDF</span>
+    </button>
     {!props.filter && <small id={unavailableId}>{props.unavailable ?? 'Có thể xuất sau khi báo cáo tải xong.'}</small>}
     {open && props.filter && <FinancialExportDialog {...props} filter={props.filter} onClose={() => {
       setOpen(false);

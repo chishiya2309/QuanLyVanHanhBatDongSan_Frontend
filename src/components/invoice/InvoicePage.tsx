@@ -35,6 +35,7 @@ import './invoiceDraft.css';
 import { CashPayment, type CashResult } from './CashPayment';
 import VietQrPayment from './VietQrPayment';
 import { cashLedgerEntryUrl } from '../../utils/financeNavigation';
+import { profitLossPath } from '../../utils/profitLossNavigation';
 import {
   DraftInvoicePreview, InvoiceBatchExport, IssuedInvoiceExport, invoiceBatchExportLimit,
   type InvoiceExportSelection,
@@ -1112,6 +1113,19 @@ function InvoiceDetail({
               </p>
             )}
             {invoice.lifecycle === 'ISSUED' && <IssuedInvoiceExport role={role} id={invoice.id} />}
+            {role === 'customer' && invoice.lifecycle === 'ISSUED' && (invoice.payment_status === 'UNPAID' || invoice.payment_status === 'PARTIALLY_PAID') && (
+              <div className="uc52-no-print" style={{ marginTop: '12px' }}>
+                <button
+                  type="button"
+                  className="pc-button pc-button--primary"
+                  onClick={() => {
+                    document.getElementById('vietqr-payment-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  Thanh toán VietQR / Gửi biên lai ↓
+                </button>
+              </div>
+            )}
             {isDraft && <DraftInvoicePreview id={invoice.id} />}
             {role === 'host' && mayTakeCash(invoice) && (
               <button
@@ -1295,6 +1309,31 @@ function InvoiceDetail({
                       <dd>{money(invoice.remaining)}</dd>
                     </div>
                   </dl>
+                )}
+                {role === 'host' && (invoice.payment_status === 'PAID' || invoice.payment_status === 'PARTIALLY_PAID') && (
+                  <div className="uc52-accounting-sync" role="status">
+                    <div>
+                      <strong>Đã tự động hạch toán vào Sổ thu chi &amp; Báo cáo Lời/Lỗ</strong>
+                      <span>
+                        {' '}— Số tiền đã thu của hóa đơn này được tự động cộng vào doanh thu và dòng tiền, không cần nhập tay lại.
+                      </span>
+                    </div>
+                    <div className="uc52-accounting-links">
+                      <a
+                        href={
+                          detail.payments.find((p) => p.receipt_id)?.receipt_id
+                            ? cashLedgerEntryUrl(detail.payments.find((p) => p.receipt_id)!.receipt_id!)
+                            : '/cash-ledger?origin=INVOICE_PAYMENT'
+                        }
+                        onClick={navigateToCashLedger}
+                      >
+                        Xem trong Sổ thu chi
+                      </a>
+                      <a href={profitLossPath} onClick={navigateToCashLedger}>
+                        Xem Báo cáo Lời/Lỗ
+                      </a>
+                    </div>
+                  </div>
                 )}
                 {!detail.payments.length ? (
                   <p>Chưa ghi nhận đợt thanh toán nào cho hóa đơn này</p>
