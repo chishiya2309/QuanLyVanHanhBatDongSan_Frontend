@@ -1,20 +1,75 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AuthApiError } from '../../services/authErrors';
 import { getRentalProfile } from '../../services/rentalProfileApi';
 import { rentalProfileMessages as messages, rentalProfileTitle, type RentalProfile, type RentalProfileData, type RentedRoom } from '../../types/rentalProfile';
 import { profileBirthDate, profileIdentityType } from '../../utils/profilePresentation';
+import { invoicePath } from '../../services/invoiceApi';
+import { provisionalPath } from '../../utils/provisionalChargeNavigation';
 import './rentalProfile.css';
 
 const missing = 'Chưa cập nhật';
 const areaFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 20 });
-const roomFields = [
+const vndFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+const assetConditionLabels: Record<string, string> = {
+  GOOD: 'Tốt',
+  NEED_REPAIR: 'Cần sửa',
+  BROKEN: 'Hỏng',
+  RETIRED: 'Ngừng dùng',
+};
+
+function formatDate(iso?: string | null): string | null {
+  if (!iso) return null;
+  const parts = iso.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+}
+
+function formatContractTerm(room: RentedRoom): string {
+  const start = formatDate(room.startDate);
+  const end = formatDate(room.endDate);
+  if (start && end) return `${start} – ${end}`;
+  if (start) return `Từ ${start}`;
+  return missing;
+}
+
+function formatRoomAssets(room: RentedRoom): ReactNode {
+  if (!room.assets || room.assets.length === 0) return 'Chưa ghi nhận tài sản bàn giao';
+  const labels = room.assets.map((asset) => {
+    const cond = asset.condition ? assetConditionLabels[asset.condition] : '';
+    return cond ? `${asset.name} (${cond})` : asset.name;
+  });
+  if (labels.length <= 3) {
+    return labels.join(', ');
+  }
+  return (
+    <details className="rp-assets-details">
+      <summary>Xem danh sách {labels.length} tài sản bàn giao</summary>
+      <ul className="rp-assets-list">
+        {labels.map((label, idx) => (
+          <li key={idx}>{label}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const roomFields: readonly [string, (room: RentedRoom) => ReactNode][] = [
   ['Mã phòng', (room: RentedRoom) => room.code],
   ['Tên phòng', (room: RentedRoom) => room.name],
   ['Diện tích', (room: RentedRoom) => room.area === null ? missing : `${areaFormat.format(room.area)} m²`],
   ['Tầng', (room: RentedRoom) => room.floor],
   ['Tòa nhà', (room: RentedRoom) => room.buildingName],
   ['Địa chỉ tòa nhà', (room: RentedRoom) => room.buildingAddress],
-] as const;
+  ['Số hợp đồng', (room: RentedRoom) => room.contractNumber || missing],
+  ['Giá thuê', (room: RentedRoom) => room.rent == null ? missing : `${vndFormat.format(room.rent)}/tháng`],
+  ['Tiền cọc', (room: RentedRoom) => room.depositRequired == null ? missing : vndFormat.format(room.depositRequired)],
+  ['Thời hạn hợp đồng', (room: RentedRoom) => formatContractTerm(room)],
+  ['Tài sản bàn giao', (room: RentedRoom) => formatRoomAssets(room)],
+];
+
+function renderFieldValue(val: ReactNode): ReactNode {
+  if (typeof val === 'string') return val.trim() || missing;
+  return val ?? missing;
+}
 
 function ProfileFields({ profile }: { profile: RentalProfile }) {
   const fields = [
@@ -34,12 +89,12 @@ function Rooms({ rooms }: { rooms: RentedRoom[] }) {
     <table className="rp-table" aria-labelledby="rp-rooms-title">
       <thead><tr>{roomFields.map(([label]) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
       <tbody>{rooms.map((room, index) => (
-        <tr key={index}>{roomFields.map(([label, value]) => <td key={label}>{value(room)?.trim() || missing}</td>)}</tr>
+        <tr key={index}>{roomFields.map(([label, value]) => <td key={label}>{renderFieldValue(value(room))}</td>)}</tr>
       ))}</tbody>
     </table>
     <ul className="rp-room-list" aria-labelledby="rp-rooms-title">
       {rooms.map((room, index) => <li key={index}><dl className="rp-fields">
-        {roomFields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value(room)?.trim() || missing}</dd></div>)}
+        {roomFields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{renderFieldValue(value(room))}</dd></div>)}
       </dl></li>)}
     </ul>
   </>;
@@ -124,9 +179,29 @@ function RentalProfileContent({ onSessionExpired }: { onSessionExpired: () => vo
   </>;
 }
 
-export function RentalProfilePage({ allowed, onSessionExpired }: { allowed: boolean; onSessionExpired: () => void }) {
+export function RentalProfilePage({
+  allowed,
+  onSessionExpired,
+  onNavigatePath,
+}: {
+  allowed: boolean;
+  onSessionExpired: () => void;
+  onNavigatePath?: (path: string) => void;
+}) {
   return <div className="rp-page">
-    <h1>{rentalProfileTitle}</h1>
+    <div className="rp-page-header">
+      <h1>{rentalProfileTitle}</h1>
+      {allowed && onNavigatePath && (
+        <div className="rp-quick-links" role="navigation" aria-label="Lối tắt cho khách thuê">
+          <button type="button" className="rp-quick-btn" onClick={() => onNavigatePath(provisionalPath('CUSTOMER'))}>
+            Xem tạm tính điện nước
+          </button>
+          <button type="button" className="rp-quick-btn rp-quick-btn--primary" onClick={() => onNavigatePath(invoicePath('customer'))}>
+            Hóa đơn &amp; thanh toán VietQR
+          </button>
+        </div>
+      )}
+    </div>
     {allowed ? <RentalProfileContent onSessionExpired={onSessionExpired} />
       : <p role="alert" className="rp-notice">{messages.forbidden}</p>}
   </div>;
