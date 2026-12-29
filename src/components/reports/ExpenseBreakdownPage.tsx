@@ -10,6 +10,7 @@ import { FilterSelect } from './FinanceFilters';
 import { FinancePending } from './FinancePending';
 import { useFinanceRequest } from './useFinanceRequest';
 import { dateLabel, money } from './financePresentation';
+import { PlainLanguageHint } from '../common/PlainLanguageHint';
 import './finance.css';
 import './expenseBreakdown.css';
 
@@ -229,7 +230,19 @@ export function ExpenseBreakdownPage({ route, onNavigate, onSessionExpired }: {
   };
 
   return <section className="finance-page expense-breakdown-page" aria-labelledby="expense-title">
-    <header className="finance-heading"><h1 id="expense-title">Cơ cấu chi phí</h1>
+    <header className="finance-heading">
+      <div>
+        <h1 id="expense-title">Cơ cấu chi phí</h1>
+        <PlainLanguageHint
+          buttonLabel="Giải thích các từ ngữ chi phí"
+          summary="Trang này cho biết tiền bạn chi ra cho nhà trọ đang tốn nhiều nhất vào việc gì (điện nước, sửa chữa, bảo trì...)."
+          terms={[
+            { term: 'Chi phí vận hành thuần', meaning: 'Số tiền thực tế đã chi ra sau khi trừ các khoản được hoàn lại (nếu có).' },
+            { term: 'Chi phí trước giảm trừ', meaning: 'Tổng toàn bộ số tiền chi ra ban đầu trước khi trừ khoản hoàn trả.' },
+            { term: 'Kỳ phân tích & Kỳ đối chiếu', meaning: 'Tháng/quý bạn đang xem so với tháng/quý trước đó để biết chi phí tăng hay giảm.' },
+          ]}
+        />
+      </div>
       <FinancialExportButton type="EXPENSE_BREAKDOWN" routeKey={expenseBreakdownUrl(route)} filter={exportFilter} unavailable={load.error}
         comparison={loaded ? [loaded.previous.fromDate, loaded.previous.toDate] : undefined}
         labels={Object.fromEntries([...(catalog.data?.areas ?? []), ...(catalog.data?.buildings ?? [])]

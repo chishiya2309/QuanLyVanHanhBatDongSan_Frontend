@@ -22,6 +22,13 @@ button { white-space: nowrap; }
 [data-slot] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 [data-slot]:has(> img) > :not(img):not([data-keep]) { display: none !important; }
 @media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
+@media (max-width: 48rem) {
+  body { font-size: max(16px, var(--text-md)); line-height: 1.6; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: max(16px, 1rem); min-height: 44px; }
+  button:not(.icon-only-compact) { min-height: 44px; }
+}
+html[data-text-size="large"] body { line-height: 1.65; }
+html[data-text-size="large"] button { min-height: 44px; }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
 @media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 /* photographs: muted sepia=8 */

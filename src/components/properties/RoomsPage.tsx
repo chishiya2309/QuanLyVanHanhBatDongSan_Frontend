@@ -33,6 +33,7 @@ import { FloorModal } from './FloorModal';
 import { RoomModal } from './RoomModal';
 import { RoomDetailDrawer } from './RoomDetailDrawer';
 import { PropertyToast, type PropertyToastNotice } from './PropertyToast';
+import { QuickSetupWizardModal } from './QuickSetupWizardModal';
 import './properties.css';
 import { roomsUrl } from '../../utils/propertyNavigation';
 import { roomServicesUrl } from '../../utils/roomServiceNavigation';
@@ -91,6 +92,7 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
   const handleDismissBanner = useCallback(() => setBannerState(null), []);
 
   // Modals & Drawers
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
   const [deletingFloor, setDeletingFloor] = useState<Floor | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [buildingUnavailable, setBuildingUnavailable] = useState(false);
@@ -591,7 +593,14 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           <h1 id="rooms-title">Quản lý Mặt bằng &amp; Phòng</h1>
           <p>Theo dõi trực quan sơ đồ tầng, khai báo phòng mới và tra cứu đa tiêu chí</p>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-sm)' }}>
+        <div style={{ display: 'flex', gap: 'var(--space-sm)', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="prop-btn prop-btn--outline"
+            onClick={() => setQuickSetupOpen(true)}
+          >
+            Tạo nhanh dãy phòng trọ
+          </button>
           {selectedBuildingId && (
             <button
               type="button"
@@ -867,6 +876,24 @@ export const RoomsPage: React.FC<RoomsPageProps> = ({
           onNavigate(paymentPolicyUrl(room.id, returnTo));
         }}
         onSessionExpired={onSessionExpired}
+      />
+
+      <QuickSetupWizardModal
+        open={quickSetupOpen}
+        onClose={() => setQuickSetupOpen(false)}
+        onSessionExpired={onSessionExpired}
+        existingBuildings={buildings}
+        defaultBuildingId={selectedBuildingId || undefined}
+        onCompleted={(result) => {
+          void getBuildings().then(setBuildings).catch(() => undefined);
+          setViewMode('matrix');
+          setSelectedBuildingId(result.buildingId);
+          onNavigate(roomsUrl({ view: 'matrix', buildingId: result.buildingId }));
+          setBanner({
+            kind: 'success',
+            message: `Đã tạo xong ${result.createdCount} phòng cho "${result.buildingName}".`,
+          });
+        }}
       />
     </section>
   );

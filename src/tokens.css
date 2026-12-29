@@ -57,3 +57,15 @@
   --color-contract-shadow: oklch(21% 0.012 38 / 0.15);
   --shadow-contract-modal: 0 16px 48px var(--color-contract-shadow);
 }
+
+/* Large Text / Senior Readability Mode (persisted via data-text-size="large") */
+html[data-text-size="large"] {
+  font-size: 112.5%;
+  --text-xs: 0.9375rem;
+  --text-sm: 1rem;
+  --text-md: 1.125rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-title: clamp(1.375rem, 0.85vw + 1rem, 1.85rem);
+  --text-lead: clamp(1.2rem, 0.4vw + 1.05rem, 1.5rem);
+}

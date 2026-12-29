@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { UserProfile } from '../../types/dashboard';
 import { dashboardMessages } from '../../types/dashboardOverview';
 import { useDashboardOverview } from '../../hooks/useDashboardOverview';
@@ -6,6 +6,9 @@ import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardKpiGrid } from './DashboardKpiGrid';
 import { DashboardFinanceChart } from './DashboardFinanceChart';
 import { DashboardOccupancyChart } from './DashboardOccupancyChart';
+import { HostOnboardingGuide } from './HostOnboardingGuide';
+import { QuickSetupWizardModal } from '../properties/QuickSetupWizardModal';
+import { roomsUrl } from '../../utils/propertyNavigation';
 import './dashboardOverview.css';
 
 interface DashboardOverviewPageProps {
@@ -19,6 +22,7 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
 }) => {
   const isHost = user.role === 'HOST';
   const overview = useDashboardOverview(isHost);
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
 
   const navigate = (url: string) => {
     if (onNavigatePath) {
@@ -37,8 +41,19 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
     );
   }
 
+  const roomStatus = overview.summary?.roomStatusBlock?.data;
+  const hasRooms = Boolean(roomStatus && roomStatus.totalActiveRooms > 0);
+  const hasOccupiedRooms = Boolean(roomStatus && roomStatus.occupiedRooms > 0);
+
   return (
     <div className="dash-ov-page">
+      <HostOnboardingGuide
+        hasRooms={hasRooms}
+        hasOccupiedRooms={hasOccupiedRooms}
+        onQuickSetupRooms={() => setQuickSetupOpen(true)}
+        onNavigate={navigate}
+      />
+
       <DashboardFilterBar
         hostName={user.fullName}
         todayIso={overview.todayIso}
@@ -85,6 +100,16 @@ export const DashboardOverviewPage: React.FC<DashboardOverviewPageProps> = ({
           onRetry={() => { void overview.retryCharts(); }}
         />
       </div>
+
+      <QuickSetupWizardModal
+        open={quickSetupOpen}
+        onClose={() => setQuickSetupOpen(false)}
+        onSessionExpired={() => navigate('/login')}
+        onCompleted={(result) => {
+          void overview.refreshData();
+          navigate(roomsUrl({ view: 'matrix', buildingId: result.buildingId }));
+        }}
+      />
     </div>
   );
 };
