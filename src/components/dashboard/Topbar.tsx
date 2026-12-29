@@ -2,6 +2,7 @@ import React from 'react';
 import type { UserProfile } from '../../types/dashboard';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { profileRoleLabels } from '../../utils/profilePresentation';
+import { useTextSizePreference } from '../../hooks/useTextSizePreference';
 
 interface TopbarProps {
   user: UserProfile;
@@ -30,6 +31,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   onOpenNotifications,
   onNavigateOverview,
 }) => {
+  const { isLargeText, toggleTextSize } = useTextSizePreference();
 
   return (
     <header className="dash-topbar" role="banner">
@@ -74,6 +76,18 @@ export const Topbar: React.FC<TopbarProps> = ({
       </div>
 
       <div className="dash-topbar-right">
+        <button
+          type="button"
+          className={`text-size-toggle-btn${isLargeText ? ' is-active' : ''}`}
+          aria-pressed={isLargeText}
+          aria-label={isLargeText ? 'Tắt chế độ chữ to' : 'Bật chế độ chữ to dễ đọc'}
+          title={isLargeText ? 'Đang bật chế độ chữ to — bấm để về cỡ chữ thường' : 'Bật chế độ chữ to để dễ đọc trên điện thoại'}
+          onClick={toggleTextSize}
+        >
+          <span className="text-size-toggle-badge" aria-hidden="true">A+</span>
+          <span>{isLargeText ? 'Chữ to: Bật' : 'Chữ to'}</span>
+        </button>
+
         {/* Notification Bell (Host & Customer - UC68 Personal Inbox) */}
         {showNotifications && (user.role === 'HOST' || user.role === 'CUSTOMER') && (
           <button

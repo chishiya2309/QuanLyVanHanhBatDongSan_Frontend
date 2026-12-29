@@ -17,11 +17,23 @@ function isProfile(value: unknown): value is RentalProfile {
     && ['phone', 'email', 'identityType', 'identityNo', 'birthDate', 'address'].every((field) => nullableString(value[field]));
 }
 
+function nullableNumber(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === 'number' && Number.isFinite(value));
+}
+
 function isRoom(value: unknown): value is RentedRoom {
   return isRecord(value)
     && ['code', 'name', 'floor', 'buildingName'].every((field) => typeof value[field] === 'string')
     && nullableString(value.buildingAddress)
-    && (value.area === null || (typeof value.area === 'number' && Number.isFinite(value.area)));
+    && (value.area === null || (typeof value.area === 'number' && Number.isFinite(value.area)))
+    && (value.contractNumber === undefined || nullableString(value.contractNumber))
+    && nullableNumber(value.rent)
+    && nullableNumber(value.depositRequired)
+    && (value.startDate === undefined || nullableString(value.startDate))
+    && (value.endDate === undefined || nullableString(value.endDate))
+    && (value.assets === undefined || (Array.isArray(value.assets) && value.assets.every(
+      (item) => isRecord(item) && typeof item.name === 'string' && (item.condition === undefined || nullableString(item.condition)),
+    )));
 }
 
 function isRentalProfileData(value: unknown): value is RentalProfileData {

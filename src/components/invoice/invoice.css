@@ -42,3 +42,29 @@
 .invoice-success-icon { color: var(--color-success); font-weight: 700; }
 .invoice-success-toast strong { display: block; margin-block-end: var(--space-xs); }
 @media print { .invoice-success-live { display: none; } }
+
+/* Accounting Sync Clarity Banner on Paid / Partially Paid Invoices */
+.uc52-accounting-sync {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-subcard, 8px);
+  background: var(--color-status-success-wash);
+  border: 1px solid var(--color-status-success-rule);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uc52-accounting-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.uc52-accounting-links a {
+  color: var(--color-accent-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}

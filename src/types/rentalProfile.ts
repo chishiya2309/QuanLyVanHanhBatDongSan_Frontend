@@ -25,6 +25,11 @@ export interface RentalProfile {
   address: string | null;
 }
 
+export interface RoomAsset {
+  name: string;
+  condition?: string | null;
+}
+
 export interface RentedRoom {
   code: string;
   name: string;
@@ -32,6 +37,12 @@ export interface RentedRoom {
   floor: string;
   buildingName: string;
   buildingAddress: string | null;
+  contractNumber?: string | null;
+  rent?: number | null;
+  depositRequired?: number | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  assets?: RoomAsset[];
 }
 
 export type RentalProfileData = { profile: RentalProfile; roomsMessage: string | null } & (

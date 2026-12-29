@@ -32,6 +32,7 @@ import {
   BuildingDeactivateModal,
 } from './PropertiesModals';
 import { PropertyToast, type PropertyToastNotice } from './PropertyToast';
+import { QuickSetupWizardModal } from './QuickSetupWizardModal';
 import './properties.css';
 
 interface PropertiesPageProps {
@@ -60,7 +61,8 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
   const [loading, setLoading] = useState(true);
   const noticeSeqRef = useRef(0);
   const [banner, setBannerState] = useState<PropertyToastNotice | null>(null);
-  const setBanner = useCallback((next: { kind: 'success' | 'error'; message: string } | null) => {
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
+  const setBanner = useCallback((next: Omit<PropertyToastNotice, 'id'> | null) => {
     if (!next) {
       setBannerState(null);
       return;
@@ -341,7 +343,14 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
           <h1 id="properties-title">Cơ sở &amp; Bất động sản</h1>
           <p>Quản lý danh mục khu vực quản lý và mạng lưới các tòa nhà trực thuộc</p>
         </div>
-        <div>
+        <div style={{ display: 'flex', gap: 'var(--space-xs)', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="prop-btn prop-btn--outline"
+            onClick={() => setQuickSetupOpen(true)}
+          >
+            Tạo nhanh dãy phòng trọ
+          </button>
           {currentTab === 'areas' ? (
             <button type="button" className="prop-btn prop-btn--primary" onClick={handleOpenAddArea}>
               + Thêm khu vực mới
@@ -661,6 +670,24 @@ export const PropertiesPage: React.FC<PropertiesPageProps> = ({
         error={modalError}
         onClose={() => setDeactivateBuildingTarget(null)}
         onConfirm={handleConfirmDeactivateBuilding}
+      />
+
+      <QuickSetupWizardModal
+        open={quickSetupOpen}
+        onClose={() => setQuickSetupOpen(false)}
+        onSessionExpired={onSessionExpired}
+        existingBuildings={buildings}
+        onCompleted={(result) => {
+          void loadData(false);
+          setBanner({
+            kind: 'success',
+            message: `Đã tạo dãy trọ "${result.buildingName}" với ${result.createdCount} phòng.`,
+            action: {
+              label: 'Xem ngay',
+              run: () => onNavigateRooms(result.buildingId),
+            },
+          });
+        }}
       />
     </section>
   );

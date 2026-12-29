@@ -215,6 +215,13 @@ export function useCashLedger(
     return true;
   }, [draftFilter]);
 
+  const applyQuickOrigin = useCallback((origin?: CashLedgerOrigin) => {
+    setFilterError(null);
+    setPage(0);
+    setDraftFilter((prev) => ({ ...prev, origin }));
+    setAppliedFilter((prev) => ({ ...prev, origin }));
+  }, []);
+
   const resetFilters = useCallback(() => {
     const defaults = getCurrentMonthRange();
     const resetState: CashLedgerFilterState = {
@@ -266,6 +273,7 @@ export function useCashLedger(
     detailLoading,
     detailError,
     applyFilters,
+    applyQuickOrigin,
     resetFilters,
     openDetail,
     closeDetail,

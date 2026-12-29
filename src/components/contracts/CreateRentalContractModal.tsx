@@ -10,6 +10,9 @@ import {
   RentalContractApiError,
 } from '../../services/rentalContractApi';
 import { quickCreateCustomer } from '../../services/depositContractApi';
+import { getRoomServices } from '../../services/roomServiceApi';
+import { roomServicesUrl } from '../../utils/roomServiceNavigation';
+import type { RoomServiceItem } from '../../types/roomServices';
 import { useDepositCashForm } from '../../hooks/useDepositCashForm';
 import { formatDateDisplay } from '../../utils/customerValidation';
 import { searchTerm } from '../../utils/customerSearch';
@@ -80,6 +83,39 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [recordDepositNow, setRecordDepositNow] = useState(false);
+  const [roomServicesState, setRoomServicesState] = useState<{
+    roomId: string;
+    loading: boolean;
+    items: RoomServiceItem[] | null;
+  }>({ roomId: '', loading: false, items: null });
+  const [roomServicesReloadTick, setRoomServicesReloadTick] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen || !roomId) return;
+    const controller = new AbortController();
+    void Promise.resolve()
+      .then(() => {
+        if (!controller.signal.aborted) {
+          setRoomServicesState({ roomId, loading: true, items: null });
+        }
+        return getRoomServices(roomId, controller.signal);
+      })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setRoomServicesState({
+            roomId,
+            loading: false,
+            items: res.services.filter((item) => item.enabled),
+          });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRoomServicesState({ roomId, loading: false, items: null });
+        }
+      });
+    return () => controller.abort();
+  }, [isOpen, roomId, roomServicesReloadTick]);
 
   const clearFieldError = (field: string) => {
     setFieldErrors((prev) => {
@@ -554,6 +590,58 @@ export const CreateRentalContractModal: React.FC<CreateRentalContractModalProps>
                 <small id="rental-room-error" className="field-error-text" role="alert">
                   {fieldErrors.roomId}
                 </small>
+              )}
+              {roomId && roomServicesState.roomId === roomId && !roomServicesState.loading && roomServicesState.items !== null && (
+                <div
+                  className={`contract-room-services${roomServicesState.items.length === 0 ? ' is-empty' : ''}`}
+                  role="status"
+                >
+                  {roomServicesState.items.length > 0 ? (
+                    <>
+                      <div className="contract-room-services-head">
+                        <span>Dịch vụ phòng đang áp dụng ({roomServicesState.items.length}):</span>
+                        <a
+                          href={roomServicesUrl(roomId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="contract-room-services-link"
+                        >
+                          Chỉnh sửa dịch vụ
+                        </a>
+                      </div>
+                      <div className="contract-room-services-chips">
+                        {roomServicesState.items.map((svc) => (
+                          <span key={svc.configurationId} className="contract-room-service-chip">
+                            {svc.name}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="contract-room-services-warn">
+                      <span>
+                        Phòng này chưa gắn dịch vụ (điện, nước...). Bạn có thể cấu hình ở tab mới mà không mất dữ liệu hợp đồng đang nhập.
+                      </span>
+                      <div className="contract-room-services-actions">
+                        <a
+                          href={roomServicesUrl(roomId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="contract-action-btn"
+                        >
+                          Cấu hình dịch vụ phòng này
+                        </a>
+                        <button
+                          type="button"
+                          className="contract-action-btn"
+                          onClick={() => setRoomServicesReloadTick((n) => n + 1)}
+                        >
+                          Tải lại dịch vụ
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

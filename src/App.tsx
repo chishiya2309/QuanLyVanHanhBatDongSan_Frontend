@@ -334,7 +334,7 @@ function AuthenticatedDashboard({
         fundingSourcesActive={fundingRoute !== null}
         onNavigateFundingSources={() => onNavigateFunding('/funding-sources')}
         showRentalProfile={user.role === 'CUSTOMER'}
-        rentalProfileActive={rentalProfileActive}
+        rentalProfileActive={rentalProfileActive || (user.role === 'CUSTOMER' && currentPathname === '/')}
         onNavigateRentalProfile={onNavigateRentalProfile}
         invoiceLink={user.role === 'HOST' || user.role === 'CUSTOMER' ? {
           path: invoicePath(user.role === 'HOST' ? 'host' : 'customer'),
@@ -442,7 +442,7 @@ function AuthenticatedDashboard({
           fundingDenied ? <FundingForbidden onBack={onOverview} /> : <FundingSourcesPage user={user} route={fundingRoute} onNavigate={onNavigateFunding} onBack={onOverview}
             onSessionExpired={() => onAuthenticationEnded({ kind: 'error', message: fundingMessages.session })} onForbidden={denyFunding} registerGuard={registerGuard} />
         ) : rentalProfileActive ? (
-          <RentalProfilePage allowed={user.role === 'CUSTOMER'} onSessionExpired={onSessionExpired} />
+          <RentalProfilePage allowed={user.role === 'CUSTOMER'} onSessionExpired={onSessionExpired} onNavigatePath={onNavigatePath} />
         ) : provisionalRoute ? (
           <ProvisionalChargesPage user={user} route={provisionalRoute} onNavigate={onNavigateProvisional} onBack={onOverview}
             onSessionExpired={(message) => onAuthenticationEnded({ kind: 'error', message })} />
@@ -626,7 +626,7 @@ function AuthenticatedDashboard({
               onForbidden={denyAssets}
             />
           )
-        ) : hostRoute && (user.role !== 'ADMIN' || adminDenied ? (
+        ) : hostRoute ? (user.role !== 'ADMIN' || adminDenied ? (
           <HostAccountsForbidden onOverview={onOverview} />
         ) : (
           <HostAccountsPage
@@ -635,7 +635,9 @@ function AuthenticatedDashboard({
             onSessionExpired={() => onAuthenticationEnded({ kind: 'error', message: hostAccountMessages.sessionInvalid })}
             onForbidden={denyAdmin}
           />
-        ))}
+        )) : user.role === 'CUSTOMER' ? (
+          <RentalProfilePage allowed onSessionExpired={onSessionExpired} onNavigatePath={onNavigatePath} />
+        ) : null}
       </DashboardShell>
       <ProfileModal
         isOpen={accountModal === 'profile'}

@@ -171,14 +171,20 @@ export default function VietQrPayment({
   const fileId = 'vietqr-receipt';
   const errorId = fileId + '-error';
   return (
-    <section className="pc-state vietqr uc52-no-print" aria-label="Thanh toán VietQR">
+    <section id="vietqr-payment-section" className="pc-state vietqr uc52-no-print" aria-label="Thanh toán VietQR">
       <h2>Thanh toán hóa đơn</h2>
       {!transferable || max <= 0n ? <p role="status">{PAYMENT_UNAVAILABLE}</p> : !terminal && (
         <>
           {pending ? (
             <>
-              <p role="status">{WAITING_FOR_HOST}</p>
-              {result && <p role="status">{SUCCESS} {result.matchStatus === 'EXACT_MATCH' ? 'Khớp 100%' : 'Cần kiểm tra'}</p>}
+              <div className="vietqr-status-banner">
+                <p role="status" className="vietqr-status-title">{WAITING_FOR_HOST}</p>
+                {result && (
+                  <p role="status" className="vietqr-status-success">
+                    {SUCCESS} {result.matchStatus === 'EXACT_MATCH' ? 'Khớp 100%' : 'Cần kiểm tra'}
+                  </p>
+                )}
+              </div>
               {!replacing && vnd(pendingAmount) > 0n && (
                 <button className="pc-button" type="button" onClick={() => {
                   resetReceipt();
@@ -226,13 +232,19 @@ export default function VietQrPayment({
           )}
           {showUpload && (
             <div className="vietqr-upload">
+              <p className="vietqr-step-label">Bước 2: Tải lên ảnh biên lai sau khi chuyển khoản</p>
               {pending && amount && <p>Số tiền trên biên lai cần thay: <strong>{formatVietQrAmount(amount)}</strong></p>}
               <label htmlFor={fileId}>Tải lên ảnh biên lai chuyển khoản</label>
               <input ref={fileInput} id={fileId} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                 disabled={controlsDisabled} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? errorId : undefined}
                 onChange={selectReceipt} />
               {fileError && <p id={errorId} role="alert" className="vietqr-error">{fileError}</p>}
-              {receipt && <img className="vietqr-preview" src={receipt.url} alt="Xem trước ảnh biên lai chuyển khoản" />}
+              {receipt && (
+                <>
+                  <p className="vietqr-selected-file" role="status">Đã chọn ảnh: <strong>{receipt.file.name}</strong></p>
+                  <img className="vietqr-preview" src={receipt.url} alt="Xem trước ảnh biên lai chuyển khoản" />
+                </>
+              )}
               <div className="vietqr-actions">
                 <button className="pc-button pc-button--primary" type="button" disabled={!receipt || controlsDisabled}
                   onClick={() => void send(confirmed)}>{busy === 'receipt' ? 'Đang gửi biên lai…' : 'Gửi xác nhận thanh toán'}</button>
@@ -278,10 +290,11 @@ function TransferDetails({ transfer, invoiceNumber }: { transfer: InvoiceTransfe
   return (
     <div className="vietqr-transfer">
       <div>
+        <p className="vietqr-step-label">Bước 1: Lưu mã QR hoặc sao chép thông tin để chuyển khoản</p>
         {image ? (
           <>
             <img src={image} width="240" height="240" alt="Mã VietQR chuyển khoản" onError={() => setImageError(true)} />
-            <a className="pc-button" href={image} download={invoiceNumber.replace(/[^\p{L}\d_-]/gu, '-') + '-VietQR.png'}>Lưu ảnh mã QR</a>
+            <a className="pc-button pc-button--primary vietqr-save-btn" href={image} download={invoiceNumber.replace(/[^\p{L}\d_-]/gu, '-') + '-VietQR.png'}>Lưu ảnh mã QR</a>
           </>
         ) : <p role="status">Chưa thể hiển thị ảnh VietQR. Bạn có thể sao chép thông tin để chuyển khoản.</p>}
       </div>

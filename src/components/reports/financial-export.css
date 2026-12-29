@@ -11,3 +11,15 @@
 .financial-export-summary dt { color: var(--color-muted); }
 .financial-export-warning { border-inline-start: 2px solid var(--color-accent-primary); padding-inline-start: var(--space-sm); }
 .financial-export-warning ul { margin: 0; padding-inline-start: var(--space-md); }
+
+.financial-export-formats {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule-2);
+  color: var(--color-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

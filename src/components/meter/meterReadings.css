@@ -105,3 +105,55 @@
   .mr-pending-row .mr-actions { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .mr-page *, .mr-page *::before, .mr-page *::after { animation: none; transition: none; scroll-behavior: auto; } }
+
+/* Paste from Excel / Google Sheets Panel */
+.mr-paste-panel {
+  margin-bottom: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-subcard);
+  background: var(--color-paper-2);
+}
+
+.mr-paste-panel summary {
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.mr-paste-body {
+  margin-top: var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.mr-paste-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--color-field-border);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-family: var(--font-outlier, ui-monospace, monospace);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+.mr-paste-summary {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.mr-paste-applied {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-subcard);
+  background: var(--color-status-success-wash);
+  color: var(--color-status-success);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
