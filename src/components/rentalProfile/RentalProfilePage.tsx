@@ -8,6 +8,7 @@ import { provisionalPath } from '../../utils/provisionalChargeNavigation';
 import './rentalProfile.css';
 
 const missing = 'Chưa cập nhật';
+const emptyContractValue = '—';
 const areaFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 20 });
 const vndFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const assetConditionLabels: Record<string, string> = {
@@ -28,7 +29,7 @@ function formatContractTerm(room: RentedRoom): string {
   const end = formatDate(room.endDate);
   if (start && end) return `${start} – ${end}`;
   if (start) return `Từ ${start}`;
-  return missing;
+  return emptyContractValue;
 }
 
 function formatRoomAssets(room: RentedRoom): ReactNode {
@@ -59,9 +60,9 @@ const roomFields: readonly [string, (room: RentedRoom) => ReactNode][] = [
   ['Tầng', (room: RentedRoom) => room.floor],
   ['Tòa nhà', (room: RentedRoom) => room.buildingName],
   ['Địa chỉ tòa nhà', (room: RentedRoom) => room.buildingAddress],
-  ['Số hợp đồng', (room: RentedRoom) => room.contractNumber || missing],
-  ['Giá thuê', (room: RentedRoom) => room.rent == null ? missing : `${vndFormat.format(room.rent)}/tháng`],
-  ['Tiền cọc', (room: RentedRoom) => room.depositRequired == null ? missing : vndFormat.format(room.depositRequired)],
+  ['Số hợp đồng', (room: RentedRoom) => room.contractNumber || emptyContractValue],
+  ['Giá thuê', (room: RentedRoom) => room.rent == null ? emptyContractValue : `${vndFormat.format(room.rent)}/tháng`],
+  ['Tiền cọc', (room: RentedRoom) => room.depositRequired == null ? emptyContractValue : vndFormat.format(room.depositRequired)],
   ['Thời hạn hợp đồng', (room: RentedRoom) => formatContractTerm(room)],
   ['Tài sản bàn giao', (room: RentedRoom) => formatRoomAssets(room)],
 ];
